@@ -22,7 +22,16 @@ Versão de evolução do [QUIZMULTIJOGADOR](https://github.com/thiagoogestor/QUI
 - **Modo times** opcional: Time Azul x Time Verde, com placar somado por time no ranking parcial e no pódio.
 - Pódio com medalhas 🥇🥈🥉, confete e som de vitória.
 
+## Ajustes após o primeiro teste (23/12/2026, noite)
+- **Sair da sala** em todas as telas (sala de espera, contagem, pergunta, ranking e pódio). Quem sai é removido da sala; se o anfitrião sair, a sala é encerrada e os demais veem um aviso com botão para voltar ao início (se ninguém ficar, a sala é apagada).
+- **Atualizar a página não perde a partida**: sessão salva no navegador (sala, nome, papel de anfitrião/jogador, time e pontos) + `?sala=CÓDIGO` na URL. Ao recarregar, reconecta automaticamente — inclusive no meio de uma pergunta, mantendo a resposta já marcada e o tempo restante real, sem duplicar jogador (id persistente para quem joga sem login) e sem pontuar respostas duas vezes.
+- **Feedback com tempo de leitura**: depois de responder, nada avança sozinho. Aparece se acertou/errou, quantos pontos ganhou, a resposta certa destacada e a explicação quando a pergunta tiver o campo `why`/`explanation` (hoje **0 das 1.140 perguntas** têm explicação cadastrada — o suporte está pronto, falta preencher os dados). O anfitrião avança manualmente ("Ver ranking parcial", mostrando quantos já responderam; depois "Próxima pergunta"); os demais veem "Aguardando o anfitrião avançar…".
+- **Sem o "farol" girando**: removida a animação conic-gradient giratória do card inicial (e qualquer animação contínua na tela inicial; movimento só pontual no feedback/confete, respeitando `prefers-reduced-motion`).
+- **Tela inicial redesenhada**: hierarquia clara e mobile-first — nome, conta Google, time (Sem time/Azul/Verde), código ao entrar e ação principal (Criar jogo/Entrar na sala), com labels e foco visível.
+- **Login Google com estado**: já conectado, o botão "Entrar com o Google" some e aparece nome/foto/e-mail com "Sair da conta"; enquanto verifica o login, mostra "Verificando login…" sem piscar o botão errado; fechar o popup não cai mais para redirect.
+
 ## Limitações conhecidas (próximos passos)
 - As respostas certas ainda estão no código do cliente e a validação é feita pelo navegador do anfitrião — anti-trapaça de verdade pede regras do Realtime Database versionadas e validação fora do cliente.
 - Ainda é um arquivo único com Babel compilando no navegador; separar os dados dos quizzes e adotar build (Vite) cortaria a maior parte do peso inicial.
-- Se o anfitrião fechar a aba no meio, a partida congela para os demais.
+- Se o anfitrião fechar a aba no meio (sem clicar em Sair), a partida pausa para os demais até ele voltar — ao reabrir/atualizar, ele reconecta e retoma o controle. Sair pelo botão encerra a sala com aviso.
+- Nenhuma pergunta tem explicação (`why`) cadastrada ainda; preencher é trabalho editorial nos dados.

@@ -1527,9 +1527,9 @@ button:focus-visible, input:focus-visible, a:focus-visible {
         if (!baseQuiz) return null;
         const qs = (baseQuiz.questions || []).map((item) => {
           if (typeof item?.q !== "undefined" && Array.isArray(item.a) && typeof item?.c !== "undefined") {
-            return item;
+            return { ...item, why: item.why || item.explanation || null };
           }
-          return { q: item.question, a: item.answers, c: item.correct, imageUrl: item.imageUrl || null };
+          return { q: item.question, a: item.answers, c: item.correct, imageUrl: item.imageUrl || null, why: item.why || item.explanation || null };
         });
         return { name: baseQuiz.name, questions: qs };
       }
@@ -1648,6 +1648,7 @@ const playSound = (type) => {
         const [restoring, setRestoring] = useState(() => { try { return !!localStorage.getItem("quizverso_session"); } catch (e) { return false; } }); // reconectando à sala após atualizar
         const [roomClosed, setRoomClosed] = useState(false); // anfitrião saiu e encerrou a sala
         const [answeredCount, setAnsweredCount] = useState(0); // quantos já responderam (visão do anfitrião)
+        const [lastGain, setLastGain] = useState(null); // pontos ganhos na pergunta atual (feedback)
         const [phase, setPhase] = useState("waiting"); // waiting | countdown | question | ranking | end
         const [questionStartedAt, setQuestionStartedAt] = useState(0);
         const [countdown, setCountdown] = useState(3);
@@ -1845,6 +1846,7 @@ useEffect(() => {
   if (timeLeft === 0) {
     playSound("wrong");
     setPicked(-1); // -1 indica que o tempo acabou
+    setLastGain(0);
     setStreak(0); // Zera o combo
     return;
   }
@@ -1912,6 +1914,7 @@ useEffect(() => {
               lastQidRef.current = newQid;
               setQid(newQid);
               setPicked(null);
+              setLastGain(null);
               setAnsweredCount(0);
               // tempo restante pelo relógio da pergunta (quem atualizou a página não ganha tempo extra)
               if (newPhase === "question" && s.questionStartedAt) {
@@ -2062,11 +2065,8 @@ useEffect(() => {
                 }
               }
             );
-            // todos responderam → ranking parcial automático
-            const totalPlayers = playersRef.current.length;
-            if (totalPlayers > 0 && answered >= totalPlayers && phaseRef.current === "question") {
-              setTimeout(() => { if (phaseRef.current === "question") showRanking(); }, 900);
-            }
+            // Sem avanço automático: todo mundo lê o feedback/explicação com calma
+            // e o anfitrião clica em "Ver ranking parcial" quando estiver pronto.
           };
           ref.on("child_added", handler);
           answersOffRef.current = () => ref.off("child_added", handler);
@@ -2145,6 +2145,15 @@ useEffect(() => {
           setPicked(i);
           const isCorrect = current && i === current.c;
           playSound(isCorrect ? "correct" : "wrong");
+          if (isCorrect) {
+            const elapsed = questionStartedAt
+              ? Math.min(QUESTION_MS, Math.max(0, Date.now() - questionStartedAt))
+              : Math.min(QUESTION_MS, Math.max(0, (15 - timeLeft) * 1000));
+            const base = Math.round(500 + 500 * (1 - elapsed / QUESTION_MS));
+            setLastGain(base + Math.min(streak, 5) * 50);
+          } else {
+            setLastGain(0);
+          }
           setStreak(prev => isCorrect ? prev + 1 : 0);
           if (!room || !started) return;
           db.ref(`rooms/${room}/answers/${qid}/${pid}`).set({ choice: i, at: Date.now() });
@@ -2529,6 +2538,7 @@ async function shareResult() {
                     {leaveButton}
                   </div>
                   <p className="text-white/60 text-sm mb-4">Depois da pergunta {qid + 1} de {total}{current ? <> • resposta certa: <span className="text-emerald-300 font-semibold">{SHAPES[current.c]?.icon} {current.a[current.c]}</span></> : null}</p>
+                  {current?.why && <p className="mb-4 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/80 leading-relaxed">💡 {current.why}</p>}
                   {(players.some(p => p.team)) && (
                     <div className="grid grid-cols-2 gap-3 mb-4">
                       {["azul","verde"].map(t => (
@@ -2559,7 +2569,7 @@ async function shareResult() {
                   </ul>
                   <div className="mt-6 text-center">
                     {isHost ? (
-                      <Button onClick={nextFromRanking} className="rounded-full">{qid + 1 >= total ? "Ver o pódio 🏆" : "Próxima Pergunta"}</Button>
+                      <Button onClick={nextFromRanking} className="rounded-full">{qid + 1 >= total ? "Ver o pódio 🏆" : "Próxima pergunta ➜"}</Button>
                     ) : (
                       <div className="text-sm text-white/60">Aguardando o anfitrião avançar…</div>
                     )}
@@ -2610,7 +2620,27 @@ async function shareResult() {
                       );
                     })}
                   </div>
-                  {picked === -1 && <div className="mt-3 text-center text-rose-300 font-semibold">⏰ O tempo acabou!</div>}
+                  {/* Feedback com tempo de leitura: nada avança sozinho */}
+                  {picked !== null && current && (
+                    <div role="status" className={`mt-4 rounded-2xl border px-5 py-4 ${picked === current.c ? "border-emerald-400/50 bg-emerald-500/15" : "border-rose-400/50 bg-rose-500/15"}`}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-lg font-extrabold">
+                          {picked === -1 ? "⏰ O tempo acabou!" : picked === current.c ? "✅ Você acertou!" : "❌ Não foi dessa vez."}
+                        </span>
+                        {lastGain !== null && (
+                          <span className={`font-extrabold ${lastGain > 0 ? "text-emerald-300" : "text-white/50"}`}>
+                            {lastGain > 0 ? `+${lastGain} pts` : "+0 pts"}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1.5 text-white/85">
+                        Resposta certa: <strong className="text-emerald-300">{SHAPES[current.c]?.icon} {current.a[current.c]}</strong>
+                        {picked >= 0 && picked !== current.c && <> — você marcou <span className="text-rose-200">{SHAPES[picked]?.icon} {current.a[picked]}</span>.</>}
+                      </p>
+                      {current.why && <p className="mt-2 text-white/75 leading-relaxed">💡 {current.why}</p>}
+                      <p className="mt-2 text-sm text-white/55">Leia com calma — a próxima etapa só vem quando o anfitrião avançar.</p>
+                    </div>
+                  )}
 
                   <div className="mt-6">
                     <h4 className="text-lg font-semibold mb-2">Ranking (ao vivo)</h4>
@@ -2637,9 +2667,18 @@ async function shareResult() {
 
                   <div className="mt-6 text-center">
                     {isHost ? (
-                      <Button onClick={showRanking} className="rounded-full">Ver ranking parcial</Button>
+                      <div className="space-y-2">
+                        <Button onClick={showRanking} className="rounded-full">
+                          {answeredCount >= players.length && players.length > 0
+                            ? "Todos responderam — ver ranking parcial"
+                            : `Ver ranking parcial (${answeredCount} de ${players.length} responderam)`}
+                        </Button>
+                        <div className="text-xs text-white/50">Você controla o ritmo: avance só quando todo mundo tiver lido o feedback.</div>
+                      </div>
                     ) : (
-                      <div className="text-sm text-white/60">{picked !== null ? "Resposta registrada! Aguardando o ranking…" : "Responda tocando na forma/cor da alternativa."}</div>
+                      <div className="text-sm text-white/60" aria-live="polite">
+                        {picked !== null ? "Aguardando o anfitrião avançar…" : "Responda tocando na forma/cor da alternativa."}
+                      </div>
                     )}
                   </div>
                 </Card>
