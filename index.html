@@ -1619,7 +1619,7 @@ const playSound = (type) => {
 };   
    
         const [screen, setScreen] = useState("lobby");
-        const [name, setName] = useState("");
+        const [name, setName] = useState(() => { try { return JSON.parse(localStorage.getItem("quizverso_prefs") || "{}").name || ""; } catch (e) { return ""; } });
         const [isHost, setIsHost] = useState(true);
         const [gameCode, setGameCode] = useState(() => Math.random().toString(36).slice(2,7).toUpperCase());
         const [selectedQuizKey, setSelectedQuizKey] = useState(null);
@@ -1629,7 +1629,14 @@ const playSound = (type) => {
 
         const [user, setUser] = useState(null);
         const [authReady, setAuthReady] = useState(false); // false = ainda verificando login
-        const [playerIdFallback] = useState(() => Math.random().toString(36).slice(2,10)); // id temporário p/ quem joga sem login
+        const [playerIdFallback] = useState(() => {
+          // id persistente p/ quem joga sem login: atualizar a página não cria jogador duplicado
+          try {
+            let id = localStorage.getItem("quizverso_pid");
+            if (!id) { id = Math.random().toString(36).slice(2, 10); localStorage.setItem("quizverso_pid", id); }
+            return id;
+          } catch (e) { return Math.random().toString(36).slice(2, 10); }
+        });
         const [room, setRoom] = useState("");
         const [players, setPlayers] = useState([]);
         const [qid, setQid] = useState(0);
@@ -1637,7 +1644,10 @@ const playSound = (type) => {
         const [started, setStarted] = useState(false);
         const [joinCode, setJoinCode] = useState("");
         const [isJoining, setIsJoining] = useState(false);
-        const [team, setTeam] = useState(null); // null | "azul" | "verde"
+        const [team, setTeam] = useState(() => { try { const t = JSON.parse(localStorage.getItem("quizverso_prefs") || "{}").team; return (t === "azul" || t === "verde") ? t : null; } catch (e) { return null; } }); // null | "azul" | "verde"
+        const [restoring, setRestoring] = useState(() => { try { return !!localStorage.getItem("quizverso_session"); } catch (e) { return false; } }); // reconectando à sala após atualizar
+        const [roomClosed, setRoomClosed] = useState(false); // anfitrião saiu e encerrou a sala
+        const [answeredCount, setAnsweredCount] = useState(0); // quantos já responderam (visão do anfitrião)
         const [phase, setPhase] = useState("waiting"); // waiting | countdown | question | ranking | end
         const [questionStartedAt, setQuestionStartedAt] = useState(0);
         const [countdown, setCountdown] = useState(3);
@@ -1649,8 +1659,26 @@ const playSound = (type) => {
         const hostTimerRef = useRef(null);
         const winPlayedRef = useRef(false);
         const lastQidRef = useRef(-1);
+        const roomRef = useRef("");
+        const isHostRef = useRef(true);
+        const screenRef = useRef("lobby");
+        const themeRef = useRef(null);
+        const qidRef = useRef(0);
+        const totalRef = useRef(0);
+        const listenOffRef = useRef(null);
+        const restoreTriedRef = useRef(false);
         useEffect(() => { playersRef.current = players; }, [players]);
         useEffect(() => { phaseRef.current = phase; }, [phase]);
+        useEffect(() => { roomRef.current = room; }, [room]);
+        useEffect(() => { isHostRef.current = isHost; }, [isHost]);
+        useEffect(() => { screenRef.current = screen; }, [screen]);
+        useEffect(() => { themeRef.current = selectedQuizKey; }, [selectedQuizKey]);
+        useEffect(() => { qidRef.current = qid; }, [qid]);
+
+        // 💾 Lembra nome e time entre visitas
+        useEffect(() => {
+          try { localStorage.setItem("quizverso_prefs", JSON.stringify({ name, team })); } catch (e) {}
+        }, [name, team]);
 
         // 🔗 Link direto ?sala=CODIGO (QR code / compartilhamento)
         useEffect(() => {
@@ -1709,6 +1737,106 @@ const playSound = (type) => {
           fetchBests(user);
         }, [user]);
 
+        // 💾 Sessão da sala: atualizar a página volta para onde estava (sala, papel, time, pontos)
+        useEffect(() => {
+          if (!room || screen === "lobby" || roomClosed) return;
+          try {
+            const mine = players.find((pl) => pl.id === pid);
+            let prevPoints = 0;
+            try { prevPoints = JSON.parse(localStorage.getItem("quizverso_session") || "{}").myPoints | 0; } catch (e) {}
+            localStorage.setItem("quizverso_session", JSON.stringify({
+              room, name, isHost, team, selectedQuizKey,
+              pid, myPoints: mine ? mine.points : prevPoints, savedAt: Date.now(),
+            }));
+            const url = new URL(window.location.href);
+            if (url.searchParams.get("sala") !== room) {
+              url.searchParams.set("sala", room);
+              window.history.replaceState(null, "", url.toString());
+            }
+          } catch (e) {}
+        }, [room, screen, name, isHost, team, selectedQuizKey, players, user, roomClosed]);
+
+        // 🔄 Restaura a sessão ao abrir/atualizar a página (uma vez, depois de saber o login)
+        useEffect(() => {
+          if (!authReady || restoreTriedRef.current) return;
+          restoreTriedRef.current = true;
+          (async () => {
+            let saved = null;
+            try { saved = JSON.parse(localStorage.getItem("quizverso_session") || "null"); } catch (e) {}
+            const urlCode = (() => { try { return new URLSearchParams(window.location.search).get("sala"); } catch (e) { return null; } })();
+            const clearSaved = () => { try { localStorage.removeItem("quizverso_session"); } catch (e) {} };
+            if (!saved || !saved.room || (Date.now() - (saved.savedAt || 0) > 12 * 60 * 60 * 1000)) {
+              if (saved) clearSaved();
+              setRestoring(false);
+              return;
+            }
+            if (urlCode && urlCode.toUpperCase() !== saved.room) { setRestoring(false); return; } // link de outra sala: fluxo normal
+            try {
+              const rid = saved.room;
+              const stateSnap = await db.ref(`rooms/${rid}/state`).once("value");
+              if (!stateSnap.exists()) {
+                clearSaved(); setRestoring(false);
+                setErrorMsg("A sala anterior não existe mais. Crie um jogo ou entre com um código novo.");
+                return;
+              }
+              const st = stateSnap.val() || {};
+              const effectivePid = user?.uid || playerIdFallback;
+              const playersDb = db.ref(`rooms/${rid}/players`);
+              const all = (await playersDb.once("value")).val() || {};
+              const myName = saved.name || name || user?.displayName || "Jogador";
+              const myTeam = saved.team || team || null;
+              let myPoints = saved.myPoints | 0;
+              if (all[effectivePid]) myPoints = all[effectivePid].points | 0;
+              else if (saved.pid && all[saved.pid]) myPoints = all[saved.pid].points | 0;
+              // remove nó antigo duplicado (ex.: entrou sem login e depois conectou o Google)
+              if (saved.pid && saved.pid !== effectivePid && all[saved.pid]) {
+                try { await playersDb.child(saved.pid).remove(); } catch (e) {}
+              }
+              await playersDb.child(effectivePid).update({ name: myName, team: myTeam, points: myPoints });
+              playersDb.child(effectivePid).onDisconnect().remove();
+              const host = st.host === effectivePid || st.host === saved.pid || (!!saved.isHost && !st.host);
+              if (host && st.host !== effectivePid) {
+                try { await db.ref(`rooms/${rid}/state`).update({ host: effectivePid }); } catch (e) {}
+              }
+              const phase0 = st.phase || (st.started ? "question" : (st.end ? "end" : "waiting"));
+              setName(myName); setTeam(myTeam); setIsHost(host);
+              setRoom(rid); setGameCode(rid); setJoinCode(rid);
+              if (st.theme) setSelectedQuizKey(st.theme);
+              else if (saved.selectedQuizKey) setSelectedQuizKey(saved.selectedQuizKey);
+              setRoomClosed(!!st.closed);
+              setPhase(phase0); setStarted(!!st.started);
+              setQid(st.qid | 0); lastQidRef.current = st.qid | 0;
+              if (st.questionStartedAt) {
+                setQuestionStartedAt(st.questionStartedAt);
+                const rem = Math.ceil(15 - (Date.now() - st.questionStartedAt) / 1000);
+                setTimeLeft(Math.max(0, Math.min(15, rem)));
+              }
+              // se já tinha respondido esta pergunta antes de atualizar, mantém a resposta marcada
+              if (phase0 === "question") {
+                let ans = await db.ref(`rooms/${rid}/answers/${st.qid | 0}/${effectivePid}`).once("value");
+                if (!ans.exists() && saved.pid && saved.pid !== effectivePid) {
+                  ans = await db.ref(`rooms/${rid}/answers/${st.qid | 0}/${saved.pid}`).once("value");
+                }
+                if (ans.exists()) setPicked(ans.val().choice);
+              }
+              setScreen(st.started ? "game" : (st.end ? "end" : "waiting"));
+              listenRoom(rid);
+              // anfitrião que atualizou no meio: retoma a contagem de respostas / contagem regressiva
+              if (host && st.started && phase0 === "question" && st.theme && QUIZZES[st.theme]) {
+                watchAnswers(rid, st.qid | 0, normalizeQuizData(QUIZZES[st.theme]), st.questionStartedAt || Date.now(), { skipExisting: true });
+              }
+              if (host && st.started && phase0 === "countdown") {
+                if (hostTimerRef.current) clearTimeout(hostTimerRef.current);
+                hostTimerRef.current = setTimeout(() => beginQuestion(st.qid | 0), 3000);
+              }
+            } catch (e) {
+              setErrorMsg("Não consegui reconectar à sala anterior. Verifique sua conexão.");
+            } finally {
+              setRestoring(false);
+            }
+          })();
+        }, [authReady]);
+
    // ⏳ LÓGICA DO TIMER
 useEffect(() => {
   if (screen !== "game" || phase !== "question" || picked !== null) return;
@@ -1738,6 +1866,7 @@ useEffect(() => {
         const total = quiz?.questions.length ?? 0;
         const current = quiz?.questions[qid];
         const pct = total ? Math.round(((qid + 1) / total) * 100) : 0;
+        useEffect(() => { totalRef.current = total; }, [total]);
 
         async function copyCode(){ try{ await navigator.clipboard.writeText(room || gameCode); setCopied(true); setTimeout(()=>setCopied(false),1500);}catch{} }
         async function signInGoogle(){
@@ -1761,17 +1890,18 @@ useEffect(() => {
         });
 
         function listenRoom(rid){
+          if (listenOffRef.current) { listenOffRef.current(); listenOffRef.current = null; }
           const { players, state } = roomRefs(rid);
-          players.on("value", (snap)=>{
+          const onPlayers = (snap)=>{
             const val = snap.val() || {};
             const arr = Object.entries(val).map(([id,p])=>({ id, name:p.name, points:p.points|0, team:p.team || null }));
             setPlayers(arr);
-          });
-          state.on("value", (snap)=>{
+          };
+          const onState = (snap)=>{
             const s = snap.val();
             if (!s) return;
             if (s.theme) setSelectedQuizKey(s.theme);
-            const key = s.theme || selectedQuizKey;
+            const key = s.theme || themeRef.current;
             const totalQ = key && QUIZZES[key] ? normalizeQuizData(QUIZZES[key]).questions.length : 0;
             const newQid = s.qid|0;
             const newPhase = s.phase || (s.started ? "question" : (s.end ? "end" : "waiting"));
@@ -1782,16 +1912,35 @@ useEffect(() => {
               lastQidRef.current = newQid;
               setQid(newQid);
               setPicked(null);
-              setTimeLeft(15);
+              setAnsweredCount(0);
+              // tempo restante pelo relógio da pergunta (quem atualizou a página não ganha tempo extra)
+              if (newPhase === "question" && s.questionStartedAt) {
+                const rem = Math.ceil(15 - (Date.now() - s.questionStartedAt) / 1000);
+                setTimeLeft(Math.max(0, Math.min(15, rem)));
+              } else {
+                setTimeLeft(15);
+              }
             }
+            if (s.closed) {
+              // anfitrião saiu: avisa e não restaura esta sala no próximo carregamento
+              setRoomClosed(true);
+              try { localStorage.removeItem("quizverso_session"); } catch (e) {}
+              return;
+            }
+            setRoomClosed(false);
             if (s.started) {
               setScreen("game");
               savedOnceRef.current = false;
             } else if (s.end === true || (totalQ > 0 && newQid >= totalQ && newPhase === "end")) {
               setScreen("end");
               saveFinalScoreIfNeeded({ theme: key, totalQ, ended: true });
+            } else if (screenRef.current !== "lobby") {
+              setScreen("waiting"); // anfitrião voltou para a sala de espera (nova rodada)
             }
-          });
+          };
+          players.on("value", onPlayers);
+          state.on("value", onState);
+          listenOffRef.current = () => { players.off("value", onPlayers); state.off("value", onState); };
         }
 
         async function bindPlayerToUidIfNeeded(u) {
@@ -1840,10 +1989,10 @@ useEffect(() => {
               rid = genCode();
             }
             const { players, state } = roomRefs(rid);
-            await state.set({ started:false, qid:0, end:false, host: pid, createdAt: Date.now() });
+            await state.set({ started:false, qid:0, end:false, closed:false, phase:"waiting", theme:null, host: pid, createdAt: Date.now() });
             await players.child(pid).set({ name: user?.displayName || name, points:0, team: team || null });
             players.child(pid).onDisconnect().remove();
-            setGameCode(rid);
+            setGameCode(rid); setRoomClosed(false);
             setRoom(rid); setIsHost(true); setScreen("waiting");
             listenRoom(rid);
           } catch (e) {
@@ -1861,10 +2010,12 @@ useEffect(() => {
             const snap = await db.ref(`rooms/${rid}/state`).once("value");
             if (!snap.exists()) { setErrorMsg(`Sala "${rid}" não encontrada. Confira o código com o anfitrião.`); return; }
             const st = snap.val() || {};
+            if (st.closed) { setErrorMsg("Essa sala foi encerrada pelo anfitrião. Peça um código novo."); return; }
             if (st.started) { setErrorMsg("Essa partida já começou. Peça para o anfitrião te chamar na próxima rodada."); return; }
             const { players } = roomRefs(rid);
             await players.child(pid).set({ name: user?.displayName || name, points:0, team: team || null });
             players.child(pid).onDisconnect().remove();
+            setRoomClosed(false);
             setRoom(rid); setIsHost(false); setScreen("waiting");
             listenRoom(rid);
           } catch (e) {
@@ -1873,26 +2024,44 @@ useEffect(() => {
         }
 
         // 👀 Host: observa respostas da pergunta atual (pontuação por velocidade + bônus de sequência)
-        function watchAnswers(rid, qIndex, quizData, startedAt){
+        async function watchAnswers(rid, qIndex, quizData, startedAt, opts = {}){
           if (answersOffRef.current) { answersOffRef.current(); answersOffRef.current = null; }
           const ref = db.ref(`rooms/${rid}/answers/${qIndex}`);
           const { players } = roomRefs(rid);
           let answered = 0;
+          setAnsweredCount(0);
+          if (opts.skipExisting) {
+            // anfitrião atualizou a página: respostas já existentes já foram pontuadas, só conta
+            try {
+              const snap = await ref.once("value");
+              const val = snap.val() || {};
+              answered = Object.keys(val).length;
+              setAnsweredCount(answered);
+              await Promise.all(Object.keys(val).map((k) => ref.child(k).child("scored").set(true).catch(() => {})));
+            } catch (e) {}
+          }
           const handler = (snap) => {
             const v = snap.val() || {};
             const pidAns = snap.key;
             if (!v.at || v.at < startedAt - 3000) return; // ignora resposta antiga/replay
-            answered++;
-            if (Number(v.choice) === Number(quizData.questions[qIndex].c)) {
-              const elapsed = Math.min(QUESTION_MS, Math.max(0, v.at - startedAt));
-              const base = Math.round(500 + 500 * (1 - elapsed / QUESTION_MS));
-              const streakBefore = streaksRef.current[pidAns] || 0;
-              const bonus = Math.min(streakBefore, 5) * 50;
-              streaksRef.current[pidAns] = streakBefore + 1;
-              players.child(pidAns).child("points").transaction(p => (p||0) + base + bonus);
-            } else {
-              streaksRef.current[pidAns] = 0;
-            }
+            if (!opts.skipExisting || !v.scored) { answered++; setAnsweredCount(answered); }
+            // marca como pontuada de forma atômica: atualizar a página não pontua de novo
+            ref.child(pidAns).child("scored").transaction(
+              (cur) => (cur ? undefined : true),
+              (err, committed) => {
+                if (!committed) return;
+                if (Number(v.choice) === Number(quizData.questions[qIndex].c)) {
+                  const elapsed = Math.min(QUESTION_MS, Math.max(0, v.at - startedAt));
+                  const base = Math.round(500 + 500 * (1 - elapsed / QUESTION_MS));
+                  const streakBefore = streaksRef.current[pidAns] || 0;
+                  const bonus = Math.min(streakBefore, 5) * 50;
+                  streaksRef.current[pidAns] = streakBefore + 1;
+                  players.child(pidAns).child("points").transaction(p => (p||0) + base + bonus);
+                } else {
+                  streaksRef.current[pidAns] = 0;
+                }
+              }
+            );
             // todos responderam → ranking parcial automático
             const totalPlayers = playersRef.current.length;
             if (totalPlayers > 0 && answered >= totalPlayers && phaseRef.current === "question") {
@@ -1904,28 +2073,32 @@ useEffect(() => {
         }
 
         function beginQuestion(qIndex){
-          const rid = room || gameCode;
-          if (!quiz || !rid) return;
+          const rid = roomRef.current || room || gameCode;
+          const theme = themeRef.current || selectedQuizKey;
+          const quizData = theme && QUIZZES[theme] ? normalizeQuizData(QUIZZES[theme]) : quiz;
+          if (!quizData || !rid) return;
           const startedAt = Date.now();
           const { state } = roomRefs(rid);
-          state.update({ started:true, phase:"question", qid:qIndex, theme:selectedQuizKey, end:false, questionStartedAt: startedAt });
-          watchAnswers(rid, qIndex, quiz, startedAt);
+          setAnsweredCount(0);
+          state.update({ started:true, closed:false, phase:"question", qid:qIndex, theme, end:false, questionStartedAt: startedAt });
+          watchAnswers(rid, qIndex, quizData, startedAt);
         }
 
         function goCountdown(qIndex){
-          const rid = room || gameCode;
+          const rid = roomRef.current || room || gameCode;
           const { state } = roomRefs(rid);
           // guarda posições atuais para mostrar quem subiu no ranking parcial
           const pos = {};
           playersRef.current.slice().sort((a,b)=>b.points-a.points).forEach((p,i)=>{ pos[p.id] = i + 1; });
           setPrevPositions(pos);
-          state.update({ started:true, phase:"countdown", qid:qIndex, theme:selectedQuizKey, end:false });
+          setAnsweredCount(0);
+          state.update({ started:true, closed:false, phase:"countdown", qid:qIndex, theme: themeRef.current || selectedQuizKey, end:false });
           if (hostTimerRef.current) clearTimeout(hostTimerRef.current);
           hostTimerRef.current = setTimeout(() => beginQuestion(qIndex), 3000);
         }
 
         function showRanking(){
-          const rid = room || gameCode;
+          const rid = roomRef.current || room || gameCode;
           if (answersOffRef.current) { answersOffRef.current(); answersOffRef.current = null; }
           // quem não respondeu perde a sequência
           playersRef.current.forEach(p => { /* streak de quem respondeu já foi tratado no watcher */ });
@@ -1933,14 +2106,16 @@ useEffect(() => {
         }
 
         function nextFromRanking(){
-          const rid = room || gameCode;
-          if (!quiz || !rid) return;
-          const next = qid + 1;
-          if (next >= total){
+          const rid = roomRef.current || room || gameCode;
+          const theme = themeRef.current || selectedQuizKey;
+          const totalQ = totalRef.current || total;
+          if (!rid || !theme) return;
+          const next = qidRef.current + 1;
+          if (next >= totalQ){
             if (answersOffRef.current) { answersOffRef.current(); answersOffRef.current = null; }
-            roomRefs(rid).state.update({ started:false, phase:"end", qid: next, end:true, theme: selectedQuizKey });
+            roomRefs(rid).state.update({ started:false, phase:"end", qid: next, end:true, theme });
             setScreen("end");
-            saveFinalScoreIfNeeded({ theme: selectedQuizKey, totalQ: total, ended: true });
+            saveFinalScoreIfNeeded({ theme, totalQ, ended: true });
             return;
           }
           goCountdown(next);
@@ -2006,8 +2181,58 @@ useEffect(() => {
           });
         }
 
-        // Reset visual para voltar ao lobby
-        function resetUI(){ setScreen("waiting"); setSelectedQuizKey(null); setQid(0); setPicked(null); }
+        // 🚪 Sair da sala (espera, jogo ou pódio). Se for o anfitrião, encerra a sala para os demais.
+        async function leaveRoom(){
+          const rid = roomRef.current || room;
+          if (screenRef.current === "game") {
+            const msg = isHostRef.current
+              ? "Você é o anfitrião. Sair agora encerra a partida para todo mundo. Sair mesmo assim?"
+              : "Sair da partida agora? Você perde seu lugar nesta rodada.";
+            if (!window.confirm(msg)) return;
+          }
+          if (listenOffRef.current) { listenOffRef.current(); listenOffRef.current = null; }
+          if (answersOffRef.current) { answersOffRef.current(); answersOffRef.current = null; }
+          if (hostTimerRef.current) { clearTimeout(hostTimerRef.current); hostTimerRef.current = null; }
+          if (rid) {
+            const playersDb = db.ref(`rooms/${rid}/players`);
+            for (const id of Array.from(new Set([pid, playerIdFallback]))) {
+              try { playersDb.child(id).onDisconnect().cancel(); } catch (e) {}
+              try { await playersDb.child(id).remove(); } catch (e) {}
+            }
+            if (isHostRef.current) {
+              try {
+                const snap = await playersDb.once("value");
+                if (!snap.exists() || !snap.hasChildren()) {
+                  await db.ref(`rooms/${rid}`).remove(); // ninguém ficou: apaga a sala
+                } else {
+                  await db.ref(`rooms/${rid}/state`).update({ closed:true, started:false, phase:"waiting", hostLeftAt: Date.now() });
+                }
+              } catch (e) {}
+            }
+          }
+          try { localStorage.removeItem("quizverso_session"); } catch (e) {}
+          try {
+            const url = new URL(window.location.href);
+            url.searchParams.delete("sala");
+            window.history.replaceState(null, "", url.toString());
+          } catch (e) {}
+          streaksRef.current = {};
+          lastQidRef.current = -1;
+          setRoom(""); setPlayers([]); setScreen("lobby"); setPhase("waiting");
+          setQid(0); setPicked(null); setStarted(false); setSelectedQuizKey(null);
+          setIsHost(true); setIsJoining(false); setJoinCode(""); setErrorMsg("");
+          setRoomClosed(false); setRestoring(false); setStreak(0); setAnsweredCount(0); setPrevPositions({});
+        }
+
+        // Voltar para a sala de espera (nova rodada); o anfitrião sincroniza todo mundo
+        function resetUI(){
+          setSelectedQuizKey(null); setQid(0); setPicked(null); setPhase("waiting");
+          const rid = roomRef.current || room;
+          if (isHostRef.current && rid) {
+            roomRefs(rid).state.update({ started:false, end:false, closed:false, phase:"waiting", qid:0, theme:null });
+          }
+          setScreen("waiting");
+        }
 
         // Monta o texto de compartilhamento (dinâmico)
 function buildShareText() {
@@ -2062,6 +2287,12 @@ async function shareResult() {
   window.open(wa, "_blank");
 }
         
+        const leaveButton = (
+          <button type="button" onClick={leaveRoom} className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-rose-300/40 bg-rose-500/15 px-3.5 py-1.5 text-sm font-semibold text-rose-100 hover:bg-rose-500/30 active:scale-[.98] transition">
+            🚪 Sair da sala
+          </button>
+        );
+
         return (
           <div className="min-h-[100svh] p-4 md:p-6 flex items-center justify-center">
              <BackdropFX />
@@ -2084,7 +2315,23 @@ async function shareResult() {
                 </div>
               )}
 
-{screen === "lobby" && (
+{restoring && screen === "lobby" && (
+  <section className="glass w-full max-w-md mx-auto p-8 text-white text-center" aria-live="polite">
+    <div className="mx-auto w-14 h-14 grid place-items-center rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 text-3xl font-extrabold" aria-hidden="true">?</div>
+    <h1 className="mt-3 text-3xl font-extrabold gradient-title">QuizVerso</h1>
+    <p className="mt-3 text-white/70">Reconectando à sua sala…</p>
+    <p className="mt-1 text-sm text-white/45">Você volta para onde estava, sem perder os pontos.</p>
+  </section>
+)}
+
+{roomClosed && screen !== "lobby" && (
+  <div role="alert" className="mb-4 rounded-2xl border border-amber-300/40 bg-amber-500/15 px-5 py-4 text-amber-50 flex flex-wrap items-center justify-between gap-3">
+    <span className="font-semibold">O anfitrião saiu e encerrou esta sala.</span>
+    <button type="button" onClick={leaveRoom} className="rounded-full bg-white px-4 py-2 text-sm font-bold text-slate-900 hover:bg-amber-100 active:scale-[.98] transition">Voltar ao início</button>
+  </div>
+)}
+
+{screen === "lobby" && !restoring && (
   <section className="glass w-full max-w-md mx-auto p-6 sm:p-8 text-white">
     {/* Título */}
     <div className="text-center">
@@ -2199,7 +2446,10 @@ async function shareResult() {
 
               {screen === "waiting" && (
                 <Card>
-                  <h2 className="text-2xl font-bold mb-2">Sala de Espera</h2>
+                  <div className="flex items-start justify-between gap-3 mb-2">
+                    <h2 className="text-2xl font-bold">Sala de Espera</h2>
+                    {leaveButton}
+                  </div>
                   <p className="text-white/70 mb-4">Aponte a câmera para o QR code ou digite o código para entrar.</p>
                   <div className="flex flex-col items-center gap-4">
                     <QrCode text={roomLink(room || gameCode)} />
@@ -2264,7 +2514,8 @@ async function shareResult() {
               )}
 
               {screen === "game" && phase === "countdown" && (
-                <Card className="text-center py-16">
+                <Card className="text-center py-10">
+                  <div className="flex justify-end mb-2">{leaveButton}</div>
                   <div className="text-white/60 uppercase tracking-[0.3em] text-sm mb-4">{quiz?.name} • Pergunta {qid + 1}/{total}</div>
                   <div key={countdown} className="pop-anim text-8xl font-extrabold gradient-title">{countdown > 0 ? countdown : "Vai!"}</div>
                   <div className="text-white/60 mt-4">Prepare-se… acertar rápido vale mais pontos!</div>
@@ -2273,7 +2524,10 @@ async function shareResult() {
 
               {screen === "game" && phase === "ranking" && (
                 <Card>
-                  <h2 className="text-2xl font-bold mb-1">Ranking parcial</h2>
+                  <div className="flex items-start justify-between gap-3">
+                    <h2 className="text-2xl font-bold mb-1">Ranking parcial</h2>
+                    {leaveButton}
+                  </div>
                   <p className="text-white/60 text-sm mb-4">Depois da pergunta {qid + 1} de {total}{current ? <> • resposta certa: <span className="text-emerald-300 font-semibold">{SHAPES[current.c]?.icon} {current.a[current.c]}</span></> : null}</p>
                   {(players.some(p => p.team)) && (
                     <div className="grid grid-cols-2 gap-3 mb-4">
@@ -2315,12 +2569,15 @@ async function shareResult() {
 
               {screen === "game" && phase !== "countdown" && phase !== "ranking" && (
                 <Card>
-                  <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-start justify-between gap-3 mb-4">
                     <div>
                       <div className="text-sm font-medium text-white/60">{quiz?.name}</div>
                       <div className="text-lg font-bold">Pergunta <span>{qid + 1}</span>/<span>{total}</span></div>
                     </div>
-                    {streak >= 2 && <div className="text-orange-300 font-extrabold text-lg" aria-label={`Sequência de ${streak} acertos`}>🔥 x{streak}</div>}
+                    <div className="flex items-center gap-3">
+                      {streak >= 2 && <div className="text-orange-300 font-extrabold text-lg" aria-label={`Sequência de ${streak} acertos`}>🔥 x{streak}</div>}
+                      {leaveButton}
+                    </div>
                   </div>
 
                   {/* Barra de tempo */}
@@ -2392,6 +2649,7 @@ async function shareResult() {
                 <>
                   <Confetti count={100} />
                   <Card className="text-center relative z-10">
+                    <div className="flex justify-end mb-2">{leaveButton}</div>
                     <h1 className="text-4xl font-extrabold mb-2">Fim de Jogo!</h1>
                     <h2 className="text-2xl font-semibold text-indigo-200 mb-6">
                       O grande vencedor é... <span className="text-3xl text-white">{players.slice().sort((a,b)=>b.points-a.points)[0]?.name || "—"}</span>!
@@ -2427,7 +2685,8 @@ async function shareResult() {
   </button>
 
   {/* Voltar / Jogar de novo */}
-  <Button onClick={resetUI} className="rounded-full">Menu Principal</Button>
+  <Button onClick={resetUI} className="rounded-full">Voltar à sala de espera</Button>
+  <button type="button" onClick={leaveRoom} className="w-full rounded-full px-5 py-3 font-semibold border border-rose-300/40 bg-rose-500/15 text-rose-100 hover:bg-rose-500/30 active:scale-[.99] transition">🚪 Sair da sala</button>
 
   {/* Mini dica opcional */}
   <div className="text-xs text-white/60 text-center">
