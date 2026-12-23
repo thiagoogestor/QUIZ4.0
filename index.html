@@ -3,8 +3,15 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Quiz Multiplayer (Firebase • Login Google + Recorde por Quiz)</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <title>QuizVerso — quiz multiplayer para jogar com a família</title>
+    <meta name="description" content="QuizVerso: quiz multiplayer em tempo real para jogar com a família. Crie uma sala, compartilhe o código ou o QR code e dispute em mais de 50 temas." />
+    <meta name="theme-color" content="#1e1b4b" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="QuizVerso — quiz multiplayer para jogar com a família" />
+    <meta property="og:description" content="Crie uma sala, compartilhe o código e jogue quiz em tempo real com a família, em mais de 50 temas." />
+    <meta property="og:locale" content="pt_BR" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%234f46e5'/%3E%3Ctext x='50' y='72' font-size='64' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'%3E%3F%3C/text%3E%3C/svg%3E" />
+    <script src="https://cdn.tailwindcss.com/3.4.16"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800&display=swap" rel="stylesheet">
     <style>
@@ -58,9 +65,10 @@ body { font-family: 'Kanit', ui-sans-serif, system-ui, -apple-system, Segoe UI, 
     </style>
 
     <!-- React UMD + Babel (no-build) -->
-    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
-    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
-    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone@7.26.4/babel.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 
     <!-- Firebase compat (sem bundler) -->
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -1518,13 +1526,6 @@ body { font-family: 'Kanit', ui-sans-serif, system-ui, -apple-system, Segoe UI, 
       { "question": "Qual é a data exata do aniversário de Vitória?", "answers": ["12 de Junho", "7 de Setembro", "8 de Setembro", "15 de Novembro"], "correct": 2 }
     ]
   },
-        ciencia: {
-          name: "Ciência e Tecnologia",
-          questions: [
-            { q: "Qual planeta é conhecido como 'Planeta Vermelho'?", a: ["Vênus", "Marte", "Júpiter", "Saturno"], c: 1 },
-            { q: "Quem desenvolveu a teoria da relatividade?", a: ["Newton", "Galileu", "Einstein", "Tesla"], c: 2 },
-          ],
-        },
       };
 
       // ✅ Normaliza questões para { q, a, c } e tolera { question, answers, correct }
@@ -1534,7 +1535,7 @@ body { font-family: 'Kanit', ui-sans-serif, system-ui, -apple-system, Segoe UI, 
           if (typeof item?.q !== "undefined" && Array.isArray(item.a) && typeof item?.c !== "undefined") {
             return item;
           }
-          return { q: item.question, a: item.answers, c: item.correct };
+          return { q: item.question, a: item.answers, c: item.correct, imageUrl: item.imageUrl || null };
         });
         return { name: baseQuiz.name, questions: qs };
       }
@@ -1600,6 +1601,8 @@ const playSound = (type) => {
         const [gameCode, setGameCode] = useState(() => Math.random().toString(36).slice(2,7).toUpperCase());
         const [selectedQuizKey, setSelectedQuizKey] = useState(null);
         const [copied, setCopied] = useState(false);
+        const [errorMsg, setErrorMsg] = useState("");
+        const [busy, setBusy] = useState(false);
 
         const [user, setUser] = useState(null);
         const [playerIdFallback] = useState(() => Math.random().toString(36).slice(2,10)); // id temporário p/ quem joga sem login
@@ -1610,6 +1613,7 @@ const playSound = (type) => {
         const [started, setStarted] = useState(false);
         const [joinCode, setJoinCode] = useState("");
         const [isJoining, setIsJoining] = useState(false);
+        const [team, setTeam] = useState(null); // null | "azul" | "verde"
         const [timeLeft, setTimeLeft] = useState(15); // 15 segundos por pergunta
         const [streak, setStreak] = useState(0); // Combo de acertos seguidos
 
@@ -1746,27 +1750,50 @@ useEffect(() => {
           }
         }
 
-        // Host: cria sala
-        function handleCreate(){
-          if (!name.trim()) return alert("Digite seu nome");
-          const rid = gameCode;
-          const { players } = roomRefs(rid);
-          players.child(pid).set({ name: user?.displayName || name, points:0 });
-          players.child(pid).onDisconnect().remove();
-          setRoom(rid); setIsHost(true); setScreen("waiting");
-          listenRoom(rid);
+        function genCode(){ return Math.random().toString(36).slice(2,7).toUpperCase(); }
+
+        // Host: cria sala com codigo sem colisao
+        async function handleCreate(){
+          if (!name.trim()) { setErrorMsg("Digite seu nome para criar a sala."); return; }
+          setErrorMsg(""); setBusy(true);
+          try {
+            let rid = gameCode;
+            for (let tent = 0; tent < 10; tent++) {
+              const snap = await db.ref(`rooms/${rid}/state`).once("value");
+              if (!snap.exists()) break;
+              rid = genCode();
+            }
+            const { players, state } = roomRefs(rid);
+            await state.set({ started:false, qid:0, end:false, host: pid, createdAt: Date.now() });
+            await players.child(pid).set({ name: user?.displayName || name, points:0, team: team || null });
+            players.child(pid).onDisconnect().remove();
+            setGameCode(rid);
+            setRoom(rid); setIsHost(true); setScreen("waiting");
+            listenRoom(rid);
+          } catch (e) {
+            setErrorMsg("Não consegui criar a sala. Verifique sua conexão e tente de novo.");
+          } finally { setBusy(false); }
         }
 
-        // Jogador: entra em sala
-        function handleJoin(){
-          if (!name.trim()) return alert("Digite seu nome");
-          if (!joinCode.trim()) return alert("Digite o código da sala");
-          const rid = joinCode.trim().toUpperCase();
-          const { players } = roomRefs(rid);
-          players.child(pid).set({ name: user?.displayName || name, points:0 });
-          players.child(pid).onDisconnect().remove();
-          setRoom(rid); setIsHost(false); setScreen("waiting");
-          listenRoom(rid);
+        // Jogador: entra em sala (validando existencia e estado)
+        async function handleJoin(){
+          if (!name.trim()) { setErrorMsg("Digite seu nome para entrar na sala."); return; }
+          if (!joinCode.trim()) { setErrorMsg("Digite o código da sala."); return; }
+          setErrorMsg(""); setBusy(true);
+          try {
+            const rid = joinCode.trim().toUpperCase();
+            const snap = await db.ref(`rooms/${rid}/state`).once("value");
+            if (!snap.exists()) { setErrorMsg(`Sala "${rid}" não encontrada. Confira o código com o anfitrião.`); return; }
+            const st = snap.val() || {};
+            if (st.started) { setErrorMsg("Essa partida já começou. Peça para o anfitrião te chamar na próxima rodada."); return; }
+            const { players } = roomRefs(rid);
+            await players.child(pid).set({ name: user?.displayName || name, points:0, team: team || null });
+            players.child(pid).onDisconnect().remove();
+            setRoom(rid); setIsHost(false); setScreen("waiting");
+            listenRoom(rid);
+          } catch (e) {
+            setErrorMsg("Não consegui entrar na sala. Verifique sua conexão e tente de novo.");
+          } finally { setBusy(false); }
         }
 
         // 🔁 Host: inicia (zera pontos de todos → pontuação POR QUIZ)
@@ -1925,7 +1952,7 @@ async function shareResult() {
   // 2) Clipboard (desktop)
   try {
     await navigator.clipboard.writeText(`${text}\n${url}`);
-    alert("Mensagem copiada! Cole no WhatsApp/Instagram e desafie seus amigos 😉");
+    setErrorMsg("Mensagem copiada! Cole no WhatsApp/Instagram e desafie seus amigos 😉");
     return;
   } catch (e) {
     // sem permissão de clipboard
@@ -2016,9 +2043,13 @@ async function shareResult() {
         onClick={isJoining ? handleJoin : handleCreate}
         className="btn-neo w-full px-5 py-3 rounded-full font-semibold text-white inline-flex items-center justify-center gap-2"
       >
-        {isJoining ? <span>🎮 Entrar na Sala</span> : <span>🚀 Criar Jogo</span>}
+        {busy ? <span>Aguarde…</span> : isJoining ? <span>🎮 Entrar na Sala</span> : <span>🚀 Criar Jogo</span>}
       </button>
     </div>
+
+    {errorMsg && (
+      <div role="alert" className="mt-4 rounded-lg border border-rose-400/50 bg-rose-500/15 px-4 py-3 text-sm text-rose-100">{errorMsg}</div>
+    )}
 
     {/* LINK PARA ALTERNAR O MODO */}
     <div className="mt-5 text-center text-sm text-white/80">
