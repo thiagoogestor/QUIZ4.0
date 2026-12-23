@@ -1580,6 +1580,35 @@ body { font-family: 'Kanit', ui-sans-serif, system-ui, -apple-system, Segoe UI, 
   );
 }
 
+
+      // ⏱️ Tempo por pergunta e pontuação por velocidade (500 a 1000 pts + bônus de sequência)
+      const QUESTION_MS = 15000;
+      // 🔷 Formas/cores próprias do QuizVerso para responder pela forma
+      const SHAPES = [
+        { icon: "▲", label: "Triângulo", chip: "bg-rose-500" },
+        { icon: "◆", label: "Losango", chip: "bg-amber-500" },
+        { icon: "●", label: "Círculo", chip: "bg-sky-500" },
+        { icon: "■", label: "Quadrado", chip: "bg-emerald-500" },
+        { icon: "⬟", label: "Pentágono", chip: "bg-violet-500" },
+        { icon: "⬢", label: "Hexágono", chip: "bg-orange-500" },
+      ];
+      const TEAMS = {
+        azul: { label: "Time Azul", dot: "bg-sky-400", text: "text-sky-300", ring: "border-sky-400 bg-sky-500/20" },
+        verde: { label: "Time Verde", dot: "bg-emerald-400", text: "text-emerald-300", ring: "border-emerald-400 bg-emerald-500/20" },
+      };
+      function roomLink(code){ return window.location.origin + window.location.pathname + "?sala=" + encodeURIComponent(code); }
+      function QrCode({ text, size = 168 }) {
+        const svg = React.useMemo(() => {
+          try {
+            const qr = qrcode(0, "M");
+            qr.addData(text); qr.make();
+            return qr.createSvgTag({ cellSize: 6, margin: 12, scalable: true });
+          } catch (e) { return ""; }
+        }, [text]);
+        if (!svg) return null;
+        return <div className="bg-white p-2 rounded-xl shadow-lg" style={{ width: size, height: size }} role="img" aria-label="QR code para entrar na sala" dangerouslySetInnerHTML={{ __html: svg }} />;
+      }
+
  function App() {
 
 // 🔊 SISTEMA DE SOM SIMPLES
@@ -1614,6 +1643,44 @@ const playSound = (type) => {
         const [joinCode, setJoinCode] = useState("");
         const [isJoining, setIsJoining] = useState(false);
         const [team, setTeam] = useState(null); // null | "azul" | "verde"
+        const [phase, setPhase] = useState("waiting"); // waiting | countdown | question | ranking | end
+        const [questionStartedAt, setQuestionStartedAt] = useState(0);
+        const [countdown, setCountdown] = useState(3);
+        const [prevPositions, setPrevPositions] = useState({});
+        const answersOffRef = useRef(null);
+        const streaksRef = useRef({});
+        const playersRef = useRef([]);
+        const phaseRef = useRef("waiting");
+        const hostTimerRef = useRef(null);
+        const winPlayedRef = useRef(false);
+        const lastQidRef = useRef(-1);
+        useEffect(() => { playersRef.current = players; }, [players]);
+        useEffect(() => { phaseRef.current = phase; }, [phase]);
+
+        // 🔗 Link direto ?sala=CODIGO (QR code / compartilhamento)
+        useEffect(() => {
+          try {
+            const code = new URLSearchParams(window.location.search).get("sala");
+            if (code) { setJoinCode(code.toUpperCase()); setIsJoining(true); }
+          } catch (e) {}
+        }, []);
+
+        // 3️⃣ Contagem regressiva antes da pergunta
+        useEffect(() => {
+          if (phase !== "countdown") return;
+          setCountdown(3); playSound("tick");
+          const iv = setInterval(() => setCountdown((c) => {
+            if (c <= 1) { clearInterval(iv); return 0; }
+            playSound("tick"); return c - 1;
+          }), 1000);
+          return () => clearInterval(iv);
+        }, [phase, qid]);
+
+        // 🏆 Som de vitória no pódio
+        useEffect(() => {
+          if (screen === "end" && !winPlayedRef.current) { winPlayedRef.current = true; playSound("win"); }
+          if (screen !== "end") winPlayedRef.current = false;
+        }, [screen]);
         const [timeLeft, setTimeLeft] = useState(15); // 15 segundos por pergunta
         const [streak, setStreak] = useState(0); // Combo de acertos seguidos
 
@@ -1648,7 +1715,7 @@ const playSound = (type) => {
 
    // ⏳ LÓGICA DO TIMER
 useEffect(() => {
-  if (screen !== "game" || picked !== null) return;
+  if (screen !== "game" || phase !== "question" || picked !== null) return;
 
   // Se o tempo acabar
   if (timeLeft === 0) {
@@ -1663,7 +1730,7 @@ useEffect(() => {
 
   const timerId = setTimeout(() => setTimeLeft(prev => prev - 1), 1000);
   return () => clearTimeout(timerId);
-}, [timeLeft, screen, picked]);
+}, [timeLeft, screen, picked, phase]);
 
 // Reseta o timer quando muda a pergunta (monitorando qid)
 useEffect(() => {
@@ -1690,32 +1757,32 @@ useEffect(() => {
           const { players, state } = roomRefs(rid);
           players.on("value", (snap)=>{
             const val = snap.val() || {};
-            const arr = Object.entries(val).map(([id,p])=>({ id, name:p.name, points:p.points|0 }));
+            const arr = Object.entries(val).map(([id,p])=>({ id, name:p.name, points:p.points|0, team:p.team || null }));
             setPlayers(arr);
           });
           state.on("value", (snap)=>{
-            const s = snap.val() || { started:false, qid:0 };
-            const startedNow = !!s.started;
-
-            // sincroniza tema pra todos
+            const s = snap.val();
+            if (!s) return;
             if (s.theme) setSelectedQuizKey(s.theme);
-
             const key = s.theme || selectedQuizKey;
             const totalQ = key && QUIZZES[key] ? normalizeQuizData(QUIZZES[key]).questions.length : 0;
-
-            setStarted(startedNow);
-            setQid(s.qid|0);
-            setPicked(null);
-
-            if (startedNow) {
+            const newQid = s.qid|0;
+            const newPhase = s.phase || (s.started ? "question" : (s.end ? "end" : "waiting"));
+            setStarted(!!s.started);
+            setPhase(newPhase);
+            if (s.questionStartedAt) setQuestionStartedAt(s.questionStartedAt);
+            if (newQid !== lastQidRef.current || newPhase === "countdown") {
+              lastQidRef.current = newQid;
+              setQid(newQid);
+              setPicked(null);
+              setTimeLeft(15);
+            }
+            if (s.started) {
               setScreen("game");
-              savedOnceRef.current = false; // nova partida
-            } else {
-              const isEnd = (s.end === true) || (typeof s.qid === "number" && totalQ > 0 && s.qid >= totalQ);
-              if (isEnd) {
-                setScreen("end");
-                saveFinalScoreIfNeeded({ theme: key, totalQ, ended: true });
-              }
+              savedOnceRef.current = false;
+            } else if (s.end === true || (totalQ > 0 && newQid >= totalQ && newPhase === "end")) {
+              setScreen("end");
+              saveFinalScoreIfNeeded({ theme: key, totalQ, ended: true });
             }
           });
         }
@@ -1734,6 +1801,7 @@ useEffect(() => {
               const next = {
                 name: data.name || u.displayName || name || "Jogador",
                 points: (data.points | 0),
+                team: data.team || team || null,
               };
               await players.child(u.uid).set(next);
               await players.child(playerIdFallback).remove();
@@ -1742,6 +1810,7 @@ useEffect(() => {
               await players.child(u.uid).set({
                 name: u.displayName || name || "Jogador",
                 points: 0,
+                team: team || null,
               });
               players.child(u.uid).onDisconnect().remove();
             }
@@ -1796,112 +1865,135 @@ useEffect(() => {
           } finally { setBusy(false); }
         }
 
-        // 🔁 Host: inicia (zera pontos de todos → pontuação POR QUIZ)
-        async function startGameHost(){
-          if (!selectedQuizKey || !quiz) return;
-          const rid = room || gameCode;
-          const { state, answers, players } = roomRefs(rid);
-
-          // ZERA a pontuação de todos os jogadores da sala (para este novo quiz)
-          const snap = await players.once("value");
-          const updates = {};
-          snap.forEach((child) => { updates[child.key + "/points"] = 0; });
-          if (Object.keys(updates).length) await players.update(updates);
-
-          // inicia estado do quiz
-          state.set({ started:true, qid:0, correct: quiz.questions[0].c, theme: selectedQuizKey, end:false });
-          savedOnceRef.current = false;
-
-          // watchers de respostas da Q0
-          answers(0).off();
-          answers(0).on("child_added", (snap)=>{
-            const { choice } = snap.val()||{}; const pidAns = snap.key;
-            if (Number(choice) === Number(quiz.questions[0].c)) players.child(pidAns).child("points").transaction(p => (p||0)+1);
-          });
-
-          setScreen("game");
+        // 👀 Host: observa respostas da pergunta atual (pontuação por velocidade + bônus de sequência)
+        function watchAnswers(rid, qIndex, quizData, startedAt){
+          if (answersOffRef.current) { answersOffRef.current(); answersOffRef.current = null; }
+          const ref = db.ref(`rooms/${rid}/answers/${qIndex}`);
+          const { players } = roomRefs(rid);
+          let answered = 0;
+          const handler = (snap) => {
+            const v = snap.val() || {};
+            const pidAns = snap.key;
+            if (!v.at || v.at < startedAt - 3000) return; // ignora resposta antiga/replay
+            answered++;
+            if (Number(v.choice) === Number(quizData.questions[qIndex].c)) {
+              const elapsed = Math.min(QUESTION_MS, Math.max(0, v.at - startedAt));
+              const base = Math.round(500 + 500 * (1 - elapsed / QUESTION_MS));
+              const streakBefore = streaksRef.current[pidAns] || 0;
+              const bonus = Math.min(streakBefore, 5) * 50;
+              streaksRef.current[pidAns] = streakBefore + 1;
+              players.child(pidAns).child("points").transaction(p => (p||0) + base + bonus);
+            } else {
+              streaksRef.current[pidAns] = 0;
+            }
+            // todos responderam → ranking parcial automático
+            const totalPlayers = playersRef.current.length;
+            if (totalPlayers > 0 && answered >= totalPlayers && phaseRef.current === "question") {
+              setTimeout(() => { if (phaseRef.current === "question") showRanking(); }, 900);
+            }
+          };
+          ref.on("child_added", handler);
+          answersOffRef.current = () => ref.off("child_added", handler);
         }
 
-        // Host: próxima pergunta
-        function nextQuestionHost(){
-          const rid = room;
+        function beginQuestion(qIndex){
+          const rid = room || gameCode;
+          if (!quiz || !rid) return;
+          const startedAt = Date.now();
+          const { state } = roomRefs(rid);
+          state.update({ started:true, phase:"question", qid:qIndex, theme:selectedQuizKey, end:false, questionStartedAt: startedAt });
+          watchAnswers(rid, qIndex, quiz, startedAt);
+        }
+
+        function goCountdown(qIndex){
+          const rid = room || gameCode;
+          const { state } = roomRefs(rid);
+          // guarda posições atuais para mostrar quem subiu no ranking parcial
+          const pos = {};
+          playersRef.current.slice().sort((a,b)=>b.points-a.points).forEach((p,i)=>{ pos[p.id] = i + 1; });
+          setPrevPositions(pos);
+          state.update({ started:true, phase:"countdown", qid:qIndex, theme:selectedQuizKey, end:false });
+          if (hostTimerRef.current) clearTimeout(hostTimerRef.current);
+          hostTimerRef.current = setTimeout(() => beginQuestion(qIndex), 3000);
+        }
+
+        function showRanking(){
+          const rid = room || gameCode;
+          if (answersOffRef.current) { answersOffRef.current(); answersOffRef.current = null; }
+          // quem não respondeu perde a sequência
+          playersRef.current.forEach(p => { /* streak de quem respondeu já foi tratado no watcher */ });
+          roomRefs(rid).state.update({ phase:"ranking" });
+        }
+
+        function nextFromRanking(){
+          const rid = room || gameCode;
           if (!quiz || !rid) return;
           const next = qid + 1;
-          const { state, answers, players } = roomRefs(rid);
           if (next >= total){
-            state.update({ started:false, qid: next, end:true, theme: selectedQuizKey });
+            if (answersOffRef.current) { answersOffRef.current(); answersOffRef.current = null; }
+            roomRefs(rid).state.update({ started:false, phase:"end", qid: next, end:true, theme: selectedQuizKey });
             setScreen("end");
             saveFinalScoreIfNeeded({ theme: selectedQuizKey, totalQ: total, ended: true });
             return;
           }
-          state.set({ started:true, qid: next, correct: quiz.questions[next].c, theme: selectedQuizKey, end:false });
-          answers(next).off();
-          answers(next).on("child_added", (snap)=>{
-            const { choice } = snap.val()||{}; const pidAns = snap.key;
-            if (Number(choice) === Number(quiz.questions[next].c)) players.child(pidAns).child("points").transaction(p => (p||0)+1);
-          });
-          setPicked(null);
+          goCountdown(next);
         }
 
-  {/* 🕒 BARRA DE TEMPO */}
-<div className="w-full bg-white/10 h-4 rounded-full mt-4 mb-6 overflow-hidden relative border border-white/20">
-  <div 
-    className={`h-full transition-all duration-1000 ease-linear ${
-      timeLeft <= 5 ? "bg-red-500 shadow-[0_0_15px_rgba(239,68,68,0.8)]" : "bg-emerald-400"
-    }`} 
-    style={{ width: `${(timeLeft / 15) * 100}%` }} 
-  />
-  <div className="absolute inset-0 flex items-center justify-center text-[10px] font-bold tracking-widest">
-    {timeLeft}s
-  </div>
-</div>
-   
+        // 🔁 Host: inicia (limpa respostas antigas e zera pontos → pontuação POR QUIZ)
+        async function startGameHost(){
+          if (!selectedQuizKey || !quiz) return;
+          const rid = room || gameCode;
+          const { answers, players } = roomRefs(rid);
+          if (answersOffRef.current) { answersOffRef.current(); answersOffRef.current = null; }
+          await db.ref(`rooms/${rid}/answers`).remove();
+          const snap = await players.once("value");
+          const updates = {};
+          snap.forEach((child) => { updates[child.key + "/points"] = 0; });
+          if (Object.keys(updates).length) await players.update(updates);
+          streaksRef.current = {};
+          setStreak(0);
+          savedOnceRef.current = false;
+          setScreen("game");
+          goCountdown(0);
+        }
+
         // Jogador: responde
         function chooseAnswer(i){
-          if (picked !== null) return;
+          if (picked !== null || phase !== "question") return;
           setPicked(i);
+          const isCorrect = current && i === current.c;
+          playSound(isCorrect ? "correct" : "wrong");
+          setStreak(prev => isCorrect ? prev + 1 : 0);
           if (!room || !started) return;
           db.ref(`rooms/${room}/answers/${qid}/${pid}`).set({ choice: i, at: Date.now() });
         }
 
         // 🔐 Salva histórico e atualiza leaderboard
-        function saveFinalScoreIfNeeded({ theme, totalQ, ended }) {
+        async function saveFinalScoreIfNeeded({ theme, totalQ, ended }) {
           if (!user || !room || !ended || savedOnceRef.current) return;
           savedOnceRef.current = true;
-
-          // tenta primeiro com uid (pid), depois com id temporário
-          const entryByUid = players.find(p => p.id === pid);
-          const entryByFallback = players.find(p => p.id === playerIdFallback);
-          const myPoints = (entryByUid?.points ?? entryByFallback?.points ?? 0);
-
+          // lê os pontos frescos do banco (o estado local pode estar atrasado)
+          let myPoints = 0;
+          try {
+            const snap = await db.ref(`rooms/${room}/players`).once("value");
+            const val = snap.val() || {};
+            myPoints = (val[pid]?.points ?? val[playerIdFallback]?.points ?? 0) | 0;
+          } catch (e) {
+            const entry = playersRef.current.find(p => p.id === pid) || playersRef.current.find(p => p.id === playerIdFallback);
+            myPoints = entry?.points ?? 0;
+          }
           const payload = {
-            theme,
-            points: myPoints,
-            totalQuestions: totalQ,
-            room,
-            at: Date.now(),
-            displayName: user.displayName || name || "Jogador",
-            uid: user.uid
+            theme, points: myPoints, totalQuestions: totalQ, room, at: Date.now(),
+            displayName: user.displayName || name || "Jogador", uid: user.uid
           };
-
-          // histórico do usuário
           db.ref(`users/${user.uid}/results`).push(payload);
-
-          // leaderboard por tema (melhor pontuação)
           const lbRef = db.ref(`leaderboards/${theme}/${user.uid}`);
           lbRef.transaction(curr => {
             if (!curr || myPoints > (curr.points || 0)) {
-              return {
-                points: myPoints,
-                displayName: payload.displayName,
-                photoURL: user.photoURL || null,
-                uid: user.uid,
-                updatedAt: Date.now()
-              };
+              return { points: myPoints, displayName: payload.displayName, photoURL: user.photoURL || null, uid: user.uid, updatedAt: Date.now() };
             }
             return curr;
           }, (err, committed, snap) => {
-            // atualiza cache local do recorde
             const best = snap?.val()?.points ?? myPoints;
             setUserBest(prev => ({ ...prev, [theme]: Math.max(prev[theme] || 0, best) }));
           });
@@ -1926,10 +2018,10 @@ function buildShareText() {
     { name: name || "Jogador", points: 0 };
 
   const myRank = Math.max(1, sorted.findIndex((p) => p.id === me.id) + 1);
-  const percent = totalQ ? Math.round((me.points / totalQ) * 100) : 0;
+  const percent = totalQ ? Math.min(100, Math.round((me.points / (totalQ * 1000)) * 100)) : 0;
 
   // Texto curto, direto e “convidativo”
-  return `Acabei de marcar ${me.points}/${totalQ} (${percent}%) no quiz “${themeName}” no QuizVerso! `
+  return `Acabei de marcar ${me.points} pontos (${percent}% do máximo) no quiz “${themeName}” no QuizVerso! `
        + `Fiquei em ${myRank}º 🏆. Bora me superar?`;
 }
 
@@ -2025,6 +2117,16 @@ async function shareResult() {
       </button>
     </div>
 
+    {/* MODO TIMES (opcional) */}
+    <div className="mt-5">
+      <div className="text-center text-xs uppercase tracking-widest text-white/50 mb-2">Jogar em time? (opcional)</div>
+      <div className="grid grid-cols-3 gap-2">
+        <button onClick={() => setTeam(null)} className={`px-3 py-2 rounded-full text-sm font-semibold border transition ${team === null ? "bg-white text-slate-900 border-white" : "bg-white/5 text-white/80 border-white/20 hover:bg-white/10"}`}>Sem time</button>
+        <button onClick={() => setTeam("azul")} className={`px-3 py-2 rounded-full text-sm font-semibold border transition ${team === "azul" ? "bg-sky-500 text-white border-sky-300" : "bg-white/5 text-sky-200 border-white/20 hover:bg-sky-500/20"}`}>🔵 Azul</button>
+        <button onClick={() => setTeam("verde")} className={`px-3 py-2 rounded-full text-sm font-semibold border transition ${team === "verde" ? "bg-emerald-500 text-white border-emerald-300" : "bg-white/5 text-emerald-200 border-white/20 hover:bg-emerald-500/20"}`}>🟢 Verde</button>
+      </div>
+    </div>
+
     {/* CAMPO DE CÓDIGO (CONDICIONAL) */}
     {isJoining && (
       <div className="mt-4">
@@ -2070,18 +2172,22 @@ async function shareResult() {
               {screen === "waiting" && (
                 <Card>
                   <h2 className="text-2xl font-bold mb-2">Sala de Espera</h2>
-                  <p className="text-white/70 mb-4">Compartilhe o código e aguarde os jogadores entrarem.</p>
-                  <div onClick={copyCode} className="relative border-2 border-dashed border-white/30 rounded-lg p-4 text-center text-xl font-bold select-none cursor-pointer active:scale-[.99]">
-                    {room || gameCode}
-                    {copied && (<span className="absolute -top-3 right-3 bg-emerald-500 text-white text-xs px-2 py-1 rounded-full shadow">Copiado!</span>)}
+                  <p className="text-white/70 mb-4">Aponte a câmera para o QR code ou digite o código para entrar.</p>
+                  <div className="flex flex-col items-center gap-4">
+                    <QrCode text={roomLink(room || gameCode)} />
+                    <button onClick={copyCode} aria-label="Copiar código da sala" className="relative border-2 border-dashed border-white/30 rounded-xl px-8 py-3 text-center cursor-pointer active:scale-[.99]">
+                      <span className="block text-[11px] uppercase tracking-[0.3em] text-white/50">Código da sala</span>
+                      <span className="block text-5xl font-extrabold tracking-[0.25em] font-mono">{room || gameCode}</span>
+                      {copied && (<span className="absolute -top-3 right-3 bg-emerald-500 text-white text-xs px-2 py-1 rounded-full shadow">Copiado!</span>)}
+                    </button>
+                    <button onClick={async () => { try { await navigator.clipboard.writeText(roomLink(room || gameCode)); setCopied(true); setTimeout(()=>setCopied(false),1500);} catch(e){} }} className="text-sm underline text-white/70 hover:text-white">Copiar link de entrada</button>
                   </div>
-                  <p className="text-sm text-white/60 mt-2 text-center">Clique no código para copiar</p>
 
-                  <h3 className="text-xl font-semibold mt-6 mb-2">Jogadores na Sala:</h3>
+                  <h3 className="text-xl font-semibold mt-6 mb-2">Jogadores na Sala: <span className="text-white/60">({players.length})</span></h3>
                   <ul className="space-y-2">
                     {players.map((p) => (
                       <li key={p.id} className="flex items-center justify-between bg-white/5 rounded-lg px-4 py-2 border border-white/10">
-                        <span className="font-medium">{p.name}</span>
+                        <span className="font-medium inline-flex items-center gap-2">{p.team && <span className={`w-2.5 h-2.5 rounded-full ${TEAMS[p.team]?.dot || "bg-white/40"}`} />}{p.name}</span>
                         <span className="text-sm text-white/70">{p.points} pts</span>
                       </li>
                     ))}
@@ -2110,7 +2216,7 @@ async function shareResult() {
                                   {user ? (
                                     <span className="inline-flex items-center gap-1">
                                       <span className="text-yellow-300">🏆</span>
-                                      <span className="font-semibold">{best}/{totalQ}</span>
+                                      <span className="font-semibold">{best} pts</span>
                                       <span>melhor</span>
                                     </span>
                                   ) : null}
@@ -2129,32 +2235,89 @@ async function shareResult() {
                 </Card>
               )}
 
-              {screen === "game" && (
+              {screen === "game" && phase === "countdown" && (
+                <Card className="text-center py-16">
+                  <div className="text-white/60 uppercase tracking-[0.3em] text-sm mb-4">{quiz?.name} • Pergunta {qid + 1}/{total}</div>
+                  <div key={countdown} className="pop-anim text-8xl font-extrabold gradient-title">{countdown > 0 ? countdown : "Vai!"}</div>
+                  <div className="text-white/60 mt-4">Prepare-se… acertar rápido vale mais pontos!</div>
+                </Card>
+              )}
+
+              {screen === "game" && phase === "ranking" && (
+                <Card>
+                  <h2 className="text-2xl font-bold mb-1">Ranking parcial</h2>
+                  <p className="text-white/60 text-sm mb-4">Depois da pergunta {qid + 1} de {total}{current ? <> • resposta certa: <span className="text-emerald-300 font-semibold">{SHAPES[current.c]?.icon} {current.a[current.c]}</span></> : null}</p>
+                  {(players.some(p => p.team)) && (
+                    <div className="grid grid-cols-2 gap-3 mb-4">
+                      {["azul","verde"].map(t => (
+                        <div key={t} className={`rounded-xl border px-4 py-3 text-center ${TEAMS[t].ring}`}>
+                          <div className={`font-bold ${TEAMS[t].text}`}>{TEAMS[t].label}</div>
+                          <div className="text-2xl font-extrabold">{players.filter(p => p.team === t).reduce((acc,p)=>acc+p.points,0)} pts</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <ul className="space-y-2">
+                    {players.slice().sort((a,b)=> b.points - a.points).map((p, i) => {
+                      const prev = prevPositions[p.id];
+                      const delta = prev ? prev - (i + 1) : 0;
+                      return (
+                        <li key={p.id} className="flex items-center justify-between bg-white/5 rounded-lg px-4 py-2 border border-white/10">
+                          <div className="flex items-center gap-3">
+                            <span className="w-6 text-center font-bold">{i+1}</span>
+                            {p.team && <span className={`w-2.5 h-2.5 rounded-full ${TEAMS[p.team]?.dot}`} />}
+                            <span className="font-medium">{p.name}</span>
+                            {delta > 0 && <span className="text-emerald-300 text-sm font-bold">▲ {delta}</span>}
+                            {delta < 0 && <span className="text-rose-300 text-sm font-bold">▼ {Math.abs(delta)}</span>}
+                          </div>
+                          <span className="text-sm text-white/70">{p.points} pts</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <div className="mt-6 text-center">
+                    {isHost ? (
+                      <Button onClick={nextFromRanking} className="rounded-full">{qid + 1 >= total ? "Ver o pódio 🏆" : "Próxima Pergunta"}</Button>
+                    ) : (
+                      <div className="text-sm text-white/60">Aguardando o anfitrião avançar…</div>
+                    )}
+                  </div>
+                </Card>
+              )}
+
+              {screen === "game" && phase !== "countdown" && phase !== "ranking" && (
                 <Card>
                   <div className="flex items-center justify-between mb-4">
                     <div>
                       <div className="text-sm font-medium text-white/60">{quiz?.name}</div>
                       <div className="text-lg font-bold">Pergunta <span>{qid + 1}</span>/<span>{total}</span></div>
                     </div>
+                    {streak >= 2 && <div className="text-orange-300 font-extrabold text-lg" aria-label={`Sequência de ${streak} acertos`}>🔥 x{streak}</div>}
+                  </div>
+
+                  {/* Barra de tempo */}
+                  <div className="w-full bg-white/10 h-4 rounded-full mb-6 overflow-hidden relative border border-white/20" role="timer" aria-label={`Tempo restante: ${timeLeft} segundos`}>
+                    <div className={`h-full transition-all duration-1000 ease-linear ${timeLeft <= 5 ? "bg-red-500 shadow-[0_0_15px_rgba(239,68,68,0.8)]" : "bg-emerald-400"}`} style={{ width: `${(timeLeft / 15) * 100}%` }} />
+                    <div className="absolute inset-0 flex items-center justify-center text-[10px] font-bold tracking-widest">{timeLeft}s</div>
                   </div>
 
                   <div className="mb-4 text-xl font-semibold">{current?.q || "Carregando pergunta..."}</div>
+                  {current?.imageUrl && <img src={current.imageUrl} alt="Imagem da pergunta" className="mb-4 max-h-64 w-auto mx-auto rounded-xl border border-white/10" />}
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {current?.a?.map((alt, i) => {
                       const isPicked = picked === i;
                       const isCorrect = picked !== null && i === current.c;
+                      const shape = SHAPES[i % SHAPES.length];
                       const base = "px-4 py-3 rounded-xl border text-left transition transform";
                       const state = picked === null ? "bg-white/5 hover:bg-white/10 hover:scale-[1.01] border-white/10"
                         : isCorrect ? "bg-emerald-500/20 border-emerald-400"
                         : isPicked ? "bg-rose-500/20 border-rose-400" : "bg-white/5 opacity-60 border-white/10";
                       const motion = isCorrect ? "pop-anim" : isPicked && !isCorrect ? "shake-anim" : "";
                       return (
-                        <button key={i} className={`${base} ${state} ${motion}`} onClick={() => chooseAnswer(i)}>
+                        <button key={i} className={`${base} ${state} ${motion}`} onClick={() => chooseAnswer(i)} aria-label={`${shape.label}: ${alt}`}>
                           <div className="flex items-center gap-3">
-                            <span className={`shrink-0 w-8 h-8 grid place-items-center rounded-full text-sm font-bold ${picked === null ? "bg-white/10 text-white/80" : isCorrect ? "bg-emerald-500 text-white" : isPicked ? "bg-rose-500 text-white" : "bg-white/10 text-white/60"}`}>
-                              {["A","B","C","D","E","F"][i]}
-                            </span>
+                            <span className={`shrink-0 w-9 h-9 grid place-items-center rounded-lg text-lg font-bold text-white ${shape.chip}`}>{shape.icon}</span>
                             <span className="flex-1">{alt}</span>
                             {picked !== null && (<span className="text-lg">{isCorrect ? "✅" : isPicked ? "❌" : ""}</span>)}
                           </div>
@@ -2162,14 +2325,16 @@ async function shareResult() {
                       );
                     })}
                   </div>
+                  {picked === -1 && <div className="mt-3 text-center text-rose-300 font-semibold">⏰ O tempo acabou!</div>}
 
                   <div className="mt-6">
                     <h4 className="text-lg font-semibold mb-2">Ranking (ao vivo)</h4>
                     <ul className="space-y-2">
                       {players.slice().sort((a,b)=> b.points - a.points).map((p, i) => (
-                        <li key={p.id + i} className="flex items-center justify-between bg-white/5 rounded-lg px-4 py-2 border border-white/10">
+                        <li key={p.id} className="flex items-center justify-between bg-white/5 rounded-lg px-4 py-2 border border-white/10">
                           <div className="flex items-center gap-3">
                             <span className="w-6 text-center font-bold">{i+1}</span>
+                            {p.team && <span className={`w-2.5 h-2.5 rounded-full ${TEAMS[p.team]?.dot}`} />}
                             <span className="font-medium">{p.name}</span>
                           </div>
                           <span className="text-sm text-white/70">{p.points} pts</span>
@@ -2182,14 +2347,14 @@ async function shareResult() {
                     <div className="relative w-full h-2 bg-white/10 rounded-full overflow-hidden">
                       <div className="h-2 bg-indigo-400 rounded-full transition-all" style={{ width: `${pct}%` }} />
                     </div>
-                    <div className="text-xs text-white/60 mt-1">Progresso: {pct}%</div>
+                    <div className="text-xs text-white/60 mt-1">Progresso: {pct}% • acertar rápido vale até 1000 pts + bônus de sequência 🔥</div>
                   </div>
 
                   <div className="mt-6 text-center">
                     {isHost ? (
-                      <Button onClick={nextQuestionHost} disabled={picked === null} className="rounded-full disabled:opacity-60 disabled:cursor-not-allowed">Próxima Pergunta (Host)</Button>
+                      <Button onClick={showRanking} className="rounded-full">Ver ranking parcial</Button>
                     ) : (
-                      <div className="text-sm text-white/60">Aguardando o anfitrião avançar…</div>
+                      <div className="text-sm text-white/60">{picked !== null ? "Resposta registrada! Aguardando o ranking…" : "Responda tocando na forma/cor da alternativa."}</div>
                     )}
                   </div>
                 </Card>
@@ -2203,11 +2368,21 @@ async function shareResult() {
                     <h2 className="text-2xl font-semibold text-indigo-200 mb-6">
                       O grande vencedor é... <span className="text-3xl text-white">{players.slice().sort((a,b)=>b.points-a.points)[0]?.name || "—"}</span>!
                     </h2>
+                    {(players.some(p => p.team)) && (
+                      <div className="grid grid-cols-2 gap-3 max-w-md mx-auto mb-4">
+                        {["azul","verde"].map(t => (
+                          <div key={t} className={`rounded-xl border px-4 py-3 ${TEAMS[t].ring}`}>
+                            <div className={`font-bold ${TEAMS[t].text}`}>{TEAMS[t].label}</div>
+                            <div className="text-2xl font-extrabold">{players.filter(p => p.team === t).reduce((acc,p)=>acc+p.points,0)} pts</div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                     <h3 className="text-xl font-semibold mt-4 mb-2">Placar Final:</h3>
                     <ul className="space-y-2 max-w-md mx-auto">
                       {players.slice().sort((a,b)=> b.points - a.points).map((p, i) => (
                         <li key={p.id + i} className="flex items-center justify-between bg-white/5 rounded-lg px-4 py-2 border border-white/10">
-                          <span className="font-medium">{i + 1}. {p.name}</span>
+                          <span className="font-medium inline-flex items-center gap-2">{["🥇","🥈","🥉"][i] || `${i + 1}.`} {p.team && <span className={`w-2.5 h-2.5 rounded-full ${TEAMS[p.team]?.dot}`} />}{p.name}</span>
                           <span className="text-sm text-white/70">{p.points} pts</span>
                         </li>
                       ))}
