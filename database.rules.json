@@ -8,9 +8,9 @@
                     "$other": {
                         ".validate": false
                     },
-                    ".read": "auth != null && auth.uid === $uid && $theme.matches(/^[a-z0-9_]{1,64}$/)",
+                    ".read": "auth != null && auth.uid === $uid && $theme.matches(/^[a-z0-9_-]{1,64}$/)",
                     ".validate": "newData.hasChildren(['points', 'displayName', 'uid', 'updatedAt']) && newData.child('uid').val() === $uid && (!data.exists() || newData.child('points').val() >= data.child('points').val())",
-                    ".write": "auth != null && auth.uid === $uid && $theme.matches(/^[a-z0-9_]{1,64}$/) && newData.exists()",
+                    ".write": "auth != null && auth.uid === $uid && $theme.matches(/^[a-z0-9_-]{1,64}$/) && newData.exists()",
                     "displayName": {
                         ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 80"
                     },
@@ -96,6 +96,9 @@
                     "hostLeftAt": {
                         ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 3600000"
                     },
+                    "quitAt": {
+                        ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 3600000"
+                    },
                     "phase": {
                         ".validate": "newData.isString() && (newData.val() === 'waiting' || newData.val() === 'countdown' || newData.val() === 'question' || newData.val() === 'ranking' || newData.val() === 'end')"
                     },
@@ -109,7 +112,7 @@
                         ".validate": "newData.isBoolean()"
                     },
                     "theme": {
-                        ".validate": "newData.isString() && newData.val().length <= 64 && newData.val().matches(/^[a-z0-9_]+$/)"
+                        ".validate": "newData.isString() && newData.val().length <= 64 && newData.val().matches(/^[a-z0-9_-]+$/)"
                     }
                 }
             }
@@ -137,7 +140,7 @@
                             ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{4,5}$/)"
                         },
                         "theme": {
-                            ".validate": "newData.isString() && newData.val().length <= 64 && newData.val().matches(/^[a-z0-9_]+$/)"
+                            ".validate": "newData.isString() && newData.val().length <= 64 && newData.val().matches(/^[a-z0-9_-]+$/)"
                         },
                         "totalQuestions": {
                             ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100 && newData.val() % 1 === 0"
