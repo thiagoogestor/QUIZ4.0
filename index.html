@@ -4318,6 +4318,21 @@ button:focus-visible, input:focus-visible, a:focus-visible {
         for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; }
         return a;
       }
+      // 🏁 Categorias da Maratona: o bolo mistura as perguntas de TODOS os jogos da faixa
+      const MARATHON_CATEGORIES = [
+        { id: "geral", label: "Geral", emoji: "🌎", desc: "Perguntas de todos os jogos gerais, misturadas e sorteadas." },
+        { id: "8-12", label: "8 a 12 anos", emoji: "🧒", desc: "Perguntas de todos os jogos para 8 a 12 anos, misturadas e sorteadas." },
+        { id: "10-14", label: "10 a 14 anos", emoji: "🧒", desc: "Perguntas de todos os jogos para 10 a 14 anos, misturadas e sorteadas." },
+      ];
+      function marathonPool(category) {
+        const entries = Object.entries(QUIZZES).filter(([, q]) => category === "geral" ? !q.age : q.age === category);
+        const questions = [];
+        for (const [themeKey, quiz] of entries) {
+          const data = normalizeQuizData(quiz);
+          for (const q of data.questions) questions.push({ ...q, themeKey, themeName: data.name });
+        }
+        return { themes: entries.length, questions };
+      }
       function loadLocalJSON(key, fallback) {
         try { const v = JSON.parse(localStorage.getItem(key) || "null"); return v == null ? fallback : v; } catch (e) { return fallback; }
       }
@@ -4359,7 +4374,9 @@ const playSound = (type) => {
         const [ageFilter, setAgeFilter] = useState("todos"); // todos | 8-12 | 10-14 | geral
         // 🎯 Modos locais (Solo, Maratona pass-and-play, Desafios): sem sala, sem login obrigatório
         const [local, setLocal] = useState(null); // partida local em andamento
-        const [localSelected, setLocalSelected] = useState(null); // tema escolhido no Solo/Maratona
+        const [localSelected, setLocalSelected] = useState(null); // tema escolhido no Solo
+        const [marathonCategory, setMarathonCategory] = useState("geral"); // geral | 8-12 | 10-14
+        const [marathonSeconds, setMarathonSeconds] = useState(() => { const v = loadLocalJSON("quizverso_marathon_seconds", 15); return [15, 30, 0].includes(v) ? v : 15; }); // 15 | 30 | 0 = sem tempo
         const [localAgeFilter, setLocalAgeFilter] = useState("todos");
         const [localTimeLeft, setLocalTimeLeft] = useState(15);
         const [soloBest, setSoloBest] = useState(() => loadLocalJSON("quizverso_solo_best", {}));
@@ -4622,6 +4639,7 @@ useEffect(() => {
         // ⏳ Timer dos modos locais (Solo/Maratona/Desafios): timeout mostra feedback, nada avança sozinho
         useEffect(() => {
           if (!local || local.phase !== "question") return;
+          if (!local.seconds) return; // sem tempo: sem contagem regressiva e sem timeout
           if (localTimeLeft <= 0) { answerLocal(-1); return; }
           if (localTimeLeft <= 5) playSound("tick");
           const t = setTimeout(() => setLocalTimeLeft((v) => v - 1), 1000);
@@ -5110,7 +5128,7 @@ async function shareResult() {
         }
         function startLocalQuestion(base) {
           localStartedAtRef.current = Date.now();
-          setLocalTimeLeft(base.seconds);
+          setLocalTimeLeft(base.seconds || 0);
           setLocal({ ...base, phase: "question", picked: null, gain: 0, advance: 0 });
         }
         function startSolo(key) {
@@ -5136,17 +5154,24 @@ async function shareResult() {
           });
           setScreen("challenges");
         }
-        function startMarathon() {
+        function startMarathon(categoryArg, secondsArg) {
           const names = marathonNames.map((n) => n.trim()).filter(Boolean).slice(0, 8);
           if (names.length < 2) { setErrorMsg("Escreva o nome de pelo menos 2 jogadores para a Maratona."); return; }
-          if (!localSelected) { setErrorMsg("Escolha um tema para a Maratona."); return; }
-          const data = normalizeQuizData(QUIZZES[localSelected]);
-          if (!data) return;
+          const category = categoryArg || marathonCategory;
+          const cat = MARATHON_CATEGORIES.find((c) => c.id === category) || MARATHON_CATEGORIES[0];
+          const pool = marathonPool(cat.id);
+          if (!pool.questions.length) { setErrorMsg("Não há perguntas nessa categoria."); return; }
+          const seconds = secondsArg === undefined ? marathonSeconds : secondsArg;
           setErrorMsg("");
+          setMarathonCategory(cat.id);
+          setMarathonSeconds(seconds);
           saveLocalJSON("quizverso_marathon_names", names);
+          saveLocalJSON("quizverso_marathon_seconds", seconds);
           startLocalQuestion({
-            kind: "marathon", themeKey: localSelected, title: data.name, seconds: 15,
-            questions: shuffleCopy(data.questions), index: 0, turn: 0,
+            kind: "marathon", category: cat.id, categoryLabel: cat.label,
+            title: `Maratona ${cat.label}`, seconds,
+            poolThemes: pool.themes, poolQuestions: pool.questions.length,
+            questions: shuffleCopy(pool.questions), index: 0, turn: 0,
             players: names.map((n, i) => ({ name: n, color: MARATHON_COLORS[i % MARATHON_COLORS.length], pos: 0, correctCount: 0, points: 0, streak: 0 })),
             winner: null, finishedByBoard: false,
           });
@@ -5158,15 +5183,20 @@ async function shareResult() {
           if (!q) return;
           const timeout = i === -1;
           const correct = !timeout && i === q.c;
-          const elapsed = Math.min(local.seconds * 1000, Math.max(0, Date.now() - localStartedAtRef.current));
+          const elapsed = local.seconds ? Math.min(local.seconds * 1000, Math.max(0, Date.now() - localStartedAtRef.current)) : Math.max(0, Date.now() - localStartedAtRef.current);
           playSound(correct ? "correct" : "wrong");
           if (local.kind === "marathon") {
             const players = local.players.map((pl) => ({ ...pl }));
             const me = players[local.turn];
             let gain = 0, advance = 0;
             if (correct) {
-              gain = Math.round(500 + 500 * (1 - elapsed / (local.seconds * 1000))) + Math.min(me.streak, 5) * 50;
-              advance = elapsed <= 5000 ? 3 : 2; // acerto = 2 casas; rápido (até 5s) = 3 casas
+              if (local.seconds) {
+                gain = Math.round(500 + 500 * (1 - elapsed / (local.seconds * 1000))) + Math.min(me.streak, 5) * 50;
+                advance = elapsed <= 5000 ? 3 : 2; // acerto = 2 casas; rápido (até 5s) = 3 casas
+              } else {
+                gain = 750 + Math.min(me.streak, 5) * 50; // sem tempo: pontos fixos + bônus de sequência, sem bônus de rapidez
+                advance = 2;
+              }
               me.pos = Math.min(20, me.pos + advance);
               me.correctCount += 1; me.points += gain; me.streak += 1;
             } else { me.streak = 0; }
@@ -5210,9 +5240,10 @@ async function shareResult() {
             if (me.pos >= 20) { playSound("win"); setLocal({ ...local, phase: "end", winner: me.name, finishedByBoard: true }); return; }
             let questions = local.questions, index = local.index + 1;
             if (index >= questions.length) {
+              // Bolo da categoria acabou: reembaralha tudo, evitando repetir a última pergunta
               const lastQ = questions[questions.length - 1];
-              questions = shuffleCopy(normalizeQuizData(QUIZZES[local.themeKey]).questions);
-              if (questions.length > 1 && questions[0] === lastQ) { const t = questions[0]; questions[0] = questions[1]; questions[1] = t; }
+              questions = shuffleCopy(marathonPool(local.category).questions);
+              if (questions.length > 1 && lastQ && questions[0].themeKey === lastQ.themeKey && questions[0].q === lastQ.q) { const t = questions[0]; questions[0] = questions[1]; questions[1] = t; }
               index = 0;
             }
             startLocalQuestion({ ...local, questions, index, turn: (local.turn + 1) % local.players.length });
@@ -5298,6 +5329,34 @@ async function shareResult() {
           );
         }
 
+        // Escolha de categoria da Maratona: mostra o tamanho do bolo de cada faixa
+        function renderMarathonCategoryPicker() {
+          return (
+            <div className="grid grid-cols-1 gap-2">
+              {MARATHON_CATEGORIES.map((cat) => {
+                const pool = marathonPool(cat.id);
+                const selected = marathonCategory === cat.id;
+                return (
+                  <React.Fragment key={cat.id}>
+                    <button type="button" aria-pressed={selected} onClick={() => setMarathonCategory(cat.id)}
+                      className={`text-left px-4 py-3 rounded-xl border transition transform ${selected ? "bg-indigo-600/90 text-white border-indigo-400 shadow-lg scale-[1.01]" : "bg-white/5 text-white/90 hover:bg-white/10 border-white/10"}`}>
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="font-semibold">{cat.emoji} {cat.label}</div>
+                        <div className="text-xs opacity-80 shrink-0">{pool.themes} jogos • {pool.questions.length.toLocaleString("pt-BR")} perguntas</div>
+                      </div>
+                      <div className="text-sm text-white/70 mt-0.5">{cat.desc}</div>
+                    </button>
+                    {selected && (
+                      <Button onClick={() => startMarathon(cat.id)} className="rounded-full text-lg py-4 shadow-lg">🏁 Começar a Maratona {cat.label}</Button>
+                    )}
+                  </React.Fragment>
+                );
+              })}
+              <p className="mt-1 text-center text-sm text-white/60">As perguntas são sorteadas de todos os jogos da categoria, sem repetir na mesma partida enquanto houver pergunta nova no bolo.</p>
+            </div>
+          );
+        }
+
         // Tabuleiro da Maratona: 20 casas compactas, sem rolagem excessiva
         function renderMarathonBoard() {
           if (!local || local.kind !== "marathon") return null;
@@ -5349,18 +5408,22 @@ async function shareResult() {
               {isMarathon && (
                 <div className="mb-4 rounded-2xl border border-cyan-300/40 bg-cyan-500/15 px-5 py-3 text-center">
                   <span className="text-lg font-extrabold">🎲 Vez de {turnName}</span>
-                  <span className="block text-sm text-white/70">Passe o aparelho para {turnName} responder. Acerto = avança 2 casas (3 se responder em até 5 segundos).</span>
+                  <span className="block text-sm text-white/70">Passe o aparelho para {turnName} responder. {local.seconds ? "Acerto = avança 2 casas (3 se responder em até 5 segundos)." : "Sem tempo: responda com calma — acerto vale 750 pts (+ bônus de sequência) e avança 2 casas."}</span>
                 </div>
               )}
               {isMarathon && renderMarathonBoard()}
               <div className="flex items-center justify-between gap-3 mb-3 text-sm text-white/70">
-                <span>{isMarathon ? local.title : `Pergunta ${local.index + 1}/${totalLocal}`}</span>
+                <span>{isMarathon ? <>{local.title}{q.themeName && <span className="text-white/50"> • tema: {q.themeName}</span>}</> : `Pergunta ${local.index + 1}/${totalLocal}`}</span>
                 {!isMarathon && <span>{local.correctCount} acertos • {local.points} pts{local.streak >= 2 ? ` • 🔥 x${local.streak}` : ""}</span>}
               </div>
-              <div className="w-full bg-white/10 h-4 rounded-full mb-5 overflow-hidden relative border border-white/20" role="timer" aria-label={`Tempo restante: ${localTimeLeft} segundos`}>
-                <div className={`h-full transition-all duration-1000 ease-linear ${localTimeLeft <= 5 ? "bg-red-500" : "bg-emerald-400"}`} style={{ width: `${(localTimeLeft / local.seconds) * 100}%` }} />
-                <div className="absolute inset-0 flex items-center justify-center text-[10px] font-bold tracking-widest">{localTimeLeft}s</div>
-              </div>
+              {local.seconds ? (
+                <div className="w-full bg-white/10 h-4 rounded-full mb-5 overflow-hidden relative border border-white/20" role="timer" aria-label={`Tempo restante: ${localTimeLeft} segundos`}>
+                  <div className={`h-full transition-all duration-1000 ease-linear ${localTimeLeft <= 5 ? "bg-red-500" : "bg-emerald-400"}`} style={{ width: `${(localTimeLeft / local.seconds) * 100}%` }} />
+                  <div className="absolute inset-0 flex items-center justify-center text-[10px] font-bold tracking-widest">{localTimeLeft}s</div>
+                </div>
+              ) : (
+                <div className="mb-5 text-center"><span className="inline-block rounded-full border border-cyan-300/40 bg-cyan-500/15 px-4 py-1.5 text-sm font-bold text-cyan-100">⏳ Sem tempo — responda com calma</span></div>
+              )}
               <div className="mb-4 text-xl font-semibold">{q.q}</div>
               {q.imageUrl && <img src={q.imageUrl} alt="Imagem da pergunta" className="mb-4 max-h-64 w-auto mx-auto rounded-xl border border-white/10" />}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -5652,7 +5715,7 @@ async function shareResult() {
                   </div>
                   {!local || local.kind !== "marathon" ? (
                     <div>
-                      <p className="text-white/70 mb-4">Todo mundo no mesmo aparelho, passando de mão em mão. Tabuleiro de <strong>20 casas</strong>: acertou, avança <strong>2 casas</strong> (3 se responder em até 5 segundos). Quem chegar à casa 20 primeiro vence. De 2 a 8 jogadores, sem conta e sem código.</p>
+                      <p className="text-white/70 mb-4">Todo mundo no mesmo aparelho, passando de mão em mão. Tabuleiro de <strong>20 casas</strong>: acertou, avança <strong>2 casas</strong> (3 se responder em até 5 segundos, no modo com tempo). Quem chegar à casa 20 primeiro vence. De 2 a 8 jogadores, sem conta e sem código.</p>
                       {errorMsg && <div role="alert" className="mb-4 rounded-xl border border-rose-400/50 bg-rose-500/15 px-4 py-3 text-sm text-rose-100">{errorMsg}</div>}
                       <h3 className="text-lg font-semibold mb-2">Jogadores</h3>
                       <div className="space-y-2 mb-3">
@@ -5678,8 +5741,23 @@ async function shareResult() {
                       {marathonNames.length < 8 && (
                         <button type="button" onClick={() => setMarathonNames((prev) => [...prev, ""])} className="mb-5 text-sm underline text-white/75 hover:text-white">+ Adicionar jogador (até 8)</button>
                       )}
-                      <h3 className="text-lg font-semibold mb-2">Tema da Maratona</h3>
-                      {renderThemePicker(() => startMarathon(), "🏁 Começar a Maratona", false)}
+                      <h3 className="text-lg font-semibold mb-2">Tempo por pergunta</h3>
+                      <div className="flex flex-wrap gap-2 mb-2" role="group" aria-label="Tempo por pergunta da Maratona">
+                        {[
+                          { value: 15, label: "⚡ 15 segundos" },
+                          { value: 30, label: "🐢 30 segundos" },
+                          { value: 0, label: "⏳ Sem tempo" },
+                        ].map((opt) => (
+                          <button key={opt.value} type="button" aria-pressed={marathonSeconds === opt.value}
+                            onClick={() => { setMarathonSeconds(opt.value); saveLocalJSON("quizverso_marathon_seconds", opt.value); }}
+                            className={`px-4 py-2.5 rounded-full border text-sm font-semibold transition active:scale-[.98] ${marathonSeconds === opt.value ? "bg-cyan-500/90 text-white border-cyan-300 shadow-lg" : "bg-white/5 text-white/85 hover:bg-white/10 border-white/15"}`}>
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                      <p className="text-sm text-white/60 mb-5">{marathonSeconds ? `Com tempo: acerto vale de 500 a 1.000 pts conforme a rapidez (+ bônus de sequência) e avança 2 casas, ou 3 se responder em até 5 segundos.` : "Sem tempo: sem contagem regressiva e sem timeout — as alternativas ficam habilitadas até responder. Acerto vale 750 pts fixos (+ bônus de sequência) e avança 2 casas."}</p>
+                      <h3 className="text-lg font-semibold mb-2">Categoria da Maratona</h3>
+                      {renderMarathonCategoryPicker()}
                     </div>
                   ) : local.phase === "end" ? (
                     <div className="text-center">
@@ -5690,11 +5768,11 @@ async function shareResult() {
                       ) : (
                         <h3 className="text-3xl font-extrabold">Empate na Maratona! 🤝</h3>
                       )}
-                      <p className="mt-2 text-white/65">{local.finishedByBoard ? "Chegou à casa 20 do tabuleiro." : "Resultado ao encerrar: vence quem está mais longe no tabuleiro; desempate por acertos e depois por pontos."}</p>
+                      <p className="mt-2 text-white/65">Categoria {local.categoryLabel} • {local.seconds ? `${local.seconds}s por pergunta` : "sem tempo"} • perguntas sorteadas de {local.poolThemes} jogos ({local.poolQuestions.toLocaleString("pt-BR")} no bolo). {local.finishedByBoard ? "Chegou à casa 20 do tabuleiro." : "Resultado ao encerrar: vence quem está mais longe no tabuleiro; desempate por acertos e depois por pontos."}</p>
                       <div className="mt-5 text-left">{renderMarathonBoard()}</div>
                       <div className="mt-6 grid gap-3 max-w-sm mx-auto">
-                        <Button onClick={() => startMarathon()} className="rounded-full">Jogar de novo (mesmos jogadores)</Button>
-                        <button type="button" onClick={() => setLocal(null)} className="w-full rounded-full px-5 py-3 font-semibold border border-white/25 bg-white/10 text-white hover:bg-white/20 active:scale-[.99] transition">Nova Maratona (trocar jogadores/tema)</button>
+                        <Button onClick={() => startMarathon(local.category, local.seconds)} className="rounded-full">Jogar de novo (mesmos jogadores, categoria e tempo)</Button>
+                        <button type="button" onClick={() => setLocal(null)} className="w-full rounded-full px-5 py-3 font-semibold border border-white/25 bg-white/10 text-white hover:bg-white/20 active:scale-[.99] transition">Nova Maratona (trocar jogadores/categoria)</button>
                         <button type="button" onClick={exitLocal} className="w-full rounded-full px-5 py-3 font-semibold text-white/75 underline hover:text-white">Voltar ao início</button>
                       </div>
                     </div>
