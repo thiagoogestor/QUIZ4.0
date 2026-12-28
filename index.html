@@ -4990,8 +4990,8 @@ useEffect(() => {
           const rid = roomRef.current || room;
           if (screenRef.current === "game") {
             const msg = isHostRef.current
-              ? "Você é o anfitrião. Sair agora encerra a partida para todo mundo. Sair mesmo assim?"
-              : "Sair da partida agora? Você perde seu lugar nesta rodada.";
+              ? "Abandonar o jogo e fechar a sala? Isso encerra a partida para todo mundo e ninguém volta para a sala de espera. (Para só encerrar a partida e manter a sala aberta, use \"Desistir da partida\".)"
+              : "Abandonar o jogo agora? Você sai da sala e perde seu lugar nesta rodada. A partida continua para os outros jogadores.";
             if (!window.confirm(msg)) return;
           }
           if (listenOffRef.current) { listenOffRef.current(); listenOffRef.current = null; }
@@ -5272,6 +5272,22 @@ async function shareResult() {
           if (local && local.phase !== "end" && !window.confirm("Sair desta partida? O progresso atual será perdido.")) return;
           setLocal(null); setErrorMsg(""); setScreen("lobby");
         }
+        // 🏳️ Abandonar jogo nos modos locais: confirma, descarta o progresso
+        // (sem gravar recorde parcial) e volta para a seleção/vitrine/início.
+        // O timer local depende de `local`, então limpar a partida desliga a contagem.
+        function abandonLocal() {
+          if (!local || local.phase === "end") return;
+          const msg = local.kind === "challenge"
+            ? "Abandonar o desafio? O progresso será perdido e nenhum recorde parcial será gravado. Você volta para a vitrine de Desafios."
+            : local.kind === "marathon"
+              ? "Abandonar a Maratona? A partida inteira será descartada, sem resultado. Você volta para o início."
+              : "Abandonar o jogo Solo? O progresso será perdido e nenhum recorde parcial será gravado. Você volta para a escolha de tema.";
+          if (!window.confirm(msg)) return;
+          setLocal(null); setLocalTimeLeft(0); setErrorMsg("");
+          if (local.kind === "marathon") setScreen("lobby");
+          // Solo volta para a seleção de tema e Desafio para a vitrine:
+          // basta limpar `local`, a tela atual já mostra seleção/vitrine.
+        }
         function openLocalMode(mode) {
           setErrorMsg(""); setLocal(null);
           if (mode === "marathon" && name.trim() && !marathonNames[0].trim()) {
@@ -5411,6 +5427,11 @@ async function shareResult() {
             : (local.index + 1 >= totalLocal ? "Ver meu resultado 🏆" : "Próxima pergunta ➜");
           return (
             <div>
+              <div className="mb-3 flex justify-end">
+                <button type="button" onClick={abandonLocal} className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-rose-300/40 bg-rose-500/15 px-3.5 py-1.5 text-sm font-semibold text-rose-100 hover:bg-rose-500/30 active:scale-[.98] transition">
+                  🏳️ Abandonar jogo
+                </button>
+              </div>
               {isMarathon && (
                 <div className="mb-4 rounded-2xl border border-cyan-300/40 bg-cyan-500/15 px-5 py-3 text-center">
                   <span className="text-lg font-extrabold">🎲 Vez de {turnName}</span>
@@ -5490,6 +5511,15 @@ async function shareResult() {
         const leaveButton = (
           <button type="button" onClick={leaveRoom} className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-rose-300/40 bg-rose-500/15 px-3.5 py-1.5 text-sm font-semibold text-rose-100 hover:bg-rose-500/30 active:scale-[.98] transition">
             🚪 Sair da sala
+          </button>
+        );
+
+        // 🏳️ Abandonar jogo (multiplayer em andamento): jogador comum sai da
+        // sala e a partida continua para os outros; anfitrião fecha a sala
+        // (diferente de "Desistir da partida", que volta todos à espera).
+        const abandonButton = (
+          <button type="button" onClick={leaveRoom} className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-rose-300/40 bg-rose-500/15 px-3.5 py-1.5 text-sm font-semibold text-rose-100 hover:bg-rose-500/30 active:scale-[.98] transition">
+            🏳️ Abandonar jogo
           </button>
         );
 
@@ -5996,7 +6026,7 @@ async function shareResult() {
 
               {screen === "game" && phase === "countdown" && (
                 <Card className="text-center py-10">
-                  <div className="flex flex-wrap justify-end gap-2 mb-2">{quitButton}{leaveButton}</div>
+                  <div className="flex flex-wrap justify-end gap-2 mb-2">{quitButton}{abandonButton}</div>
                   <div className="text-white/60 uppercase tracking-[0.3em] text-sm mb-4">{quiz?.name} • Pergunta {qid + 1}/{total}</div>
                   <div key={countdown} className="pop-anim text-8xl font-extrabold gradient-title">{countdown > 0 ? countdown : "Vai!"}</div>
                   <div className="text-white/60 mt-4">Prepare-se… acertar rápido vale mais pontos!</div>
@@ -6007,7 +6037,7 @@ async function shareResult() {
                 <Card>
                   <div className="flex items-start justify-between gap-3">
                     <h2 className="text-2xl font-bold mb-1">Ranking parcial</h2>
-                    <div className="flex flex-wrap justify-end gap-2">{quitButton}{leaveButton}</div>
+                    <div className="flex flex-wrap justify-end gap-2">{quitButton}{abandonButton}</div>
                   </div>
                   <p className="text-white/60 text-sm mb-4">Depois da pergunta {qid + 1} de {total}{current ? <> • resposta certa: <span className="text-emerald-300 font-semibold">{SHAPES[current.c]?.icon} {current.a[current.c]}</span></> : null}</p>
                   {current?.why && <p className="mb-4 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/80 leading-relaxed">💡 {current.why}</p>}
@@ -6056,10 +6086,10 @@ async function shareResult() {
                       <div className="text-sm font-medium text-white/60">{quiz?.name}</div>
                       <div className="text-lg font-bold">Pergunta <span>{qid + 1}</span>/<span>{total}</span></div>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
                       {streak >= 2 && <div className="text-orange-300 font-extrabold text-lg" aria-label={`Sequência de ${streak} acertos`}>🔥 x{streak}</div>}
                       {quitButton}
-                      {leaveButton}
+                      {abandonButton}
                     </div>
                   </div>
 
