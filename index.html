@@ -4374,6 +4374,12 @@ const playSound = (type) => {
         const [ageFilter, setAgeFilter] = useState("todos"); // todos | 8-12 | 10-14 | geral
         // 🎯 Modos locais (Solo, Maratona pass-and-play, Desafios): sem sala, sem login obrigatório
         const [local, setLocal] = useState(null); // partida local em andamento
+        // 🎬 Vitrine de Desafios em tela cheia (sem o fundo roxo do app)
+        const isChallengesCatalog = screen === "challenges" && (!local || local.kind !== "challenge");
+        useEffect(() => {
+          document.body.style.background = isChallengesCatalog ? "#050814" : "";
+          return () => { document.body.style.background = ""; };
+        }, [isChallengesCatalog]);
         const [localSelected, setLocalSelected] = useState(null); // tema escolhido no Solo
         const [marathonCategory, setMarathonCategory] = useState("geral"); // geral | 8-12 | 10-14
         const [marathonSeconds, setMarathonSeconds] = useState(() => { const v = loadLocalJSON("quizverso_marathon_seconds", 15); return [15, 30, 0].includes(v) ? v : 15; }); // 15 | 30 | 0 = sem tempo
@@ -5488,13 +5494,13 @@ async function shareResult() {
         );
 
         return (
-          <div className="min-h-[100svh] p-4 md:p-6 flex items-center justify-center">
-             <BackdropFX />
-            <div className="w-full max-w-5xl">
+          <div className={isChallengesCatalog ? "relative min-h-[100svh] w-full bg-[#050814]" : "min-h-[100svh] p-4 md:p-6 flex items-center justify-center"}>
+             {!isChallengesCatalog && <BackdropFX />}
+            <div className={isChallengesCatalog ? "w-full" : "w-full max-w-5xl"}>
               {/* Header (só dentro da sala/jogo; a tela inicial é limpa) */}
               {screen !== "lobby" && (
-                <div className="flex items-center justify-between mb-4 text-white/80">
-                  <div className="text-xs">{screen === "solo" ? "🎯 Modo Solo" : screen === "marathon" ? "🏁 Maratona" : screen === "challenges" ? "🏆 Desafios" : <>Sala: <span className="font-mono font-bold tracking-widest">{room || "—"}</span></>}</div>
+                <div className={isChallengesCatalog ? "absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-3 bg-gradient-to-b from-black/70 via-black/35 to-transparent px-5 pb-8 pt-4 text-white/85 sm:px-10 lg:px-16" : "flex items-center justify-between mb-4 text-white/80"}>
+                  <div className="flex items-center gap-3 text-xs">{isChallengesCatalog && localBackButton}{screen === "solo" ? "🎯 Modo Solo" : screen === "marathon" ? "🏁 Maratona" : screen === "challenges" ? <span className="hidden sm:inline">🏆 Desafios</span> : <>Sala: <span className="font-mono font-bold tracking-widest">{room || "—"}</span></>}</div>
                   {authReady && user ? (
                     <div className="flex items-center gap-2">
                       {user.photoURL && <img src={user.photoURL} alt="" className="w-6 h-6 rounded-full" />}
@@ -5788,7 +5794,7 @@ async function shareResult() {
               )}
 
               {screen === "challenges" && (
-                <Card className={!local || local.kind !== "challenge" ? "overflow-hidden !p-0 !bg-[#050814] !border-black/60" : ""}>
+                <Card className={!local || local.kind !== "challenge" ? "overflow-hidden !rounded-none !border-0 !p-0 !bg-[#050814] !shadow-none" : ""}>
                   {!local || local.kind !== "challenge" ? (
                     <div className="bg-[#050814] text-white">
                       {errorMsg && <div role="alert" className="m-4 rounded-xl border border-rose-400/50 bg-rose-500/15 px-4 py-3 text-sm text-rose-100">{errorMsg}</div>}
@@ -5810,8 +5816,7 @@ async function shareResult() {
                               <img src={featured.img} alt="" className="absolute inset-0 h-full w-full object-cover" loading="eager" />
                               <div className="absolute inset-0 bg-gradient-to-r from-[#050814]/95 via-[#050814]/55 to-transparent" aria-hidden="true" />
                               <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#050814] to-transparent" aria-hidden="true" />
-                              <div className="absolute right-4 top-4 z-10 sm:right-8 sm:top-6">{localBackButton}</div>
-                              <div className="relative z-[1] flex h-full max-w-2xl flex-col justify-end px-5 pb-10 pt-16 sm:px-10 sm:pb-14">
+                              <div className="relative z-[1] flex h-full max-w-2xl flex-col justify-end px-5 pb-10 pt-20 sm:px-10 sm:pb-14 lg:px-16">
                                 <span className="inline-flex w-fit items-center rounded bg-red-600 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-widest text-white shadow-lg">Quiz em Destaque</span>
                                 <h2 className="mt-4 text-4xl font-extrabold leading-[1.05] drop-shadow-lg sm:text-6xl">{displayTitle(featured)}</h2>
                                 <p className="mt-3 max-w-xl text-base leading-relaxed text-white/85 drop-shadow sm:text-lg">{featured.desc}</p>
@@ -5834,8 +5839,8 @@ async function shareResult() {
                             <div className="pb-8">
                               {rows.map((row) => (
                                 <div key={row.label} className="mt-2 pt-5">
-                                  <h3 className="px-5 text-xl font-extrabold sm:px-10 sm:text-2xl">{row.label}</h3>
-                                  <div className="mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 sm:px-10" style={{ scrollbarWidth: "none" }}>
+                                  <h3 className="px-5 text-xl font-extrabold sm:px-10 sm:text-2xl lg:px-16">{row.label}</h3>
+                                  <div className="mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 sm:px-10 lg:px-16" style={{ scrollbarWidth: "none" }}>
                                     {row.items.map((ch) => {
                                       const best = challengeBest[ch.id] || 0;
                                       return (
@@ -5858,7 +5863,7 @@ async function shareResult() {
                                   </div>
                                 </div>
                               ))}
-                              <p className="mt-5 px-5 text-center text-sm text-white/45 sm:px-10">Toque em uma capa para jogar e bater o próprio recorde. Arraste as fileiras para o lado para ver mais.</p>
+                              <p className="mt-5 px-5 text-center text-sm text-white/45 sm:px-10 lg:px-16">Toque em uma capa para jogar e bater o próprio recorde. Arraste as fileiras para o lado para ver mais.</p>
                             </div>
                           </div>
                         );
