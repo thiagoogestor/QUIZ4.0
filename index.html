@@ -4377,6 +4377,12 @@ const playSound = (type) => {
         // 🎬 Vitrine de Desafios em tela cheia (sem o fundo roxo do app)
         const isChallengesCatalog = screen === "challenges" && (!local || local.kind !== "challenge");
         useEffect(() => {
+          if (!selectedChallenge) return;
+          const onKey = (e) => { if (e.key === "Escape") setSelectedChallenge(null); };
+          window.addEventListener("keydown", onKey);
+          return () => window.removeEventListener("keydown", onKey);
+        }, [selectedChallenge]);
+        useEffect(() => {
           document.body.style.background = isChallengesCatalog ? "#050814" : "";
           return () => { document.body.style.background = ""; };
         }, [isChallengesCatalog]);
@@ -4387,6 +4393,7 @@ const playSound = (type) => {
         const [localTimeLeft, setLocalTimeLeft] = useState(15);
         const [soloBest, setSoloBest] = useState(() => loadLocalJSON("quizverso_solo_best", {}));
         const [challengeBest, setChallengeBest] = useState(() => loadLocalJSON("quizverso_challenge_best", {}));
+        const [selectedChallenge, setSelectedChallenge] = useState(null); // card de informações do desafio (antes de começar)
         const [marathonNames, setMarathonNames] = useState(() => {
           const saved = loadLocalJSON("quizverso_marathon_names", null);
           return Array.isArray(saved) && saved.length >= 2 ? saved.slice(0, 8) : ["", ""];
@@ -5151,6 +5158,7 @@ async function shareResult() {
         function startChallenge(ch) {
           const data = normalizeQuizData(QUIZZES[ch.theme]);
           if (!data) return;
+          setSelectedChallenge(null);
           setErrorMsg("");
           startLocalQuestion({
             kind: "challenge", challengeId: ch.id, themeKey: ch.theme,
@@ -5857,7 +5865,7 @@ async function shareResult() {
                                   {featuredBest > 0 && <span className="font-bold text-amber-200">🏆 Recorde: {featuredBest} pts</span>}
                                 </p>
                                 <div className="mt-6">
-                                  <button type="button" onClick={() => startChallenge(featured)} aria-label={`Jogar desafio em destaque: ${featured.title}`}
+                                  <button type="button" onClick={() => setSelectedChallenge(featured)} aria-label={`Jogar desafio em destaque: ${featured.title}`}
                                     className="inline-flex items-center gap-2.5 rounded-md bg-white px-8 py-3.5 text-base font-extrabold uppercase tracking-wide text-black shadow-2xl transition hover:bg-white/85 active:scale-[.98]">
                                     <span aria-hidden="true">▶</span> Jogar agora
                                   </button>
@@ -5874,7 +5882,7 @@ async function shareResult() {
                                     {row.items.map((ch) => {
                                       const best = challengeBest[ch.id] || 0;
                                       return (
-                                        <button key={ch.id} type="button" onClick={() => startChallenge(ch)} aria-label={`Jogar ${ch.title}`}
+                                        <button key={ch.id} type="button" onClick={() => setSelectedChallenge(ch)} aria-label={`Ver informações de ${ch.title}`}
                                           className={`group relative aspect-video w-[78vw] max-w-[340px] shrink-0 snap-start overflow-hidden rounded-lg bg-gradient-to-br ${ch.gradient} text-left shadow-2xl ring-1 ring-white/10 transition active:scale-[.98] sm:w-[320px] hover:ring-2 hover:ring-white/60`}>
                                           <img src={ch.img} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
                                           <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-transparent" aria-hidden="true" />
@@ -5893,7 +5901,60 @@ async function shareResult() {
                                   </div>
                                 </div>
                               ))}
-                              <p className="mt-5 px-5 text-center text-sm text-white/45 sm:px-10 lg:px-16">Toque em uma capa para jogar e bater o próprio recorde. Arraste as fileiras para o lado para ver mais.</p>
+                              <p className="mt-5 px-5 text-center text-sm text-white/45 sm:px-10 lg:px-16">Toque em uma capa para ver as informações do desafio antes de começar. Arraste as fileiras para o lado para ver mais.</p>
+                              {selectedChallenge && (() => {
+                                const ch = selectedChallenge;
+                                const best = challengeBest[ch.id] || 0;
+                                const estMin = Math.max(1, Math.round((ch.count * (ch.seconds + 4)) / 60)); // tempo das perguntas + folga de leitura do feedback
+                                return (
+                                  <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={`Informações de ${ch.title}`}
+                                    onClick={() => setSelectedChallenge(null)}>
+                                    <div className="relative max-h-[92svh] w-full max-w-lg overflow-y-auto rounded-2xl bg-[#0b1020] text-white shadow-2xl ring-1 ring-white/15"
+                                      onClick={(e) => e.stopPropagation()}>
+                                      <div className={`relative h-48 overflow-hidden bg-gradient-to-br ${ch.gradient} sm:h-56`}>
+                                        <img src={ch.img} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                                        <div className="absolute inset-0 bg-gradient-to-t from-[#0b1020] via-black/25 to-transparent" aria-hidden="true" />
+                                        <button type="button" onClick={() => setSelectedChallenge(null)} aria-label="Fechar informações do desafio"
+                                          className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full bg-black/60 text-lg font-extrabold text-white ring-1 ring-white/25 transition hover:bg-black/85 active:scale-[.97]">✕</button>
+                                        <div className="absolute inset-x-0 bottom-0 p-5">
+                                          <span className={`inline-block rounded px-2 py-0.5 text-[11px] font-extrabold ${ageBadge(ch)}`}>{ch.ageLabel}</span>
+                                          <h3 className="mt-2 text-3xl font-extrabold leading-tight drop-shadow">{displayTitle(ch)}</h3>
+                                        </div>
+                                      </div>
+                                      <div className="p-5">
+                                        <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm font-medium text-white/75">
+                                          <span>◷ {ch.count} perguntas</span>
+                                          <span>⏱ {ch.seconds}s por pergunta</span>
+                                          <span>🧒 {ch.ageLabel}</span>
+                                        </p>
+                                        <p className="mt-3 leading-relaxed text-white/85">{ch.desc}</p>
+                                        <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+                                          <div className="rounded-xl border border-white/10 bg-white/5 px-2 py-3">
+                                            <div className="text-xl font-extrabold">{ch.count}</div>
+                                            <div className="text-[11px] uppercase tracking-wide text-white/55">Perguntas</div>
+                                          </div>
+                                          <div className="rounded-xl border border-white/10 bg-white/5 px-2 py-3">
+                                            <div className="text-xl font-extrabold">~{estMin}min</div>
+                                            <div className="text-[11px] uppercase tracking-wide text-white/55">Duração estimada</div>
+                                          </div>
+                                          <div className="rounded-xl border border-white/10 bg-white/5 px-2 py-3">
+                                            <div className="text-xl font-extrabold text-amber-200">{best > 0 ? `${best}` : "—"}</div>
+                                            <div className="text-[11px] uppercase tracking-wide text-white/55">{best > 0 ? "Seu recorde (pts)" : "Sem recorde ainda"}</div>
+                                          </div>
+                                        </div>
+                                        <button type="button" onClick={() => startChallenge(ch)}
+                                          className="mt-5 flex w-full items-center justify-center gap-2.5 rounded-md bg-white px-8 py-4 text-base font-extrabold uppercase tracking-wide text-black shadow-2xl transition hover:bg-white/85 active:scale-[.98]">
+                                          <span aria-hidden="true">▶</span> Começar desafio
+                                        </button>
+                                        <button type="button" onClick={() => setSelectedChallenge(null)}
+                                          className="mt-2 w-full rounded-md px-8 py-3 text-sm font-semibold text-white/70 underline transition hover:text-white">
+                                          Agora não, voltar à vitrine
+                                        </button>
+                                      </div>
+                                    </div>
+                                  </div>
+                                );
+                              })()}
                             </div>
                           </div>
                         );
