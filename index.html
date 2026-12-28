@@ -4430,6 +4430,82 @@ body { background: var(--qv-bg); }
       function themeCover(key) {
         return THEME_COVERS.find((c) => c.match.test(key)) || THEME_COVER_DEFAULT;
       }
+      // 🗂️ Categorias de assunto dos 69 temas (uma principal por tema) + número
+      // estável no catálogo (ordem de QUIZZES: nº 01 a 69) + busca sem acento.
+      const THEME_CATEGORY_ORDER = [
+        "História",
+        "Geografia e Bandeiras",
+        "Ciências, Espaço e Natureza",
+        "Invenções, Matemática e Lógica",
+        "Esportes",
+        "Música",
+        "Cinema, TV e Cultura Pop",
+        "Literatura, Mitologia e Cultura",
+        "Conhecimentos Gerais e Curiosidades",
+      ];
+      const THEME_CATEGORIES = {
+        "historia_brasil": "História", "historia_brasil_2": "História",
+        "historia": "História", "historia_mundo_novo": "História",
+        "eventos_historicos": "História", "figuras_historicas": "História",
+        "qual_veio_primeiro_hard_1": "História", "qual_veio_primeiro_hard_2": "História",
+        "geografia 1": "Geografia e Bandeiras", "geografia 2": "Geografia e Bandeiras",
+        "geografia 3": "Geografia e Bandeiras", "geografia 4": "Geografia e Bandeiras",
+        "bandeiras_facil": "Geografia e Bandeiras", "bandeiras_medio": "Geografia e Bandeiras",
+        "bandeiras_dificil": "Geografia e Bandeiras",
+        "kids-geografia-brasil": "Geografia e Bandeiras", "kids8-paises-bandeiras": "Geografia e Bandeiras",
+        "sistema_solar": "Ciências, Espaço e Natureza", "super_animais": "Ciências, Espaço e Natureza",
+        "ciencia": "Ciências, Espaço e Natureza", "corpo_humano": "Ciências, Espaço e Natureza",
+        "reino_animal": "Ciências, Espaço e Natureza", "doencas": "Ciências, Espaço e Natureza",
+        "ciencias_tecnologia_2": "Ciências, Espaço e Natureza",
+        "dinossauros_facil": "Ciências, Espaço e Natureza", "dinossauros_dificil": "Ciências, Espaço e Natureza",
+        "kids-animais-natureza": "Ciências, Espaço e Natureza", "kids-espaco-planetas": "Ciências, Espaço e Natureza",
+        "kids-ciencia-divertida": "Ciências, Espaço e Natureza",
+        "kids8-bichos-brasil": "Ciências, Espaço e Natureza", "kids8-corpo-humano": "Ciências, Espaço e Natureza",
+        "invencoes_hard_1": "Invenções, Matemática e Lógica", "invencoes_hard_2": "Invenções, Matemática e Lógica",
+        "o_intruso_hard_1": "Invenções, Matemática e Lógica", "o_intruso_hard_2": "Invenções, Matemática e Lógica",
+        "kids8-matematica-divertida": "Invenções, Matemática e Lógica",
+        "kids8-invencoes-descobertas": "Invenções, Matemática e Lógica",
+        "desporto": "Esportes", "esportes_2": "Esportes", "kids-esportes": "Esportes",
+        "mpb": "Música", "musica_br": "Música", "cantores_br": "Música",
+        "musica_int": "Música", "cantores_int": "Música", "capas_de_disco": "Música",
+        "artes": "Cinema, TV e Cultura Pop", "filmes": "Cinema, TV e Cultura Pop",
+        "famosos": "Cinema, TV e Cultura Pop", "vencedores_oscar": "Cinema, TV e Cultura Pop",
+        "franquia_jurassica": "Cinema, TV e Cultura Pop", "criancas_mundo_magico": "Cinema, TV e Cultura Pop",
+        "kids-filmes-desenhos-games": "Cinema, TV e Cultura Pop",
+        "citacoes_famosas": "Literatura, Mitologia e Cultura", "ditados_populares": "Literatura, Mitologia e Cultura",
+        "mitologia_hard_1": "Literatura, Mitologia e Cultura", "mitologia_hard_2": "Literatura, Mitologia e Cultura",
+        "literatura_hard_1": "Literatura, Mitologia e Cultura", "literatura_hard_2": "Literatura, Mitologia e Cultura",
+        "kids8-historias-contos": "Literatura, Mitologia e Cultura",
+        "geral": "Conhecimentos Gerais e Curiosidades", "geral2": "Conhecimentos Gerais e Curiosidades",
+        "comida_bebida": "Conhecimentos Gerais e Curiosidades", "marcas": "Conhecimentos Gerais e Curiosidades",
+        "2025_acontecimentos": "Conhecimentos Gerais e Curiosidades",
+        "curiosidades_hard": "Conhecimentos Gerais e Curiosidades", "curiosidades_expert": "Conhecimentos Gerais e Curiosidades",
+        "criancas_pequeno_curioso": "Conhecimentos Gerais e Curiosidades",
+        "aniversario_vitoria": "Conhecimentos Gerais e Curiosidades",
+      };
+      const THEME_KEYS = Object.keys(QUIZZES);
+      function themeNumber(key) { return THEME_KEYS.indexOf(key) + 1; }
+      function themeNumberLabel(key) { return "nº " + String(themeNumber(key)).padStart(2, "0"); }
+      function themeCategory(key) { return THEME_CATEGORIES[key] || "Conhecimentos Gerais e Curiosidades"; }
+      function normalizeSearchText(text) {
+        return String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+      }
+      function themeMatchesSearch(key, quiz, query) {
+        const q = normalizeSearchText(query).replace(/^(n[ºo.]?|#)\s*/, "");
+        if (!q) return true;
+        if (/^\d+$/.test(q)) return themeNumber(key) === parseInt(q, 10);
+        // Busca igual ao nome de uma categoria (atalho da home) filtra só ela:
+        if (THEME_CATEGORY_ORDER.some((label) => normalizeSearchText(label) === q)) {
+          return normalizeSearchText(themeCategory(key)) === q;
+        }
+        const haystack = normalizeSearchText(quiz.name + " " + themeCategory(key) + " " + key.replace(/[_-]+/g, " "));
+        return q.split(/\s+/).every((token) => haystack.includes(token));
+      }
+      function groupThemesByCategory(entries) {
+        return THEME_CATEGORY_ORDER
+          .map((label) => ({ label, items: entries.filter(([key]) => themeCategory(key) === label) }))
+          .filter((group) => group.items.length > 0);
+      }
       // Destaque do dia: mesma regra na home e na vitrine de Desafios
       function featuredChallengeOfDay() {
         return CHALLENGES[Math.floor(Date.now() / 86400000) % CHALLENGES.length];
@@ -4505,6 +4581,7 @@ const playSound = (type) => {
         const [gameCode, setGameCode] = useState(() => Math.random().toString(36).slice(2,7).toUpperCase());
         const [selectedQuizKey, setSelectedQuizKey] = useState(null);
         const [ageFilter, setAgeFilter] = useState("todos"); // todos | 8-12 | 10-14 | geral
+        const [arenaSearch, setArenaSearch] = useState(""); // busca de tema na sala de espera
         // 🎯 Modos locais (Solo, Maratona pass-and-play, Desafios): sem sala, sem login obrigatório
         const [local, setLocal] = useState(null); // partida local em andamento
         const [selectedChallenge, setSelectedChallenge] = useState(null); // card de informações do desafio (antes de começar)
@@ -4541,6 +4618,7 @@ const playSound = (type) => {
         const [marathonCategory, setMarathonCategory] = useState("geral"); // geral | 8-12 | 10-14
         const [marathonSeconds, setMarathonSeconds] = useState(() => { const v = loadLocalJSON("quizverso_marathon_seconds", 15); return [15, 30, 0].includes(v) ? v : 15; }); // 15 | 30 | 0 = sem tempo
         const [localAgeFilter, setLocalAgeFilter] = useState("todos");
+        const [localSearch, setLocalSearch] = useState(""); // busca de tema no Treino
         const [localTimeLeft, setLocalTimeLeft] = useState(15);
         const [soloBest, setSoloBest] = useState(() => loadLocalJSON("quizverso_solo_best", {}));
         const [challengeBest, setChallengeBest] = useState(() => loadLocalJSON("quizverso_challenge_best", {}));
@@ -5867,8 +5945,35 @@ async function shareResult() {
           setScreen(mode);
         }
 
-        // Seletor de tema dos modos locais: mesmo filtro por idade e botão abaixo do selecionado
+        // Campo de busca de tema: nome, categoria ou número (sem acento)
+        function renderThemeSearch(value, setValue, selectedKey, clearSelected, inputId) {
+          return (
+            <div className="relative mb-4">
+              <label htmlFor={inputId} className="sr-only">Pesquisar quiz por nome, categoria ou número</label>
+              <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-white/50" aria-hidden="true">🔎</span>
+              <input id={inputId} type="search" value={value} autoComplete="off"
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setValue(next);
+                  if (selectedKey && QUIZZES[selectedKey] && !themeMatchesSearch(selectedKey, QUIZZES[selectedKey], next)) clearSelected();
+                }}
+                placeholder="Pesquisar por nome, categoria ou nº (ex.: história, música, 23)"
+                className="input-ghost w-full rounded-full py-3 pl-11 pr-12 text-base text-white placeholder:text-white/40 focus:outline-none focus:ring-4 focus:ring-cyan-400/30" />
+              {value && (
+                <button type="button" aria-label="Limpar busca" onClick={() => setValue("")}
+                  className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-sm font-extrabold text-white/80 transition hover:bg-white/20 active:scale-[.97]">✕</button>
+              )}
+            </div>
+          );
+        }
+
+        // Seletor de tema dos modos locais: filtro por idade + busca, temas
+        // agrupados por categoria e botão abaixo do selecionado
         function renderThemePicker(onStart, startLabel, showRecord) {
+          const visibleEntries = Object.entries(QUIZZES).filter(([key, q]) =>
+            (localAgeFilter === "todos" ? true : localAgeFilter === "geral" ? !q.age : q.age === localAgeFilter)
+            && themeMatchesSearch(key, q, localSearch));
+          const groups = groupThemesByCategory(visibleEntries);
           return (
             <div>
               <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label="Filtrar temas por idade">
@@ -5894,8 +5999,23 @@ async function shareResult() {
                   );
                 })}
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {Object.entries(QUIZZES).filter(([, q]) => localAgeFilter === "todos" ? true : localAgeFilter === "geral" ? !q.age : q.age === localAgeFilter).map(([key, q]) => {
+              {renderThemeSearch(localSearch, setLocalSearch, localSelected, () => setLocalSelected(null), "busca-tema-treino")}
+              {groups.length === 0 && (
+                <div className="rounded-2xl border border-white/10 bg-white/5 px-5 py-8 text-center">
+                  <p className="font-semibold text-white/85">Nenhum quiz encontrado para essa busca.</p>
+                  <p className="mt-1 text-sm text-white/60">Confira o nome, a categoria ou o número — ou limpe a busca para ver todos os temas.</p>
+                  <button type="button" onClick={() => { setLocalSearch(""); setLocalAgeFilter("todos"); }}
+                    className="mt-4 rounded-full bg-white px-5 py-2.5 text-sm font-extrabold text-slate-900 transition hover:bg-cyan-100 active:scale-[.98]">Limpar busca e filtro</button>
+                </div>
+              )}
+              {groups.map((group) => (
+                <section key={group.label} className="mt-6 first:mt-0" aria-label={`Categoria ${group.label}`}>
+                  <h3 className="mb-3 flex flex-wrap items-baseline gap-x-2 text-lg font-extrabold">
+                    {group.label}
+                    <span className="text-sm font-semibold text-white/50">{group.items.length} {group.items.length === 1 ? "quiz" : "quizzes"}</span>
+                  </h3>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {group.items.map(([key, q]) => {
                   const totalQ = normalizeQuizData(q).questions.length;
                   const best = showRecord ? soloRecordOf(key) : 0;
                   const cover = themeCover(key);
@@ -5909,6 +6029,7 @@ async function shareResult() {
                         <span className="absolute inset-0 bg-gradient-to-r from-[#050814]/95 via-[#050814]/72 to-[#050814]/25" aria-hidden="true" />
                         <span className="relative flex min-h-[104px] flex-col justify-end p-4">
                           <span className="flex flex-wrap items-center gap-2">
+                            <span className="inline-block rounded bg-black/55 px-2 py-0.5 text-[11px] font-extrabold text-cyan-200 ring-1 ring-white/25">{themeNumberLabel(key)}</span>
                             <span className={`inline-block rounded px-2 py-0.5 text-[11px] font-extrabold ${!q.age ? "bg-red-600 text-white" : q.age === "8-12" ? "bg-emerald-500 text-white" : "bg-amber-400 text-black"}`}>{!q.age ? "Geral" : q.age === "8-12" ? "8 a 12 anos" : "10 a 14 anos"}</span>
                             {selected && <span className="text-[11px] font-extrabold uppercase tracking-widest text-cyan-200">Selecionado</span>}
                           </span>
@@ -5927,8 +6048,10 @@ async function shareResult() {
                     </React.Fragment>
                   );
                 })}
-              </div>
-              {!localSelected && <p className="mt-3 text-center text-sm text-white/60">Toque em um tema para selecionar — o botão de começar aparece logo abaixo dele.</p>}
+                  </div>
+                </section>
+              ))}
+              {groups.length > 0 && !localSelected && <p className="mt-3 text-center text-sm text-white/60">Toque em um tema para selecionar — o botão de começar aparece logo abaixo dele.</p>}
             </div>
           );
         }
@@ -6475,6 +6598,23 @@ async function shareResult() {
         </p>
       </section>
 
+      {/* 🗂️ Atalhos por categoria: abrem o Treino já filtrado pela busca */}
+      <section className="px-5 pt-10 sm:px-10 lg:px-16" aria-label="Explorar temas por categoria">
+        <h2 className="text-xl font-extrabold sm:text-2xl">Explorar por categoria</h2>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {THEME_CATEGORY_ORDER.map((label) => {
+            const count = entries.filter(([key]) => themeCategory(key) === label).length;
+            return (
+              <button key={label} type="button"
+                onClick={() => { setLocalAgeFilter("todos"); setLocalSearch(label); setLocalSelected(null); openLocalMode("solo"); }}
+                className="rounded-full border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white/85 transition hover:bg-white/10 active:scale-[.98]">
+                {label} <span className="font-normal opacity-75">({count})</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
       {/* 🎞️ Fileiras de temas */}
       <div id="temas" className="scroll-mt-24 pb-4">
         {themeRows.map((row) => (
@@ -6490,7 +6630,10 @@ async function shareResult() {
                     <img src={cover.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
                     <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-transparent" aria-hidden="true" />
                     <span className="absolute inset-x-0 bottom-0 p-4">
-                      <span className={`inline-block rounded px-2 py-0.5 text-[11px] font-extrabold ${ageBadgeHome(q)}`}>{ageLabelHome(q)}</span>
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="inline-block rounded bg-black/55 px-2 py-0.5 text-[11px] font-extrabold text-cyan-200 ring-1 ring-white/25">{themeNumberLabel(key)}</span>
+                        <span className={`inline-block rounded px-2 py-0.5 text-[11px] font-extrabold ${ageBadgeHome(q)}`}>{ageLabelHome(q)}</span>
+                      </span>
                       <span className="mt-1.5 block text-lg font-extrabold leading-snug drop-shadow">{cleanName(q)}</span>
                       <span className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[13px] font-medium text-white/75">
                         <span>{q.questions.length} perguntas</span>
@@ -6593,7 +6736,11 @@ async function shareResult() {
                 <button type="button" onClick={() => setSelectedTheme(null)} aria-label="Fechar informações do tema"
                   className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full bg-black/60 text-lg font-extrabold text-white ring-1 ring-white/25 transition hover:bg-black/85 active:scale-[.97]">✕</button>
                 <div className="absolute inset-x-0 bottom-0 p-5">
-                  <span className={`inline-block rounded px-2 py-0.5 text-[11px] font-extrabold ${ageBadgeHome(q)}`}>{ageLabelHome(q)}</span>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="inline-block rounded bg-black/55 px-2 py-0.5 text-[11px] font-extrabold text-cyan-200 ring-1 ring-white/25">{themeNumberLabel(selTheme.key)}</span>
+                    <span className={`inline-block rounded px-2 py-0.5 text-[11px] font-extrabold ${ageBadgeHome(q)}`}>{ageLabelHome(q)}</span>
+                    <span className="inline-block rounded bg-white/15 px-2 py-0.5 text-[11px] font-extrabold text-white ring-1 ring-white/25">{themeCategory(selTheme.key)}</span>
+                  </span>
                   <h3 className="mt-2 text-3xl font-extrabold leading-tight drop-shadow">{cleanName(q)}</h3>
                 </div>
               </div>
@@ -7130,8 +7277,28 @@ async function shareResult() {
                           );
                         })}
                       </div>
-                      <div className="grid grid-cols-1 gap-2 mb-4">
-                        {Object.entries(QUIZZES).filter(([, q]) => ageFilter === "todos" ? true : ageFilter === "geral" ? !q.age : q.age === ageFilter).map(([key, q]) => {
+                      {renderThemeSearch(arenaSearch, setArenaSearch, selectedQuizKey, () => setSelectedQuizKey(null), "busca-tema-arena")}
+                      {(() => {
+                        const visibleEntries = Object.entries(QUIZZES).filter(([key, q]) =>
+                          (ageFilter === "todos" ? true : ageFilter === "geral" ? !q.age : q.age === ageFilter)
+                          && themeMatchesSearch(key, q, arenaSearch));
+                        const groups = groupThemesByCategory(visibleEntries);
+                        if (groups.length === 0) return (
+                          <div className="mb-4 rounded-2xl border border-white/10 bg-white/5 px-5 py-8 text-center">
+                            <p className="font-semibold text-white/85">Nenhum quiz encontrado para essa busca.</p>
+                            <p className="mt-1 text-sm text-white/60">Confira o nome, a categoria ou o número — ou limpe a busca para ver todos os temas.</p>
+                            <button type="button" onClick={() => { setArenaSearch(""); setAgeFilter("todos"); }}
+                              className="mt-4 rounded-full bg-white px-5 py-2.5 text-sm font-extrabold text-slate-900 transition hover:bg-cyan-100 active:scale-[.98]">Limpar busca e filtro</button>
+                          </div>
+                        );
+                        return groups.map((group) => (
+                          <section key={group.label} className="mb-5" aria-label={`Categoria ${group.label}`}>
+                            <h4 className="mb-2 flex flex-wrap items-baseline gap-x-2 font-extrabold">
+                              {group.label}
+                              <span className="text-sm font-semibold text-white/50">{group.items.length} {group.items.length === 1 ? "quiz" : "quizzes"}</span>
+                            </h4>
+                            <div className="grid grid-cols-1 gap-2">
+                        {group.items.map(([key, q]) => {
                           const totalQ = normalizeQuizData(q).questions.length;
                           const best = userBest[key] ?? 0;
                           return (
@@ -7145,7 +7312,7 @@ async function shareResult() {
                               }`}
                             >
                               <div className="flex items-center justify-between gap-3">
-                                <div className="font-semibold">{q.name}{q.age && <span className="ml-2 align-middle text-[11px] font-bold uppercase tracking-wide bg-cyan-500/25 text-cyan-200 border border-cyan-300/40 rounded-full px-2 py-0.5">{q.age === "8-12" ? "8 a 12 anos" : "10 a 14 anos"}</span>}</div>
+                                <div className="font-semibold"><span className="mr-2 inline-block rounded bg-black/40 px-1.5 py-0.5 align-middle text-[11px] font-extrabold text-cyan-200 ring-1 ring-white/20">{themeNumberLabel(key)}</span>{q.name}{q.age && <span className="ml-2 align-middle text-[11px] font-bold uppercase tracking-wide bg-cyan-500/25 text-cyan-200 border border-cyan-300/40 rounded-full px-2 py-0.5">{q.age === "8-12" ? "8 a 12 anos" : "10 a 14 anos"}</span>}</div>
                                 <div className="text-xs opacity-75 flex items-center gap-3">
                                   {user ? (
                                     <span className="inline-flex items-center gap-1">
@@ -7164,7 +7331,10 @@ async function shareResult() {
                             </React.Fragment>
                           );
                         })}
-                      </div>
+                            </div>
+                          </section>
+                        ));
+                      })()}
                       {!selectedQuizKey && (
                         <p className="text-center text-sm text-white/60">Toque em um tema para selecionar — o botão de começar aparece logo abaixo dele.</p>
                       )}

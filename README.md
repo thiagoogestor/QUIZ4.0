@@ -121,3 +121,13 @@ A visita à home é o `page_view` padrão. Eventos próprios do funil, só com c
 Aviso de privacidade curto no rodapé da home explica a medição agregada sem coleta de dados pessoais.
 
 **Como acompanhar:** no Google Analytics, a tela inicial mostra usuários/visitas por dia; para o funil, use Explorar → Exploração de funil com as etapas `page_view` → `abrir_modo` → `comecar_partida` → `terminar_partida` (e, se quiser, `jogar_de_novo`/`compartilhar` como etapas seguintes), quebrando por `modo` para comparar Arena, Treino, Maratona e Desafios. Parâmetros personalizados (`modo`, `tema`, `acertos`) podem precisar ser registrados como dimensões/métricas personalizadas no GA4 para aparecerem nos relatórios padrão; na exploração de funil eles já servem como filtro/quebra depois do registro.
+
+## Categorias, enumeração e busca de temas (28/12/2026)
+
+Os 69 temas ganharam **categoria de assunto** (uma principal por tema), **número estável no catálogo** (nº 01 a 69, na ordem de `QUIZZES` — dá para referenciar "o quiz 23") e **busca** no Treino e na escolha de tema da Arena, para não precisar rolar a lista inteira.
+
+- **Categorias** (contagem de temas): História (8), Geografia e Bandeiras (9), Ciências, Espaço e Natureza (14), Invenções, Matemática e Lógica (6), Esportes (3), Música (6), Cinema, TV e Cultura Pop (7), Literatura, Mitologia e Cultura (7) e Conhecimentos Gerais e Curiosidades (9). O mapa tema → categoria fica em `THEME_CATEGORIES` no `index.html`; tema novo sem entrada cai em Conhecimentos Gerais e Curiosidades.
+- **Agrupamento visual**: no Treino e na sala de espera da Arena, os temas aparecem em seções por categoria, com título e contagem de quizzes; card/linha mostra o nº do tema, selo de idade e recorde como antes, e o botão de começar continua logo abaixo do tema selecionado. Categoria sem tema no filtro/busca não aparece.
+- **Busca**: campo de pesquisa filtrando enquanto digita por **nome do tema, categoria ou número** (ex.: `historia`, `música`, `23`, `nº 07`), sem diferenciar acento nem maiúsculas, combinável com o filtro por idade. Busca igual ao nome de uma categoria filtra só aquela categoria. Se o tema selecionado sair da busca, a seleção é limpa. Nada encontrado mostra mensagem clara com botão **Limpar busca e filtro**.
+- **Home**: fileiras de temas continuam, agora com o nº no card (e nº + categoria no card de informações do tema); nova seção **Explorar por categoria** com atalhos que abrem o Treino já filtrado pela categoria escolhida.
+- Sem mudança em perguntas, respostas, contagens (69 temas/1.380 perguntas), regras de jogo, recordes, identidade Horizonte Calmo, medição GA4 ou Desafios.
