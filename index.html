@@ -10,7 +10,12 @@
     <meta property="og:title" content="QuizVerso — quiz multiplayer para jogar com a família" />
     <meta property="og:description" content="Crie uma sala, compartilhe o código e jogue quiz em tempo real com a família, em mais de 50 temas." />
     <meta property="og:locale" content="pt_BR" />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%234f46e5'/%3E%3Ctext x='50' y='72' font-size='64' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'%3E%3F%3C/text%3E%3C/svg%3E" />
+    <meta property="og:url" content="https://thiagoogestor.github.io/QUIZ4.0/" />
+    <meta property="og:image" content="https://thiagoogestor.github.io/QUIZ4.0/assets/og-quizverso.svg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://thiagoogestor.github.io/QUIZ4.0/assets/og-quizverso.svg" />
+    <link rel="icon" type="image/svg+xml" href="assets/emblema-quizverso.svg" />
+    <link rel="apple-touch-icon" href="assets/emblema-quizverso.svg" />
     <script src="https://cdn.tailwindcss.com/3.4.16"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800&display=swap" rel="stylesheet">
@@ -5614,8 +5619,7 @@ async function shareResult() {
 
 {restoring && screen === "lobby" && (
   <section className="glass w-full max-w-md mx-auto p-8 text-white text-center" aria-live="polite">
-    <div className="mx-auto w-14 h-14 grid place-items-center rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 text-3xl font-extrabold" aria-hidden="true">?</div>
-    <h1 className="mt-3 text-3xl font-extrabold gradient-title">QuizVerso</h1>
+    <img src="assets/logo-quizverso.svg" alt="QuizVerso" className="mx-auto w-full max-w-xs" />
     <p className="mt-3 text-white/70">Reconectando à sua sala…</p>
     <p className="mt-1 text-sm text-white/45">Você volta para onde estava, sem perder os pontos.</p>
   </section>
@@ -5764,8 +5768,7 @@ async function shareResult() {
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#050814]/92 backdrop-blur">
         <div className="flex items-center justify-between gap-3 px-5 py-3 sm:px-10 lg:px-16">
           <a href="#inicio" className="flex shrink-0 items-center gap-2.5" aria-label="QuizVerso — voltar ao topo">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 text-xl font-extrabold shadow-lg" aria-hidden="true">?</span>
-            <span className="text-lg font-extrabold tracking-tight sm:text-xl">QuizVerso</span>
+            <img src="assets/logo-quizverso.svg" alt="QuizVerso" className="h-10 w-auto sm:h-11" />
           </a>
           <nav className="hidden items-center gap-6 text-sm font-semibold text-white/80 md:flex" aria-label="Seções da página">
             <a href="#modos" className="transition hover:text-white">Modos</a>
@@ -5803,8 +5806,7 @@ async function shareResult() {
         <img src={featured.img} alt="" className="absolute inset-0 h-full w-full object-cover" loading="eager" />
         <div className="absolute inset-0 bg-gradient-to-b from-[#050814]/70 via-[#050814]/45 to-[#050814]" aria-hidden="true" />
         <div className="relative z-[1] mx-auto flex max-w-3xl flex-col items-center px-5 pb-16 pt-16 text-center sm:pt-24">
-          <span className="grid h-16 w-16 place-items-center rounded-3xl bg-gradient-to-br from-violet-600 to-indigo-600 text-4xl font-extrabold shadow-2xl ring-1 ring-white/25" aria-hidden="true">?</span>
-          <p className="mt-5 text-5xl font-extrabold leading-none tracking-tight drop-shadow-lg sm:text-7xl">QuizVerso</p>
+          <img src="assets/logo-quizverso.svg" alt="QuizVerso — os dois cachorros mascotes olhando para as perguntas" className="w-full max-w-md drop-shadow-2xl sm:max-w-xl" />
           <h1 className="mt-5 text-3xl font-extrabold leading-tight drop-shadow-lg sm:text-5xl">Perguntas rápidas.<br />Família inteira jogando.</h1>
           <p className="mt-4 text-base font-semibold text-white/85 drop-shadow sm:text-lg">Quiz multiplayer • Grátis para jogar • Sem conta para entrar</p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
@@ -6040,7 +6042,7 @@ async function shareResult() {
         </nav>
         <div className="mt-8 flex flex-col items-center justify-between gap-5 border-t border-white/10 pt-7 sm:flex-row">
           <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 text-2xl font-extrabold" aria-hidden="true">?</span>
+            <img src="assets/emblema-quizverso.svg" alt="" className="h-12 w-12" aria-hidden="true" />
             <div className="text-left">
               <p className="font-extrabold leading-tight">QuizVerso</p>
               <p className="text-xs text-white/55">Quiz multiplayer para jogar com a família • {entries.length} temas</p>
@@ -6124,8 +6126,7 @@ async function shareResult() {
     <button type="button" onClick={() => { setLobbyStep("home"); setErrorMsg(""); }} className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-white/20 active:scale-[.98] transition">← Início</button>
     {/* Título */}
     <div className="text-center">
-      <div className="mx-auto w-14 h-14 grid place-items-center rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 text-3xl font-extrabold shadow-lg shadow-indigo-950/50" aria-hidden="true">?</div>
-      <h1 className="mt-3 text-4xl sm:text-5xl font-extrabold gradient-title tracking-tight">QuizVerso</h1>
+      <img src="assets/logo-quizverso.svg" alt="QuizVerso" className="mx-auto w-full max-w-sm" />
       <p className="mt-2 text-sm sm:text-base text-white/70">
         {isJoining ? "Entre na sala e prepare-se para responder rápido!" : "Crie uma sala e chame todo mundo pelo QR code."}
       </p>
