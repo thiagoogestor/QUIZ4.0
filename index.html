@@ -4312,6 +4312,44 @@ button:focus-visible, input:focus-visible, a:focus-visible {
         { id: "conhecimentos-gerais", emoji: "🧠", title: "Desafio Conhecimentos Gerais", theme: "geral", count: 15, seconds: 15, ageLabel: "Geral", desc: "Um pouco de tudo — ciência, cultura, esporte e curiosidades — para testar o repertório da família inteira.", img: "https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&w=1200&q=75" , gradient: "from-amber-500 via-orange-700 to-slate-900" },
         { id: "historia-do-brasil", emoji: "📜", title: "Desafio História do Brasil", theme: "historia_brasil", count: 15, seconds: 15, ageLabel: "Geral", desc: "Dos povos originários aos dias de hoje: os fatos e personagens que construíram o Brasil.", img: "https://images.unsplash.com/photo-1518639192441-8fce0a366e2e?auto=format&fit=crop&w=1200&q=75" , gradient: "from-rose-600 via-red-800 to-slate-950" },
       ];
+      // 🏠 HOME nova (catálogo): modos como mundos, com capa própria
+      const HOME_MODES = [
+        { id: "sala", title: "Sala com PIN + QR", promise: "Cada um no seu celular, todo mundo na mesma partida.", badge: "Multiplayer",
+          img: "https://images.unsplash.com/photo-1511895426328-dc8714191300?auto=format&fit=crop&w=1000&q=70", gradient: "from-sky-600 via-indigo-700 to-slate-950" },
+        { id: "solo", title: "Solo", promise: "Treine no seu ritmo, com explicação a cada resposta.", badge: "Sem sala",
+          img: "https://images.unsplash.com/photo-1481627834876-b7833e8f5570?auto=format&fit=crop&w=1000&q=70", gradient: "from-violet-600 via-indigo-700 to-slate-950" },
+        { id: "marathon", title: "Maratona", promise: "Um aparelho, todo mundo junto, tabuleiro de 20 casas.", badge: "Passa e joga",
+          img: "https://images.unsplash.com/photo-1610890716171-6b1bb98ffd09?auto=format&fit=crop&w=1000&q=70", gradient: "from-emerald-600 via-teal-700 to-slate-950" },
+        { id: "challenges", title: "Desafios", promise: "Capas, pacotes fechados e recorde para bater.", badge: "Recordes",
+          img: "https://images.unsplash.com/photo-1518639192441-8fce0a366e2e?auto=format&fit=crop&w=1000&q=70", gradient: "from-rose-600 via-red-800 to-slate-950" },
+      ];
+      // Capas dos temas: conjunto enxuto de fotos por grupo (sem baixar 69 fotos),
+      // título sobre degradê, no mesmo espírito das capas de Desafios.
+      const COVER = (id) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=800&q=70`;
+      const THEME_COVERS = [
+        { match: /bichos|animais|reino_animal/, img: COVER("photo-1549608276-5786777e6587"), gradient: "from-emerald-600 via-teal-700 to-slate-950" },
+        { match: /dinossauros|franquia_jurassica/, img: COVER("photo-1546182990-dffeafbe841d"), gradient: "from-lime-600 via-emerald-800 to-slate-950" },
+        { match: /espaco|sistema_solar/, img: COVER("photo-1451187580459-43490279c0fa"), gradient: "from-sky-600 via-blue-800 to-slate-950" },
+        { match: /ciencia|invencoes/, img: COVER("photo-1532094349884-543bc11b234d"), gradient: "from-cyan-600 via-sky-800 to-slate-950" },
+        { match: /geografia|bandeiras|paises/, img: COVER("photo-1526772662000-3f88f10405ff"), gradient: "from-teal-600 via-emerald-700 to-slate-950" },
+        { match: /brasil/, img: COVER("photo-1543059080-f9b1272213d5"), gradient: "from-lime-600 via-emerald-700 to-slate-950" },
+        { match: /esportes|desporto/, img: COVER("photo-1579952363873-27f3bade9f55"), gradient: "from-emerald-500 via-green-700 to-slate-950" },
+        { match: /matematica/, img: COVER("photo-1453733190371-0a9bedd82893"), gradient: "from-violet-600 via-indigo-700 to-slate-950" },
+        { match: /historias|literatura|contos/, img: COVER("photo-1512820790803-83ca734da794"), gradient: "from-amber-500 via-orange-700 to-slate-950" },
+        { match: /historia|mitologia|eventos|figuras/, img: COVER("photo-1518709268805-4e9042af9f23"), gradient: "from-slate-600 via-slate-800 to-slate-950" },
+        { match: /corpo|doencas/, img: COVER("photo-1576091160399-112ba8d25d1d"), gradient: "from-rose-500 via-red-700 to-slate-950" },
+        { match: /filmes|games|desenhos|mundo_magico/, img: COVER("photo-1489599849927-2ee91cede3ba"), gradient: "from-fuchsia-600 via-purple-800 to-slate-950" },
+        { match: /musica|musicas|cantores|mpb|capas_de_disco/, img: COVER("photo-1470225620780-dba8ba36b745"), gradient: "from-purple-600 via-violet-800 to-slate-950" },
+        { match: /comida/, img: COVER("photo-1504674900247-0877df9cc836"), gradient: "from-orange-500 via-red-700 to-slate-950" },
+      ];
+      const THEME_COVER_DEFAULT = { img: COVER("photo-1507842217343-583bb7270b66"), gradient: "from-indigo-600 via-slate-800 to-slate-950" };
+      function themeCover(key) {
+        return THEME_COVERS.find((c) => c.match.test(key)) || THEME_COVER_DEFAULT;
+      }
+      // Destaque do dia: mesma regra na home e na vitrine de Desafios
+      function featuredChallengeOfDay() {
+        return CHALLENGES[Math.floor(Date.now() / 86400000) % CHALLENGES.length];
+      }
       const MARATHON_COLORS = ["bg-rose-500", "bg-sky-500", "bg-emerald-500", "bg-amber-500", "bg-violet-500", "bg-orange-500", "bg-cyan-500", "bg-pink-500"];
       function shuffleCopy(arr) {
         const a = arr.slice();
@@ -4374,18 +4412,27 @@ const playSound = (type) => {
         const [ageFilter, setAgeFilter] = useState("todos"); // todos | 8-12 | 10-14 | geral
         // 🎯 Modos locais (Solo, Maratona pass-and-play, Desafios): sem sala, sem login obrigatório
         const [local, setLocal] = useState(null); // partida local em andamento
+        const [selectedChallenge, setSelectedChallenge] = useState(null); // card de informações do desafio (antes de começar)
+        // 🏠 Home-catálogo x fluxo de sala (nome/conta/time/código ficam no fluxo)
+        const [lobbyStep, setLobbyStep] = useState(() => {
+          try { return new URLSearchParams(window.location.search).get("sala") ? "room" : "home"; } catch (e) { return "home"; }
+        }); // home | room
+        const [selectedTheme, setSelectedTheme] = useState(null); // card de informações do tema na home
+        const [restoring, setRestoring] = useState(() => { try { return !!localStorage.getItem("quizverso_session"); } catch (e) { return false; } }); // reconectando à sala após atualizar
         // 🎬 Vitrine de Desafios em tela cheia (sem o fundo roxo do app)
         const isChallengesCatalog = screen === "challenges" && (!local || local.kind !== "challenge");
+        const isHomeCatalog = screen === "lobby" && lobbyStep === "home" && !restoring;
+        const isCatalog = isChallengesCatalog || isHomeCatalog;
         useEffect(() => {
-          if (!selectedChallenge) return;
-          const onKey = (e) => { if (e.key === "Escape") setSelectedChallenge(null); };
+          if (!selectedChallenge && !selectedTheme) return;
+          const onKey = (e) => { if (e.key === "Escape") { setSelectedChallenge(null); setSelectedTheme(null); } };
           window.addEventListener("keydown", onKey);
           return () => window.removeEventListener("keydown", onKey);
-        }, [selectedChallenge]);
+        }, [selectedChallenge, selectedTheme]);
         useEffect(() => {
-          document.body.style.background = isChallengesCatalog ? "#050814" : "";
+          document.body.style.background = isCatalog ? "#050814" : "";
           return () => { document.body.style.background = ""; };
-        }, [isChallengesCatalog]);
+        }, [isCatalog]);
         const [localSelected, setLocalSelected] = useState(null); // tema escolhido no Solo
         const [marathonCategory, setMarathonCategory] = useState("geral"); // geral | 8-12 | 10-14
         const [marathonSeconds, setMarathonSeconds] = useState(() => { const v = loadLocalJSON("quizverso_marathon_seconds", 15); return [15, 30, 0].includes(v) ? v : 15; }); // 15 | 30 | 0 = sem tempo
@@ -4393,7 +4440,6 @@ const playSound = (type) => {
         const [localTimeLeft, setLocalTimeLeft] = useState(15);
         const [soloBest, setSoloBest] = useState(() => loadLocalJSON("quizverso_solo_best", {}));
         const [challengeBest, setChallengeBest] = useState(() => loadLocalJSON("quizverso_challenge_best", {}));
-        const [selectedChallenge, setSelectedChallenge] = useState(null); // card de informações do desafio (antes de começar)
         const [marathonNames, setMarathonNames] = useState(() => {
           const saved = loadLocalJSON("quizverso_marathon_names", null);
           return Array.isArray(saved) && saved.length >= 2 ? saved.slice(0, 8) : ["", ""];
@@ -4421,7 +4467,6 @@ const playSound = (type) => {
         const [joinCode, setJoinCode] = useState("");
         const [isJoining, setIsJoining] = useState(false);
         const [team, setTeam] = useState(() => { try { const t = JSON.parse(localStorage.getItem("quizverso_prefs") || "{}").team; return (t === "azul" || t === "verde") ? t : null; } catch (e) { return null; } }); // null | "azul" | "verde"
-        const [restoring, setRestoring] = useState(() => { try { return !!localStorage.getItem("quizverso_session"); } catch (e) { return false; } }); // reconectando à sala após atualizar
         const [roomClosed, setRoomClosed] = useState(false); // anfitrião saiu e encerrou a sala
         const [quitNotice, setQuitNotice] = useState(false); // anfitrião desistiu e encerrou a partida (sala continua)
         const [answeredCount, setAnsweredCount] = useState(0); // quantos já responderam (visão do anfitrião)
@@ -4463,7 +4508,7 @@ const playSound = (type) => {
         useEffect(() => {
           try {
             const code = new URLSearchParams(window.location.search).get("sala");
-            if (code) { setJoinCode(code.toUpperCase()); setIsJoining(true); }
+            if (code) { setJoinCode(code.toUpperCase()); setIsJoining(true); setLobbyStep("room"); }
           } catch (e) {}
         }, []);
 
@@ -4794,7 +4839,7 @@ useEffect(() => {
               rid = genCode();
             }
             const { players, state } = roomRefs(rid);
-            await state.set({ started:false, qid:0, end:false, closed:false, phase:"waiting", theme:null, host: pid, createdAt: Date.now() });
+            await state.set({ started:false, qid:0, end:false, closed:false, phase:"waiting", theme:selectedQuizKey || null, host: pid, createdAt: Date.now() });
             await players.child(pid).set({ name: user?.displayName || name, points:0, team: team || null });
             players.child(pid).onDisconnect().remove();
             setGameCode(rid); setRoomClosed(false);
@@ -5029,7 +5074,7 @@ useEffect(() => {
           } catch (e) {}
           streaksRef.current = {};
           lastQidRef.current = -1;
-          setRoom(""); setPlayers([]); setScreen("lobby"); setPhase("waiting");
+          setRoom(""); setPlayers([]); setScreen("lobby"); setLobbyStep("home"); setPhase("waiting");
           setQid(0); setPicked(null); setStarted(false); setSelectedQuizKey(null);
           setIsHost(true); setIsJoining(false); setJoinCode(""); setErrorMsg("");
           setRoomClosed(false); setQuitNotice(false); setRestoring(false); setStreak(0); setAnsweredCount(0); setPrevPositions({});
@@ -5278,7 +5323,7 @@ async function shareResult() {
         }
         function exitLocal() {
           if (local && local.phase !== "end" && !window.confirm("Sair desta partida? O progresso atual será perdido.")) return;
-          setLocal(null); setErrorMsg(""); setScreen("lobby");
+          setLocal(null); setErrorMsg(""); setScreen("lobby"); setLobbyStep("home");
         }
         // 🏳️ Abandonar jogo nos modos locais: confirma, descarta o progresso
         // (sem gravar recorde parcial) e volta para a seleção/vitrine/início.
@@ -5292,9 +5337,12 @@ async function shareResult() {
               : "Abandonar o jogo Solo? O progresso será perdido e nenhum recorde parcial será gravado. Você volta para a escolha de tema.";
           if (!window.confirm(msg)) return;
           setLocal(null); setLocalTimeLeft(0); setErrorMsg("");
-          if (local.kind === "marathon") setScreen("lobby");
+          if (local.kind === "marathon") { setScreen("lobby"); setLobbyStep("home"); }
           // Solo volta para a seleção de tema e Desafio para a vitrine:
           // basta limpar `local`, a tela atual já mostra seleção/vitrine.
+        }
+        function openRoom(joining) {
+          setErrorMsg(""); setIsJoining(!!joining); setLobbyStep("room");
         }
         function openLocalMode(mode) {
           setErrorMsg(""); setLocal(null);
@@ -5532,9 +5580,9 @@ async function shareResult() {
         );
 
         return (
-          <div className={isChallengesCatalog ? "relative min-h-[100svh] w-full bg-[#050814]" : "min-h-[100svh] p-4 md:p-6 flex items-center justify-center"}>
-             {!isChallengesCatalog && <BackdropFX />}
-            <div className={isChallengesCatalog ? "w-full" : "w-full max-w-5xl"}>
+          <div className={isCatalog ? "relative min-h-[100svh] w-full bg-[#050814]" : "min-h-[100svh] p-4 md:p-6 flex items-center justify-center"}>
+             {!isCatalog && <BackdropFX />}
+            <div className={isCatalog ? "w-full" : "w-full max-w-5xl"}>
               {/* Header (só dentro da sala/jogo; a tela inicial é limpa) */}
               {screen !== "lobby" && (
                 <div className={isChallengesCatalog ? "absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-3 bg-gradient-to-b from-black/70 via-black/35 to-transparent px-5 pb-8 pt-4 text-white/85 sm:px-10 lg:px-16" : "flex items-center justify-between mb-4 text-white/80"}>
@@ -5576,14 +5624,222 @@ async function shareResult() {
   </div>
 )}
 
-{screen === "lobby" && !restoring && (
+{screen === "lobby" && !restoring && lobbyStep === "home" && (() => {
+  const featured = featuredChallengeOfDay();
+  const featuredBest = challengeBest[featured.id] || 0;
+  const entries = Object.entries(QUIZZES);
+  const dayOffset = Math.floor(Date.now() / 86400000);
+  const rotate = (arr, n) => { const k = arr.length ? dayOffset % arr.length : 0; return arr.slice(k).concat(arr.slice(0, k)).slice(0, n); };
+  const ageBadgeHome = (q) => !q.age ? "bg-red-600 text-white" : q.age === "8-12" ? "bg-emerald-500 text-white" : "bg-amber-400 text-black";
+  const ageLabelHome = (q) => !q.age ? "Geral" : q.age === "8-12" ? "8 a 12 anos" : "10 a 14 anos";
+  const cleanName = (q) => q.name.replace(/\s*\((8 a 12|10 a 14) anos\)\s*$/, "");
+  const themeRows = [
+    { label: "Em alta esta semana", items: rotate(entries, 12) },
+    { label: "Para 8 a 12 anos", items: entries.filter(([, q]) => q.age === "8-12") },
+    { label: "Para 10 a 14 anos", items: entries.filter(([, q]) => q.age === "10-14") },
+    { label: "Para toda a família", items: rotate(entries.filter(([, q]) => !q.age), 18) },
+  ];
+  const openMode = (id) => { if (id === "sala") openRoom(false); else openLocalMode(id); };
+  const selTheme = selectedTheme && QUIZZES[selectedTheme] ? { key: selectedTheme, quiz: QUIZZES[selectedTheme] } : null;
+  return (
+    <div className="bg-[#050814] text-white">
+      {errorMsg && <div role="alert" className="m-4 rounded-xl border border-rose-400/50 bg-rose-500/15 px-4 py-3 text-sm text-rose-100">{errorMsg}</div>}
+
+      {/* 🎬 Hero: destaque do dia, mesma capa e regra da vitrine de Desafios */}
+      <section className={`relative w-full overflow-hidden bg-gradient-to-br ${featured.gradient}`} style={{ height: "min(62svh, 560px)", minHeight: 420 }}>
+        <img src={featured.img} alt="" className="absolute inset-0 h-full w-full object-cover" loading="eager" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#050814]/95 via-[#050814]/55 to-transparent" aria-hidden="true" />
+        <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#050814] to-transparent" aria-hidden="true" />
+
+        {/* Topo fino: logo + conta */}
+        <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-3 bg-gradient-to-b from-black/70 via-black/35 to-transparent px-5 pb-8 pt-4 sm:px-10 lg:px-16">
+          <div className="flex items-center gap-2.5">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 text-xl font-extrabold shadow-lg" aria-hidden="true">?</span>
+            <span className="text-xl font-extrabold tracking-tight drop-shadow">QuizVerso</span>
+          </div>
+          {authReady && user ? (
+            <div className="flex items-center gap-2 text-white/85">
+              {user.photoURL && <img src={user.photoURL} alt="" className="h-7 w-7 rounded-full" />}
+              <span className="hidden max-w-[180px] truncate text-sm font-semibold sm:inline">{user.displayName || "Você"}</span>
+              <button type="button" onClick={signOutGoogle} className="text-xs underline hover:opacity-80">Sair da conta</button>
+            </div>
+          ) : authReady ? (
+            <button type="button" onClick={signInGoogle} className="rounded-full border border-white/30 bg-black/40 px-4 py-2 text-sm font-semibold text-white backdrop-blur transition hover:bg-black/60 active:scale-[.98]">Entrar com Google</button>
+          ) : (
+            <span className="text-xs text-white/50">Verificando login…</span>
+          )}
+        </div>
+
+        <div className="relative z-[1] flex h-full max-w-2xl flex-col justify-end px-5 pb-10 pt-20 sm:px-10 sm:pb-14 lg:px-16">
+          <span className="inline-flex w-fit items-center rounded bg-red-600 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-widest text-white shadow-lg">Quiz em Destaque</span>
+          <h1 className="mt-4 text-4xl font-extrabold leading-[1.05] drop-shadow-lg sm:text-6xl">{featured.title.replace(/^Desafio /, "")}</h1>
+          <p className="mt-3 max-w-xl text-base leading-relaxed text-white/85 drop-shadow sm:text-lg">{featured.desc}</p>
+          <p className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm font-medium text-white/75">
+            <span>◷ {featured.count} perguntas</span>
+            <span>⏱ {featured.seconds}s por pergunta</span>
+            <span className={`rounded px-2 py-0.5 text-xs font-extrabold ${featured.ageLabel === "8 a 12 anos" ? "bg-emerald-500 text-white" : featured.ageLabel === "10 a 14 anos" ? "bg-amber-400 text-black" : "bg-red-600 text-white"}`}>{featured.ageLabel}</span>
+            {featuredBest > 0 && <span className="font-bold text-amber-200">🏆 Recorde: {featuredBest} pts</span>}
+          </p>
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <button type="button" onClick={() => { openLocalMode("challenges"); setSelectedChallenge(featured); }} aria-label={`Jogar agora o desafio em destaque: ${featured.title}`}
+              className="inline-flex items-center gap-2.5 rounded-md bg-white px-8 py-3.5 text-base font-extrabold uppercase tracking-wide text-black shadow-2xl transition hover:bg-white/85 active:scale-[.98]">
+              <span aria-hidden="true">▶</span> Jogar agora
+            </button>
+            <button type="button" onClick={() => openRoom(false)}
+              className="inline-flex items-center gap-2.5 rounded-md border border-white/40 bg-black/40 px-6 py-3.5 text-base font-extrabold uppercase tracking-wide text-white backdrop-blur transition hover:bg-black/60 active:scale-[.98]">
+              Criar sala
+            </button>
+          </div>
+          <p className="mt-3 text-sm text-white/65">Quiz para jogar com a família — {entries.length} temas, acertar rápido vale até 1.000 pts por pergunta.</p>
+        </div>
+      </section>
+
+      {/* 🌍 Modos como mundos */}
+      <div className="px-5 pt-7 sm:px-10 lg:px-16">
+        <h2 className="text-xl font-extrabold sm:text-2xl">Como você quer jogar?</h2>
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {HOME_MODES.map((m) => (
+            <button key={m.id} type="button" onClick={() => openMode(m.id)} aria-label={`Abrir modo ${m.title}`}
+              className={`group relative aspect-video overflow-hidden rounded-lg bg-gradient-to-br ${m.gradient} text-left shadow-2xl ring-1 ring-white/10 transition active:scale-[.98] hover:ring-2 hover:ring-white/60 sm:aspect-[4/3]`}>
+              <img src={m.img} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+              <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent" aria-hidden="true" />
+              <span className="absolute inset-x-0 bottom-0 p-4">
+                <span className="inline-block rounded bg-white/90 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-black">{m.badge}</span>
+                <span className="mt-1.5 block text-xl font-extrabold leading-snug drop-shadow">{m.title}</span>
+                <span className="mt-0.5 block text-[13px] font-medium leading-snug text-white/80">{m.promise}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+        <p className="mt-3 text-sm text-white/65">
+          Já tem um código?{" "}
+          <button type="button" onClick={() => openRoom(true)} className="font-semibold text-white underline hover:opacity-80">Entrar em uma sala</button>
+        </p>
+      </div>
+
+      {/* 🎞️ Fileiras de temas */}
+      <div className="pb-4">
+        {themeRows.map((row) => (
+          <div key={row.label} className="mt-2 pt-6">
+            <h2 className="px-5 text-xl font-extrabold sm:px-10 sm:text-2xl lg:px-16">{row.label}</h2>
+            <div className="mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 sm:px-10 lg:px-16" style={{ scrollbarWidth: "none" }}>
+              {row.items.map(([key, q]) => {
+                const cover = themeCover(key);
+                const best = soloRecordOf(key);
+                return (
+                  <button key={key} type="button" onClick={() => setSelectedTheme(key)} aria-label={`Ver informações do tema ${cleanName(q)}`}
+                    className={`group relative aspect-video w-[78vw] max-w-[340px] shrink-0 snap-start overflow-hidden rounded-lg bg-gradient-to-br ${cover.gradient} text-left shadow-2xl ring-1 ring-white/10 transition active:scale-[.98] sm:w-[320px] hover:ring-2 hover:ring-white/60`}>
+                    <img src={cover.img} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                    <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-transparent" aria-hidden="true" />
+                    <span className="absolute inset-x-0 bottom-0 p-4">
+                      <span className={`inline-block rounded px-2 py-0.5 text-[11px] font-extrabold ${ageBadgeHome(q)}`}>{ageLabelHome(q)}</span>
+                      <span className="mt-1.5 block text-lg font-extrabold leading-snug drop-shadow">{cleanName(q)}</span>
+                      <span className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[13px] font-medium text-white/75">
+                        <span>{q.questions.length} perguntas</span>
+                        {best > 0 && <span className="font-bold text-amber-200">🏆 {best} pts</span>}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Como jogar em 3 passos */}
+      <div className="px-5 pb-10 pt-6 sm:px-10 lg:px-16">
+        <h2 className="text-xl font-extrabold sm:text-2xl">Como jogar</h2>
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {[
+            { n: "1", t: "Crie uma sala", d: "Toque em Sala com PIN + QR e escolha seu nome e time." },
+            { n: "2", t: "Chame todo mundo", d: "A família entra pelo QR code ou digitando o código da sala." },
+            { n: "3", t: "Responda rápido", d: "Acertar rápido vale até 1.000 pts por pergunta. Boa sorte!" },
+          ].map((step) => (
+            <div key={step.n} className="rounded-lg border border-white/10 bg-white/5 p-4">
+              <span className="grid h-9 w-9 place-items-center rounded-full bg-white text-base font-extrabold text-black" aria-hidden="true">{step.n}</span>
+              <h3 className="mt-2.5 font-extrabold">{step.t}</h3>
+              <p className="mt-1 text-sm leading-relaxed text-white/70">{step.d}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-6 text-center text-xs text-white/40">QuizVerso • {entries.length} temas • Solo, Maratona e Desafios sem precisar de sala</p>
+      </div>
+
+      {/* 🎬 Card de informações do tema (antes de jogar) */}
+      {selTheme && (() => {
+        const q = selTheme.quiz;
+        const cover = themeCover(selTheme.key);
+        const best = soloRecordOf(selTheme.key);
+        return (
+          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={`Informações do tema ${cleanName(q)}`}
+            onClick={() => setSelectedTheme(null)}>
+            <div className="relative max-h-[92svh] w-full max-w-lg overflow-y-auto rounded-2xl bg-[#0b1020] text-white shadow-2xl ring-1 ring-white/15"
+              onClick={(e) => e.stopPropagation()}>
+              <div className={`relative h-48 overflow-hidden bg-gradient-to-br ${cover.gradient} sm:h-56`}>
+                <img src={cover.img} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0b1020] via-black/25 to-transparent" aria-hidden="true" />
+                <button type="button" onClick={() => setSelectedTheme(null)} aria-label="Fechar informações do tema"
+                  className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full bg-black/60 text-lg font-extrabold text-white ring-1 ring-white/25 transition hover:bg-black/85 active:scale-[.97]">✕</button>
+                <div className="absolute inset-x-0 bottom-0 p-5">
+                  <span className={`inline-block rounded px-2 py-0.5 text-[11px] font-extrabold ${ageBadgeHome(q)}`}>{ageLabelHome(q)}</span>
+                  <h3 className="mt-2 text-3xl font-extrabold leading-tight drop-shadow">{cleanName(q)}</h3>
+                </div>
+              </div>
+              <div className="p-5">
+                <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm font-medium text-white/75">
+                  <span>◷ {q.questions.length} perguntas</span>
+                  <span>⏱ 15s por pergunta</span>
+                  <span>🧒 {ageLabelHome(q)}</span>
+                </p>
+                <p className="mt-3 leading-relaxed text-white/85">
+                  {q.age ? `Tema pensado para ${ageLabelHome(q).toLowerCase()}, com explicação a cada resposta no modo Solo.` : "Tema para toda a família: jogue sozinho para treinar ou crie uma sala e dispute com todo mundo."}
+                </p>
+                <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-xl border border-white/10 bg-white/5 px-2 py-3">
+                    <div className="text-xl font-extrabold">{q.questions.length}</div>
+                    <div className="text-[11px] uppercase tracking-wide text-white/55">Perguntas</div>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-white/5 px-2 py-3">
+                    <div className="text-xl font-extrabold">~5min</div>
+                    <div className="text-[11px] uppercase tracking-wide text-white/55">Duração estimada</div>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-white/5 px-2 py-3">
+                    <div className="text-xl font-extrabold text-amber-200">{best > 0 ? best : "—"}</div>
+                    <div className="text-[11px] uppercase tracking-wide text-white/55">{best > 0 ? "Seu recorde (pts)" : "Sem recorde ainda"}</div>
+                  </div>
+                </div>
+                <button type="button" onClick={() => { setSelectedTheme(null); startSolo(selTheme.key); }}
+                  className="mt-5 flex w-full items-center justify-center gap-2.5 rounded-md bg-white px-8 py-4 text-base font-extrabold uppercase tracking-wide text-black shadow-2xl transition hover:bg-white/85 active:scale-[.98]">
+                  <span aria-hidden="true">▶</span> Jogar solo
+                </button>
+                <button type="button" onClick={() => { setSelectedQuizKey(selTheme.key); setAgeFilter(q.age || "geral"); setSelectedTheme(null); openRoom(false); }}
+                  className="mt-2 flex w-full items-center justify-center gap-2.5 rounded-md border border-white/30 bg-white/10 px-8 py-3.5 text-sm font-extrabold uppercase tracking-wide text-white transition hover:bg-white/20 active:scale-[.98]">
+                  Criar sala com este tema
+                </button>
+                <button type="button" onClick={() => setSelectedTheme(null)}
+                  className="mt-2 w-full rounded-md px-8 py-3 text-sm font-semibold text-white/70 underline transition hover:text-white">
+                  Agora não, voltar para a home
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+    </div>
+  );
+})()}
+
+
+{screen === "lobby" && !restoring && lobbyStep === "room" && (
   <section className="glass w-full max-w-md mx-auto p-6 sm:p-8 text-white">
+    <button type="button" onClick={() => { setLobbyStep("home"); setErrorMsg(""); }} className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-white/20 active:scale-[.98] transition">← Início</button>
     {/* Título */}
     <div className="text-center">
       <div className="mx-auto w-14 h-14 grid place-items-center rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 text-3xl font-extrabold shadow-lg shadow-indigo-950/50" aria-hidden="true">?</div>
       <h1 className="mt-3 text-4xl sm:text-5xl font-extrabold gradient-title tracking-tight">QuizVerso</h1>
       <p className="mt-2 text-sm sm:text-base text-white/70">
-        {isJoining ? "Entre na sala e prepare-se para responder rápido!" : "Quiz multiplayer para jogar com a família. Crie uma sala e chame todo mundo pelo QR code."}
+        {isJoining ? "Entre na sala e prepare-se para responder rápido!" : "Crie uma sala e chame todo mundo pelo QR code."}
       </p>
     </div>
 
@@ -5661,6 +5917,13 @@ async function shareResult() {
         </div>
       )}
 
+      {!isJoining && selectedQuizKey && QUIZZES[selectedQuizKey] && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-cyan-300/40 bg-cyan-500/15 px-4 py-3 text-sm">
+          <span>Tema pré-selecionado: <strong>{QUIZZES[selectedQuizKey].name}</strong></span>
+          <button type="button" onClick={() => setSelectedQuizKey(null)} className="shrink-0 underline text-white/75 hover:text-white">limpar</button>
+        </div>
+      )}
+
       {/* Ação principal */}
       <button
         type="button"
@@ -5686,37 +5949,13 @@ async function shareResult() {
     </div>
 
 
-      {/* Outros modos: Solo, Maratona e Desafios (sem sala, sem login) */}
-      <div className="pt-1">
-        <div className="flex items-center gap-3 mb-3" aria-hidden="true">
-          <span className="h-px flex-1 bg-white/15" />
-          <span className="text-[11px] font-semibold uppercase tracking-widest text-white/45">ou jogue sem sala</span>
-          <span className="h-px flex-1 bg-white/15" />
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          <button type="button" onClick={() => openLocalMode("solo")} className="rounded-xl border border-white/15 bg-white/5 px-2 py-3 text-center hover:bg-white/10 active:scale-[.98] transition">
-            <span className="block text-2xl" aria-hidden="true">🎯</span>
-            <span className="block mt-1 text-sm font-bold">Solo</span>
-            <span className="block text-[11px] text-white/55">treinar sozinho</span>
-          </button>
-          <button type="button" onClick={() => openLocalMode("marathon")} className="rounded-xl border border-white/15 bg-white/5 px-2 py-3 text-center hover:bg-white/10 active:scale-[.98] transition">
-            <span className="block text-2xl" aria-hidden="true">🏁</span>
-            <span className="block mt-1 text-sm font-bold">Maratona</span>
-            <span className="block text-[11px] text-white/55">um aparelho, vários jogadores</span>
-          </button>
-          <button type="button" onClick={() => openLocalMode("challenges")} className="rounded-xl border border-white/15 bg-white/5 px-2 py-3 text-center hover:bg-white/10 active:scale-[.98] transition">
-            <span className="block text-2xl" aria-hidden="true">🏆</span>
-            <span className="block mt-1 text-sm font-bold">Desafios</span>
-            <span className="block text-[11px] text-white/55">bata seu recorde</span>
-          </button>
-        </div>
-      </div>
     <p className="mt-6 text-center text-xs text-white/40">{Object.keys(QUIZZES).length} temas • acertar rápido vale até 1.000 pts por pergunta</p>
   </section>
 )}
 
 
-              {screen === "solo" && (
+              
+{screen === "solo" && (
                 <Card>
                   <div className="flex items-start justify-between gap-3 mb-2">
                     <h2 className="text-2xl font-bold">🎯 Modo Solo</h2>
@@ -5837,8 +6076,7 @@ async function shareResult() {
                     <div className="bg-[#050814] text-white">
                       {errorMsg && <div role="alert" className="m-4 rounded-xl border border-rose-400/50 bg-rose-500/15 px-4 py-3 text-sm text-rose-100">{errorMsg}</div>}
                       {(() => {
-                        const dayIndex = Math.floor(Date.now() / 86400000) % CHALLENGES.length;
-                        const featured = CHALLENGES[dayIndex];
+                        const featured = featuredChallengeOfDay();
                         const featuredBest = challengeBest[featured.id] || 0;
                         const rows = [
                           { label: "Para 8 a 12 anos", items: CHALLENGES.filter((c) => c.ageLabel === "8 a 12 anos") },
