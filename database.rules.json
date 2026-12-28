@@ -52,7 +52,7 @@
                             }
                         }
                     },
-                    ".write": "$code.matches(/^[A-Z0-9]{4,5}$/) && !newData.exists() && root.child('rooms').child($code).child('state/started').val() !== true"
+                    ".write": "$code.matches(/^[A-Z0-9]{4,5}$/) && !newData.exists()"
                 },
                 "players": {
                     "$pid": {
