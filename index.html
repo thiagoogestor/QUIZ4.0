@@ -5801,10 +5801,11 @@ async function shareResult() {
         </nav>
       </header>
 
-      {/* 🎬 Hero principal: nome + mensagem curta, sobre a capa do destaque do dia */}
-      <section id="inicio" className={`relative w-full scroll-mt-24 overflow-hidden bg-gradient-to-br ${featured.gradient}`} style={{ minHeight: "min(78svh, 680px)" }}>
-        <img src={featured.img} alt="" className="absolute inset-0 h-full w-full object-cover" loading="eager" />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#050814]/70 via-[#050814]/45 to-[#050814]" aria-hidden="true" />
+      {/* 🎬 Hero principal: nome + mensagem curta, sobre a arte oficial do QuizVerso (universo do conhecimento) */}
+      <section id="inicio" className="relative w-full scroll-mt-24 overflow-hidden bg-[#050814]" style={{ minHeight: "min(78svh, 680px)" }}>
+        <img src="assets/hero-universo.svg" alt="" className="absolute inset-0 h-full w-full object-cover object-center" loading="eager" fetchpriority="high" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#050814]/60 via-[#050814]/35 to-[#050814]" aria-hidden="true" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(5,8,20,.55)_0%,rgba(5,8,20,.25)_55%,transparent_80%)]" aria-hidden="true" />
         <div className="relative z-[1] mx-auto flex max-w-3xl flex-col items-center px-5 pb-16 pt-16 text-center sm:pt-24">
           <img src="assets/logo-quizverso.svg" alt="QuizVerso — os dois cachorros mascotes olhando para as perguntas" className="w-full max-w-md drop-shadow-2xl sm:max-w-xl" />
           <h1 className="mt-5 text-3xl font-extrabold leading-tight drop-shadow-lg sm:text-5xl">Perguntas rápidas.<br />Família inteira jogando.</h1>
