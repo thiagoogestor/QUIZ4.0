@@ -18,6 +18,9 @@
     <link rel="apple-touch-icon" href="assets/emblema-quizverso.svg" />
     <script src="https://cdn.tailwindcss.com/3.4.16"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://images.unsplash.com">
+    <link rel="preconnect" href="https://www.gstatic.com">
+    <link rel="preconnect" href="https://unpkg.com">
     <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800&display=swap" rel="stylesheet">
     <style>
       * { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
@@ -4334,7 +4337,7 @@ button:focus-visible, input:focus-visible, a:focus-visible {
       ];
       // Capas dos temas: conjunto enxuto de fotos por grupo (sem baixar 69 fotos),
       // título sobre degradê, no mesmo espírito das capas de Desafios.
-      const COVER = (id) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=800&q=70`;
+      const COVER = (id) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=640&q=70`;
       const THEME_COVERS = [
         { match: /bichos|animais|reino_animal/, img: COVER("photo-1549608276-5786777e6587"), gradient: "from-emerald-600 via-teal-700 to-slate-950" },
         { match: /dinossauros|franquia_jurassica/, img: COVER("photo-1546182990-dffeafbe841d"), gradient: "from-lime-600 via-emerald-800 to-slate-950" },
@@ -4465,7 +4468,8 @@ const playSound = (type) => {
         const [errorMsg, setErrorMsg] = useState("");
         const [busy, setBusy] = useState(false);
 
-        const [user, setUser] = useState(null);
+        const [authUser, setAuthUser] = useState(null); // identidade Firebase (Google ou anônima de convidado)
+        const user = authUser && !authUser.isAnonymous ? authUser : null; // "user" = só conta Google (UI/recorde)
         const [authReady, setAuthReady] = useState(false); // false = ainda verificando login
         const [playerIdFallback] = useState(() => {
           // id persistente p/ quem joga sem login: atualizar a página não cria jogador duplicado
@@ -4507,6 +4511,12 @@ const playSound = (type) => {
         const totalRef = useRef(0);
         const listenOffRef = useRef(null);
         const restoreTriedRef = useRef(false);
+        const authUserRef = useRef(null);
+        const prevPidRef = useRef(null);
+        const anonTriedRef = useRef(false);
+        const nameRef = useRef("");
+        useEffect(() => { authUserRef.current = authUser; }, [authUser]);
+        useEffect(() => { nameRef.current = name; }, [name]);
         useEffect(() => { playersRef.current = players; }, [players]);
         useEffect(() => { phaseRef.current = phase; }, [phase]);
         useEffect(() => { roomRef.current = room; }, [room]);
@@ -4550,39 +4560,128 @@ const playSound = (type) => {
         const [userBest, setUserBest] = useState({}); // 🏆 recordes por quiz do usuário
         const savedOnceRef = useRef(false);
 
-        // usa UID do Google se logado; senão, id temporário
-        const pid = user?.uid || playerIdFallback;
+        // identidade na sala: UID do Firebase (Google ou anônimo); id local só se o
+        // provedor anônimo ainda não estiver ativo no console (fallback gracioso)
+        const pid = authUser?.uid || playerIdFallback;
 
-        // Login → seta user, preenche nome, e se já estiver numa sala, faz bind fallback→uid
+        // 🔐 Identidade: Google se logado; senão login ANÔNIMO do Firebase (convidado
+        // ganha UID de verdade no servidor, sem tela de login). Se o provedor anônimo
+        // ainda não estiver ativo no console, cai para o id local sem quebrar a entrada.
         useEffect(() => {
-          const unsub = auth.onAuthStateChanged(async (u) => {
-            setUser(u);
-            setAuthReady(true);
-            if (u && !name) setName(u.displayName || (u.email ? u.email.split("@")[0] : "Jogador"));
-            if (u && room) { await bindPlayerToUidIfNeeded(u); }
+          let alive = true;
+          const readyTimer = setTimeout(() => { if (alive) setAuthReady(true); }, 6000);
+          const unsub = auth.onAuthStateChanged((u) => {
+            if (!alive) return;
+            if (u) {
+              const prevPid = prevPidRef.current;
+              setAuthUser(u);
+              setAuthReady(true);
+              clearTimeout(readyTimer);
+              if (!u.isAnonymous && !nameRef.current) {
+                setName(u.displayName || (u.email ? u.email.split("@")[0] : "Jogador"));
+              }
+              // identidade trocou no meio da sala (fallback→anônimo, anônimo→Google):
+              // migra o nó do jogador preservando nome, time e pontos
+              if (roomRef.current && prevPid && prevPid !== u.uid) {
+                migratePlayerNode(prevPid, u).catch(() => {});
+              }
+              prevPidRef.current = u.uid;
+            } else {
+              setAuthUser(null);
+              if (!anonTriedRef.current) {
+                anonTriedRef.current = true;
+                auth.signInAnonymously().catch(() => {
+                  // provedor anônimo desativado (auth/operation-not-allowed) ou sem rede:
+                  // segue como convidado com id local, igual a antes
+                  if (alive) setAuthReady(true);
+                });
+              } else {
+                setAuthReady(true);
+              }
+            }
           });
-          return unsub;
-        }, [name, room]);
+          // retorno do login/vínculo por redirect (popup bloqueado)
+          auth.getRedirectResult().catch((e) => {
+            if (e && (e.code === "auth/credential-already-in-use" || e.code === "auth/account-exists-with-different-credential")) {
+              migrateGoogleCredential(e).catch(() => {});
+            }
+          });
+          return () => { alive = false; clearTimeout(readyTimer); unsub(); };
+        }, []);
 
-        // Carrega recordes do usuário por quiz (leaderboards/{quiz}/{uid})
+        // Garante identidade antes de criar/entrar numa sala (evita nó com id local
+        // quando o provedor anônimo está ativo). Sem provedor, resolve null e o
+        // fluxo segue com o id local.
+        async function ensureIdentity() {
+          if (auth.currentUser) return auth.currentUser;
+          try {
+            const cred = await Promise.race([
+              auth.signInAnonymously(),
+              new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 4000)),
+            ]);
+            return cred.user;
+          } catch (e) { return null; }
+        }
+
+        // 🏆 Recordes: leitura ÚNICA em users/{uid}/bests (espelho dos leaderboards).
+        // Antes eram 75 leituras por login (69 temas + 6 desafios). Se o espelho ainda
+        // não existir (conta antiga, ou regras novas ainda não publicadas), faz a leitura
+        // legada uma vez, migra o espelho e sobe recordes locais maiores. Convidado
+        // anônimo não lê recorde do servidor: o recorde dele fica no aparelho e, ao
+        // vincular o Google (mesmo UID), entra na leitura acima.
         useEffect(() => {
+          let alive = true;
           async function fetchBests(u) {
             if (!u) { setUserBest({}); return; }
-            const themes = Object.keys(QUIZZES);
-            const snaps = await Promise.all(themes.map((t) => db.ref(`leaderboards/${t}/${u.uid}`).once("value")));
-            const map = {};
-            themes.forEach((t, i) => { const v = snaps[i].val(); map[t] = v?.points || 0; });
-            setUserBest(map);
-            const cSnaps = await Promise.all(CHALLENGES.map((c) => db.ref(`leaderboards/desafio-${c.id}/${u.uid}`).once("value")));
-            setChallengeBest((prev) => {
-              const next = { ...prev };
-              CHALLENGES.forEach((c, i) => { const v = cSnaps[i].val(); next[c.id] = Math.max(next[c.id] || 0, v?.points || 0); });
-              saveLocalJSON("quizverso_challenge_best", next);
-              return next;
-            });
+            const applyBests = (bests) => {
+              if (!alive) return;
+              const map = {};
+              Object.keys(QUIZZES).forEach((t) => { map[t] = bests[t] | 0; });
+              setUserBest(map);
+              setChallengeBest((prev) => {
+                const next = { ...prev };
+                CHALLENGES.forEach((c) => { next[c.id] = Math.max(next[c.id] || 0, bests["desafio-" + c.id] | 0); });
+                saveLocalJSON("quizverso_challenge_best", next);
+                return next;
+              });
+            };
+            let bests = null;
+            try {
+              const snap = await db.ref(`users/${u.uid}/bests`).once("value");
+              if (snap.exists()) bests = snap.val() || {};
+            } catch (e) {}
+            if (!bests) {
+              // migração única da leitura legada (75 leituras) para o espelho
+              try {
+                const themes = Object.keys(QUIZZES);
+                const snaps = await Promise.all(themes.map((t) => db.ref(`leaderboards/${t}/${u.uid}`).once("value")));
+                const cSnaps = await Promise.all(CHALLENGES.map((c) => db.ref(`leaderboards/desafio-${c.id}/${u.uid}`).once("value")));
+                bests = {};
+                themes.forEach((t, i) => { const v = snaps[i].val(); if (v?.points) bests[t] = v.points | 0; });
+                CHALLENGES.forEach((c, i) => { const v = cSnaps[i].val(); if (v?.points) bests["desafio-" + c.id] = v.points | 0; });
+              } catch (e) { bests = {}; }
+              // recordes só locais (jogados sem conta) maiores que os do servidor sobem agora
+              const localSolo = loadLocalJSON("quizverso_solo_best", {});
+              Object.entries(localSolo).forEach(([t, pts]) => {
+                if (QUIZZES[t] && (pts | 0) > (bests[t] | 0)) { bests[t] = pts | 0; saveRecordFirebase(t, pts | 0, u); }
+              });
+              const localCh = loadLocalJSON("quizverso_challenge_best", {});
+              CHALLENGES.forEach((c) => {
+                const pts = localCh[c.id] | 0;
+                if (pts > (bests["desafio-" + c.id] | 0)) { bests["desafio-" + c.id] = pts; saveRecordFirebase("desafio-" + c.id, pts, u); }
+              });
+              // grava o espelho (com as regras atuais isso é negado em silêncio e a
+              // leitura legada se repete no próximo login; com as regras novas, passa
+              // a ser 1 leitura só). Nunca quebra o login.
+              if (Object.keys(bests).length) {
+                db.ref(`users/${u.uid}/bests`).set(bests).catch(() => {});
+              }
+            }
+            applyBests(bests);
           }
           fetchBests(user);
-        }, [user]);
+          return () => { alive = false; };
+        }, [user?.uid]);
 
         // 💾 Sessão da sala: atualizar a página volta para onde estava (sala, papel, time, pontos)
         useEffect(() => {
@@ -4601,7 +4700,7 @@ const playSound = (type) => {
               window.history.replaceState(null, "", url.toString());
             }
           } catch (e) {}
-        }, [room, screen, name, isHost, team, selectedQuizKey, players, user, roomClosed]);
+        }, [room, screen, name, isHost, team, selectedQuizKey, players, authUser, roomClosed]);
 
         // 🔄 Restaura a sessão ao abrir/atualizar a página (uma vez, depois de saber o login)
         useEffect(() => {
@@ -4627,7 +4726,7 @@ const playSound = (type) => {
                 return;
               }
               const st = stateSnap.val() || {};
-              const effectivePid = user?.uid || playerIdFallback;
+              const effectivePid = authUser?.uid || playerIdFallback;
               const playersDb = db.ref(`rooms/${rid}/players`);
               const all = (await playersDb.once("value")).val() || {};
               const myName = saved.name || name || user?.displayName || "Jogador";
@@ -4729,18 +4828,164 @@ useEffect(() => {
 
         async function copyCode(){ try{ await navigator.clipboard.writeText(room || gameCode); setCopied(true); setTimeout(()=>setCopied(false),1500);}catch{} }
         async function signInGoogle(){
-          if (user) return; // já conectado: não tenta entrar de novo
-          try { await auth.signInWithPopup(googleProvider); }
-          catch (e) {
+          if (user) return; // já conectado com Google: não tenta entrar de novo
+          const current = auth.currentUser;
+          try {
+            if (current && current.isAnonymous) {
+              // VINCULA o Google à identidade anônima: mesmo UID, então nome, pontos
+              // da partida e recordes já salvos continuam sendo da mesma pessoa.
+              await current.linkWithPopup(googleProvider);
+            } else {
+              await auth.signInWithPopup(googleProvider);
+            }
+          } catch (e) {
             const code = e && e.code ? e.code : "";
-            if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
-              try { await auth.signInWithRedirect(googleProvider); } catch (e2) {}
+            if (code === "auth/credential-already-in-use" || code === "auth/account-exists-with-different-credential") {
+              // essa conta Google já existe como outra identidade: entra nela migrando
+              // jogador/pontos da sala e recordes locais (ver migrateGoogleCredential)
+              try { await migrateGoogleCredential(e); }
+              catch (e2) { setErrorMsg("Não consegui entrar com o Google. Tente de novo."); }
+            } else if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
+              try {
+                if (current && current.isAnonymous) await current.linkWithRedirect(googleProvider);
+                else await auth.signInWithRedirect(googleProvider);
+              } catch (e2) {}
             } else if (code !== "auth/popup-closed-by-user" && code !== "auth/cancelled-popup-request") {
               setErrorMsg("Não consegui entrar com o Google. Tente de novo.");
             }
           }
         }
-        function signOutGoogle(){ auth.signOut(); }
+        function signOutGoogle(){
+          // sai do Google e volta a ser convidado anônimo (nova identidade de convidado)
+          anonTriedRef.current = false;
+          auth.signOut();
+        }
+
+        // Conta Google já existente: captura o jogador anônimo da sala, remove o nó
+        // anônimo (ainda dono dele), entra na conta Google e recria o jogador com o
+        // mesmo nome/time/pontos e a resposta da pergunta atual, se houver.
+        async function migrateGoogleCredential(e) {
+          const cred = e.credential || firebase.auth.GoogleAuthProvider.credentialFromError(e);
+          if (!cred) throw e;
+          const rid = roomRef.current;
+          const fromId = auth.currentUser ? auth.currentUser.uid : null;
+          let captured = null;
+          if (rid && fromId) {
+            try {
+              const snap = await db.ref(`rooms/${rid}/players/${fromId}`).once("value");
+              if (snap.exists()) {
+                captured = snap.val() || {};
+                const ansSnap = await db.ref(`rooms/${rid}/answers/${qidRef.current}/${fromId}`).once("value");
+                if (ansSnap.exists()) captured.answer = ansSnap.val();
+                captured.wasHost = isHostRef.current;
+                await db.ref(`rooms/${rid}/players/${fromId}`).remove();
+              }
+            } catch (err) {}
+          }
+          let result;
+          try {
+            result = await auth.signInWithCredential(cred);
+          } catch (err) {
+            // não entrou: devolve o jogador anônimo para a sala como estava
+            if (rid && fromId && captured && auth.currentUser && auth.currentUser.uid === fromId) {
+              try {
+                await db.ref(`rooms/${rid}/players/${fromId}`).set({
+                  name: captured.name || nameRef.current || "Jogador",
+                  points: captured.points | 0, team: captured.team || null,
+                });
+              } catch (err2) {}
+            }
+            throw err;
+          }
+          const u = result.user;
+          if (rid && captured) {
+            try {
+              await db.ref(`rooms/${rid}/players/${u.uid}`).set({
+                name: captured.name || u.displayName || nameRef.current || "Jogador",
+                points: captured.points | 0, team: captured.team || null,
+              });
+              db.ref(`rooms/${rid}/players/${u.uid}`).onDisconnect().remove();
+              if (captured.answer) {
+                await db.ref(`rooms/${rid}/answers/${qidRef.current}/${u.uid}`).set(captured.answer).catch(() => {});
+              }
+              if (captured.wasHost) {
+                await db.ref(`rooms/${rid}/state`).update({ host: u.uid }).catch(() => {});
+              }
+            } catch (err) {}
+          }
+          prevPidRef.current = u.uid;
+        }
+
+        // Migra o nó do jogador quando a identidade troca no meio da sala
+        // (id local → anônimo, ou anônimo → Google sem vínculo). Preserva
+        // nome, time, pontos e a resposta da pergunta atual.
+        async function migratePlayerNode(fromId, u) {
+          const rid = roomRef.current;
+          if (!rid || !fromId || fromId === u.uid) return;
+          const { players } = roomRefs(rid);
+          const snap = await players.once("value");
+          const old = snap.child(fromId).exists() ? (snap.child(fromId).val() || {}) : null;
+          if (!old && snap.child(u.uid).exists()) return;
+          const existing = snap.child(u.uid).exists() ? (snap.child(u.uid).val() || {}) : null;
+          await players.child(u.uid).set({
+            name: old?.name || existing?.name || u.displayName || nameRef.current || "Jogador",
+            points: Math.max(old?.points | 0, existing?.points | 0),
+            team: old?.team || existing?.team || null,
+          });
+          players.child(u.uid).onDisconnect().remove();
+          if (old) {
+            try {
+              const ansSnap = await db.ref(`rooms/${rid}/answers/${qidRef.current}/${fromId}`).once("value");
+              if (ansSnap.exists()) {
+                await db.ref(`rooms/${rid}/answers/${qidRef.current}/${u.uid}`).set(ansSnap.val()).catch(() => {});
+              }
+            } catch (e) {}
+            // remover o nó antigo pode ser negado pelas regras novas se ele era de
+            // outra identidade; nesse caso ele some no onDisconnect/limpeza da sala
+            try { await players.child(fromId).remove(); } catch (e) {}
+          }
+          if (isHostRef.current) {
+            try { await db.ref(`rooms/${rid}/state`).update({ host: u.uid }); } catch (e) {}
+          }
+        }
+
+        // 🧹 Limpeza oportunista de salas velhas, sem listar o banco (as regras nem
+        // permitem listar): lembra neste aparelho os códigos de sala já vistos e, ao
+        // criar uma sala, confere até 5 códigos vistos há mais de 24h. Só apaga sala
+        // com mais de 24h E vazia/encerrada — nunca uma sala velha ainda em uso.
+        // Limpeza completa de salas abandonadas de outros aparelhos pede função no
+        // servidor (Cloud Functions, plano Blaze) — passo futuro declarado no README.
+        function rememberRoom(code) {
+          try {
+            const list = loadLocalJSON("quizverso_known_rooms", []).filter((r) => r && r.code !== code);
+            list.push({ code, seenAt: Date.now() });
+            saveLocalJSON("quizverso_known_rooms", list.slice(-30));
+          } catch (e) {}
+        }
+        function cleanupOldRooms() {
+          try {
+            const now = Date.now();
+            const list = loadLocalJSON("quizverso_known_rooms", []);
+            const candidates = list.filter((r) => r && now - (r.seenAt || 0) > 24 * 60 * 60 * 1000).slice(0, 5);
+            if (!candidates.length) return;
+            const checked = new Set(candidates.map((r) => r.code));
+            saveLocalJSON("quizverso_known_rooms", list.filter((r) => !checked.has(r.code)));
+            candidates.forEach(async ({ code }) => {
+              try {
+                const stSnap = await db.ref(`rooms/${code}/state`).once("value");
+                if (!stSnap.exists()) return;
+                const st = stSnap.val() || {};
+                if (!st.createdAt || now - st.createdAt <= 24 * 60 * 60 * 1000) { rememberRoom(code); return; }
+                const plSnap = await db.ref(`rooms/${code}/players`).once("value");
+                if (st.closed || !plSnap.exists() || !plSnap.hasChildren()) {
+                  await db.ref(`rooms/${code}`).remove();
+                } else {
+                  rememberRoom(code); // sala velha mas em uso: confere de novo outro dia
+                }
+              } catch (e) {}
+            });
+          } catch (e) {}
+        }
 
         const roomRefs = (rid) => ({
           players: db.ref(`rooms/${rid}/players`),
@@ -4809,38 +5054,6 @@ useEffect(() => {
           listenOffRef.current = () => { players.off("value", onPlayers); state.off("value", onState); };
         }
 
-        async function bindPlayerToUidIfNeeded(u) {
-          try {
-            if (!u || !room) return;
-            const { players } = roomRefs(room);
-            const snap = await players.once("value");
-            const hasUid = snap.child(u.uid).exists();
-            const hasFallback = snap.child(playerIdFallback).exists();
-
-            // move pontos do nó temporário -> uid
-            if (!hasUid && hasFallback) {
-              const data = snap.child(playerIdFallback).val() || {};
-              const next = {
-                name: data.name || u.displayName || name || "Jogador",
-                points: (data.points | 0),
-                team: data.team || team || null,
-              };
-              await players.child(u.uid).set(next);
-              await players.child(playerIdFallback).remove();
-              players.child(u.uid).onDisconnect().remove();
-            } else if (!hasUid) {
-              await players.child(u.uid).set({
-                name: u.displayName || name || "Jogador",
-                points: 0,
-                team: team || null,
-              });
-              players.child(u.uid).onDisconnect().remove();
-            }
-          } catch (e) {
-            console.warn("bindPlayerToUidIfNeeded error:", e);
-          }
-        }
-
         function genCode(){ return Math.random().toString(36).slice(2,7).toUpperCase(); }
 
         // Host: cria sala com codigo sem colisao
@@ -4848,16 +5061,33 @@ useEffect(() => {
           if (!name.trim()) { setErrorMsg("Digite seu nome para criar a sala."); return; }
           setErrorMsg(""); setBusy(true);
           try {
+            const identity = await ensureIdentity();
+            const myPid = identity ? identity.uid : pid;
+            cleanupOldRooms();
             let rid = gameCode;
             for (let tent = 0; tent < 10; tent++) {
               const snap = await db.ref(`rooms/${rid}/state`).once("value");
               if (!snap.exists()) break;
+              // código colidiu com sala velha e vazia/encerrada: limpa e reaproveita
+              const stOld = snap.val() || {};
+              let reused = false;
+              if (stOld.createdAt && Date.now() - stOld.createdAt > 24 * 60 * 60 * 1000) {
+                try {
+                  const plSnap = await db.ref(`rooms/${rid}/players`).once("value");
+                  if (stOld.closed || !plSnap.exists() || !plSnap.hasChildren()) {
+                    await db.ref(`rooms/${rid}`).remove();
+                    reused = true;
+                  }
+                } catch (e) {}
+              }
+              if (reused) break;
               rid = genCode();
             }
             const { players, state } = roomRefs(rid);
-            await state.set({ started:false, qid:0, end:false, closed:false, phase:"waiting", theme:selectedQuizKey || null, host: pid, createdAt: Date.now() });
-            await players.child(pid).set({ name: user?.displayName || name, points:0, team: team || null });
-            players.child(pid).onDisconnect().remove();
+            await state.set({ started:false, qid:0, end:false, closed:false, phase:"waiting", theme:selectedQuizKey || null, host: myPid, createdAt: Date.now() });
+            await players.child(myPid).set({ name: user?.displayName || name, points:0, team: team || null });
+            players.child(myPid).onDisconnect().remove();
+            rememberRoom(rid);
             setGameCode(rid); setRoomClosed(false);
             setRoom(rid); setIsHost(true); setScreen("waiting");
             listenRoom(rid);
@@ -4872,6 +5102,8 @@ useEffect(() => {
           if (!joinCode.trim()) { setErrorMsg("Digite o código da sala."); return; }
           setErrorMsg(""); setBusy(true);
           try {
+            const identity = await ensureIdentity();
+            const myPid = identity ? identity.uid : pid;
             const rid = joinCode.trim().toUpperCase();
             const snap = await db.ref(`rooms/${rid}/state`).once("value");
             if (!snap.exists()) { setErrorMsg(`Sala "${rid}" não encontrada. Confira o código com o anfitrião.`); return; }
@@ -4879,8 +5111,9 @@ useEffect(() => {
             if (st.closed) { setErrorMsg("Essa sala foi encerrada pelo anfitrião. Peça um código novo."); return; }
             if (st.started) { setErrorMsg("Essa partida já começou. Peça para o anfitrião te chamar na próxima rodada."); return; }
             const { players } = roomRefs(rid);
-            await players.child(pid).set({ name: user?.displayName || name, points:0, team: team || null });
-            players.child(pid).onDisconnect().remove();
+            await players.child(myPid).set({ name: user?.displayName || name, points:0, team: team || null });
+            players.child(myPid).onDisconnect().remove();
+            rememberRoom(rid);
             setRoomClosed(false);
             setRoom(rid); setIsHost(false); setScreen("waiting");
             listenRoom(rid);
@@ -5024,7 +5257,7 @@ useEffect(() => {
 
         // 🔐 Salva histórico e atualiza leaderboard
         async function saveFinalScoreIfNeeded({ theme, totalQ, ended }) {
-          if (!user || !room || !ended || savedOnceRef.current) return;
+          if (!authUser || !room || !ended || savedOnceRef.current) return;
           savedOnceRef.current = true;
           // lê os pontos frescos do banco (o estado local pode estar atrasado)
           let myPoints = 0;
@@ -5038,18 +5271,19 @@ useEffect(() => {
           }
           const payload = {
             theme, points: myPoints, totalQuestions: totalQ, room, at: Date.now(),
-            displayName: user.displayName || name || "Jogador", uid: user.uid
+            displayName: user?.displayName || name || "Jogador", uid: authUser.uid
           };
-          db.ref(`users/${user.uid}/results`).push(payload);
-          const lbRef = db.ref(`leaderboards/${theme}/${user.uid}`);
+          db.ref(`users/${authUser.uid}/results`).push(payload);
+          const lbRef = db.ref(`leaderboards/${theme}/${authUser.uid}`);
           lbRef.transaction(curr => {
             if (!curr || myPoints > (curr.points || 0)) {
-              return { points: myPoints, displayName: payload.displayName, photoURL: user.photoURL || null, uid: user.uid, updatedAt: Date.now() };
+              return { points: myPoints, displayName: payload.displayName, photoURL: user?.photoURL || null, uid: authUser.uid, updatedAt: Date.now() };
             }
             return curr;
           }, (err, committed, snap) => {
             const best = snap?.val()?.points ?? myPoints;
             setUserBest(prev => ({ ...prev, [theme]: Math.max(prev[theme] || 0, best) }));
+            mirrorBest(theme, best, authUser);
           });
         }
 
@@ -5145,7 +5379,7 @@ function buildShareText() {
 
   const sorted = players.slice().sort((a, b) => b.points - a.points);
   const me =
-    sorted.find((p) => p.id === (user?.uid || playerIdFallback)) ||
+    sorted.find((p) => p.id === (authUser?.uid || playerIdFallback)) ||
     sorted.find((p) => p.name?.toLowerCase() === (name || "").toLowerCase()) ||
     { name: name || "Jogador", points: 0 };
 
@@ -5190,15 +5424,26 @@ async function shareResult() {
 
         // ===== 🎯 MODOS LOCAIS: Solo, Maratona pass-and-play e Desafios =====
         function soloRecordOf(key) { return Math.max(soloBest[key] || 0, userBest[key] || 0); }
-        function saveRecordFirebase(boardKey, points) {
-          if (!user) return;
-          const ref = db.ref(`leaderboards/${boardKey}/${user.uid}`);
+        // Espelho do recorde em users/{uid}/bests/{tema}: é o que permite ler todos
+        // os recordes numa leitura só. Com as regras atuais a escrita é negada em
+        // silêncio; com as regras novas (proposta versionada) ela passa.
+        function mirrorBest(boardKey, points, u) {
+          const who = u || authUserRef.current;
+          if (!who || !(points > 0)) return;
+          db.ref(`users/${who.uid}/bests/${boardKey}`)
+            .transaction((curr) => Math.max(curr | 0, points | 0))
+            .catch(() => {});
+        }
+        function saveRecordFirebase(boardKey, points, u) {
+          const who = u || authUserRef.current;
+          if (!who) return;
+          const ref = db.ref(`leaderboards/${boardKey}/${who.uid}`);
           ref.transaction((curr) => {
             if (!curr || points > (curr.points || 0)) {
-              return { points, displayName: user.displayName || name || "Jogador", photoURL: user.photoURL || null, uid: user.uid, updatedAt: Date.now() };
+              return { points, displayName: who.displayName || nameRef.current || "Jogador", photoURL: who.photoURL || null, uid: who.uid, updatedAt: Date.now() };
             }
             return curr;
-          }).catch(() => {});
+          }).then(() => mirrorBest(boardKey, points, who)).catch(() => {});
         }
         function startLocalQuestion(base) {
           localStartedAtRef.current = Date.now();
@@ -5715,7 +5960,7 @@ async function shareResult() {
     return (
       <div>
         <div className={`relative overflow-hidden rounded-xl bg-gradient-to-br ${CHALLENGES[0].gradient}`}>
-          <img src={CHALLENGES[0].img} alt="" loading="lazy" className="h-40 w-full object-cover" />
+          <img src={CHALLENGES[0].img} alt="" loading="lazy" decoding="async" className="h-40 w-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-black/90 to-transparent" aria-hidden="true" />
           <div className="absolute inset-x-0 bottom-0 p-4">
             <span className="rounded bg-emerald-500 px-2 py-0.5 text-[11px] font-extrabold text-white">8 a 12 anos</span>
@@ -5879,7 +6124,7 @@ async function shareResult() {
         <div className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <button type="button" onClick={() => { openLocalMode("challenges"); setSelectedChallenge(featured); }}
             className={`group relative overflow-hidden rounded-xl bg-gradient-to-br ${featured.gradient} text-left shadow-2xl ring-1 ring-white/10 transition active:scale-[.99] hover:ring-2 hover:ring-white/60 sm:col-span-2 lg:row-span-2 lg:min-h-[420px]`}>
-            <img src={featured.img} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+            <img src={featured.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
             <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent" aria-hidden="true" />
             <span className="relative flex h-full min-h-[260px] flex-col justify-end p-5 lg:min-h-[420px]">
               <span className="inline-flex w-fit rounded bg-red-600 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-widest text-white">Quiz em Destaque • hoje</span>
@@ -5891,7 +6136,7 @@ async function shareResult() {
           {newsItems.map((n) => (
             <button key={n.title} type="button" onClick={n.action} aria-label={`Novidade: ${n.title}`}
               className={`group relative min-h-[190px] overflow-hidden rounded-xl bg-gradient-to-br ${n.gradient} text-left shadow-2xl ring-1 ring-white/10 transition active:scale-[.99] hover:ring-2 hover:ring-white/60`}>
-              <img src={n.img} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+              <img src={n.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
               <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/35 to-transparent" aria-hidden="true" />
               <span className="relative flex h-full min-h-[190px] flex-col justify-end p-4">
                 <span className="text-[11px] font-extrabold uppercase tracking-widest text-white/70">{n.date}</span>
@@ -5913,7 +6158,7 @@ async function shareResult() {
           {featureItems.map((f) => (
             <div key={f.title} className="overflow-hidden rounded-xl border border-white/10 bg-white/5 shadow-2xl">
               <div className={`relative aspect-video overflow-hidden bg-gradient-to-br ${f.gradient}`}>
-                <img src={f.img} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+                <img src={f.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
                 <span className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" aria-hidden="true" />
                 <span className="absolute bottom-3 left-4 text-3xl drop-shadow" aria-hidden="true">{f.emoji}</span>
               </div>
@@ -5936,7 +6181,7 @@ async function shareResult() {
         <div className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2">
           {HOME_MODES.map((m) => (
             <div key={m.id} className={`group relative overflow-hidden rounded-xl bg-gradient-to-br ${m.gradient} shadow-2xl ring-1 ring-white/10`}>
-              <img src={m.img} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+              <img src={m.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
               <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/45 to-black/10" aria-hidden="true" />
               <div className="relative flex min-h-[260px] flex-col justify-end p-5">
                 <span className="inline-block w-fit rounded bg-white/90 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-black">{m.badge}</span>
@@ -5969,7 +6214,7 @@ async function shareResult() {
                 return (
                   <button key={key} type="button" onClick={() => setSelectedTheme(key)} aria-label={`Ver informações do tema ${cleanName(q)}`}
                     className={`group relative aspect-video w-[78vw] max-w-[340px] shrink-0 snap-start overflow-hidden rounded-lg bg-gradient-to-br ${cover.gradient} text-left shadow-2xl ring-1 ring-white/10 transition active:scale-[.98] sm:w-[320px] hover:ring-2 hover:ring-white/60`}>
-                    <img src={cover.img} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                    <img src={cover.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
                     <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-transparent" aria-hidden="true" />
                     <span className="absolute inset-x-0 bottom-0 p-4">
                       <span className={`inline-block rounded px-2 py-0.5 text-[11px] font-extrabold ${ageBadgeHome(q)}`}>{ageLabelHome(q)}</span>
@@ -5989,7 +6234,7 @@ async function shareResult() {
 
       {/* 📣 Mais uma chamada */}
       <section className="relative mt-8 overflow-hidden">
-        <img src={HOME_MODES[0].img} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+        <img src={HOME_MODES[0].img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-b from-[#050814] via-[#050814]/55 to-[#050814]/85" aria-hidden="true" />
         <div className="relative mx-auto max-w-3xl px-5 py-16 text-center sm:py-20">
           <h2 className="text-3xl font-extrabold leading-tight drop-shadow-lg sm:text-5xl">Vem todo mundo pra cá!</h2>
@@ -6012,7 +6257,7 @@ async function shareResult() {
           {otherGames.map((g) => (
             <a key={g.title} href={g.url} target="_blank" rel="noreferrer" aria-label={`${g.title} — abrir em nova aba`}
               className={`group relative aspect-[3/4] overflow-hidden rounded-xl bg-gradient-to-br ${g.gradient} shadow-2xl ring-1 ring-white/10 transition active:scale-[.99] hover:ring-2 hover:ring-white/60`}>
-              <img src={g.img} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+              <img src={g.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
               <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-transparent" aria-hidden="true" />
               <span className="absolute inset-x-0 bottom-0 p-4">
                 <span className="block text-xl font-extrabold leading-tight drop-shadow">{g.title}</span>
@@ -6412,7 +6657,7 @@ async function shareResult() {
                                       return (
                                         <button key={ch.id} type="button" onClick={() => setSelectedChallenge(ch)} aria-label={`Ver informações de ${ch.title}`}
                                           className={`group relative aspect-video w-[78vw] max-w-[340px] shrink-0 snap-start overflow-hidden rounded-lg bg-gradient-to-br ${ch.gradient} text-left shadow-2xl ring-1 ring-white/10 transition active:scale-[.98] sm:w-[320px] hover:ring-2 hover:ring-white/60`}>
-                                          <img src={ch.img} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                                          <img src={ch.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
                                           <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-transparent" aria-hidden="true" />
                                           <span className="absolute inset-x-0 bottom-0 p-4">
                                             <span className={`inline-block rounded px-2 py-0.5 text-[11px] font-extrabold ${ageBadge(ch)}`}>{ch.ageLabel}</span>
