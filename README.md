@@ -33,7 +33,7 @@ Versão de evolução do [QUIZMULTIJOGADOR](https://github.com/thiagoogestor/QUI
 ## Limitações conhecidas (próximos passos)
 - As respostas certas ainda estão no código do cliente e a validação é feita pelo navegador do anfitrião — anti-trapaça de verdade pede regras do Realtime Database versionadas e validação fora do cliente.
 - Ainda é um arquivo único com Babel compilando no navegador; separar os dados dos quizzes e adotar build (Vite) cortaria a maior parte do peso inicial.
-- Se o anfitrião fechar a aba no meio (sem clicar em Sair), a partida pausa para os demais até ele voltar — ao reabrir/atualizar, ele reconecta e retoma o controle. Sair pelo botão encerra a sala com aviso.
+- Se o anfitrião fechar a aba no meio (sem clicar em Sair), os convidados veem aviso de desconexão, aguardam alguns segundos pela reconexão dele (atualizar a página volta e retoma o controle) e, se ele não voltar, retornam ao início automaticamente com aviso — ninguém fica esperando para sempre. Sair pelo botão encerra a sala com aviso.
 - Nenhuma pergunta tem explicação (`why`) cadastrada ainda; preencher é trabalho editorial nos dados.
 
 ## Segurança (Firebase)
@@ -79,3 +79,11 @@ O que entrou nesta leva (código no ar, sem publicar regra nova):
 4. **Só então publicar as regras novas** de [`database.rules.json`](database.rules.json) (proposta v2: nó do jogador e resposta só do dono, anfitrião só mexe em pontos/`scored`/limpeza de respostas, estado da sala só do anfitrião, espelho `users/{uid}/bests` gravável pelo dono). Publicar antes do passo 2 quebra convidado sem identidade. **Atenção:** a proposta v2 exige identidade em tudo, então publicá-la quebra o multiplayer de convidado do QUIZMULTIJOGADOR original (que não tem login anônimo e usa o mesmo Firebase) — decidir o destino do original (atualizar ou aposentar) antes do passo 4. Rollback: republicar [`database.rules.publicadas-28dez.json`](database.rules.publicadas-28dez.json).
 
 Limites honestos que continuam: quem sabe o código da sala ainda pode tentar assumir o papel de anfitrião pelo caminho de vínculo de identidade; respostas certas continuam no código do cliente e quem pontua é o navegador do anfitrião (anti-trapaça de verdade pede validação no servidor); o anfitrião continua sendo ponto único de falha da partida.
+
+
+## Confirmações próprias e anfitrião que some (28/12/2026, teste real)
+
+Correções dos dois problemas achados no teste real depois das regras novas e do login anônimo:
+
+- **Sem diálogo nativo do navegador**: "Desistir da partida", "Abandonar jogo" (multiplayer, Solo, Maratona e Desafios), "Sair da sala" no meio da partida, "Sair desta partida" dos modos locais e "Encerrar a Maratona e ver o resultado" agora abrem **modal próprio dentro da página**, no visual do jogo, com título, explicação e botões claros de confirmar/cancelar. Fecha no **X**, tocando **fora** do card e com **Esc** (cancelar). Fora da partida (sala de espera, pódio, sala já encerrada), sair continua direto, sem confirmação — o jogador nunca fica preso sem saída. Nenhum `confirm`/`alert` nativo resta no fluxo do jogador.
+- **Anfitrião sumiu, convidado não fica preso**: fechar a aba só removia o nó do anfitrião de `players` (via `onDisconnect`), e o convidado ficava em "Aguardando o anfitrião avançar…" para sempre. Agora o lado do convidado observa a presença do anfitrião (`state.host` × lista de jogadores): se ele some, aparece o aviso "O anfitrião desconectou. Aguardando ele voltar por alguns segundos…" com botão **"Sair agora"**; a tolerância de 6 segundos cobre o anfitrião atualizar a página ou trocar de identidade (anônimo → Google) e voltar. Se não voltar, o convidado sai da sala automaticamente, a sessão salva é limpa (não reconecta na sala morta ao navegar para a home) e ele volta ao início com o aviso de que o anfitrião saiu e a partida foi encerrada. No pódio, só avisa e mantém o resultado na tela. Sala encerrada pelo anfitrião (`closed`/`hostLeftAt`) e estado da sala apagado também devolvem o jogador ao início com aviso, em vez de só mostrar banner sobre a tela da partida.

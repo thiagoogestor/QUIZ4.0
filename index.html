@@ -4489,6 +4489,8 @@ const playSound = (type) => {
         const [team, setTeam] = useState(() => { try { const t = JSON.parse(localStorage.getItem("quizverso_prefs") || "{}").team; return (t === "azul" || t === "verde") ? t : null; } catch (e) { return null; } }); // null | "azul" | "verde"
         const [roomClosed, setRoomClosed] = useState(false); // anfitrião saiu e encerrou a sala
         const [quitNotice, setQuitNotice] = useState(false); // anfitrião desistiu e encerrou a partida (sala continua)
+        const [hostGone, setHostGone] = useState(false); // anfitrião desconectou: aguardando reconexão (tolerância p/ atualizar a página)
+        const [confirmDialog, setConfirmDialog] = useState(null); // confirmação própria na página (sem diálogo nativo do navegador)
         const [answeredCount, setAnsweredCount] = useState(0); // quantos já responderam (visão do anfitrião)
         const [lastGain, setLastGain] = useState(null); // pontos ganhos na pergunta atual (feedback)
         const [phase, setPhase] = useState("waiting"); // waiting | countdown | question | ranking | end
@@ -4497,6 +4499,12 @@ const playSound = (type) => {
         const [prevPositions, setPrevPositions] = useState({});
         const answersOffRef = useRef(null);
         const quitAtRef = useRef(undefined); // último quitAt visto (undefined = ainda não observou)
+        const hostIdRef = useRef(null); // id do anfitrião segundo o estado da sala
+        const pidRef = useRef(null); // meu id atual na sala
+        const roomPlayersSeenRef = useRef(false); // já chegou a lista de jogadores desta sala
+        const roomStateSeenRef = useRef(false); // já chegou o estado desta sala
+        const hostGoneTimerRef = useRef(null); // tolerância antes de tirar o convidado da sala sem anfitrião
+        const roomExitHandledRef = useRef(false); // saída automática por sala encerrada/sem anfitrião já disparada
         const streaksRef = useRef({});
         const playersRef = useRef([]);
         const phaseRef = useRef("waiting");
@@ -4524,6 +4532,24 @@ const playSound = (type) => {
         useEffect(() => { screenRef.current = screen; }, [screen]);
         useEffect(() => { themeRef.current = selectedQuizKey; }, [selectedQuizKey]);
         useEffect(() => { qidRef.current = qid; }, [qid]);
+
+        // ✅ Confirmação própria dentro da página (modal no visual do jogo).
+        // Substitui o diálogo nativo do navegador: fecha no X, tocando fora e no Esc.
+        function askConfirm({ title, message, confirmLabel, cancelLabel, onConfirm }) {
+          setConfirmDialog({
+            title,
+            message,
+            confirmLabel: confirmLabel || "Confirmar",
+            cancelLabel: cancelLabel || "Cancelar",
+            onConfirm,
+          });
+        }
+        useEffect(() => {
+          if (!confirmDialog) return;
+          const onKey = (e) => { if (e.key === "Escape") setConfirmDialog(null); };
+          window.addEventListener("keydown", onKey);
+          return () => window.removeEventListener("keydown", onKey);
+        }, [confirmDialog]);
 
         // 💾 Lembra nome e time entre visitas
         useEffect(() => {
@@ -4563,6 +4589,7 @@ const playSound = (type) => {
         // identidade na sala: UID do Firebase (Google ou anônimo); id local só se o
         // provedor anônimo ainda não estiver ativo no console (fallback gracioso)
         const pid = authUser?.uid || playerIdFallback;
+        pidRef.current = pid;
 
         // 🔐 Identidade: Google se logado; senão login ANÔNIMO do Firebase (convidado
         // ganha UID de verdade no servidor, sem tela de login). Se o provedor anônimo
@@ -4995,15 +5022,68 @@ useEffect(() => {
 
         function listenRoom(rid){
           if (listenOffRef.current) { listenOffRef.current(); listenOffRef.current = null; }
+          if (hostGoneTimerRef.current) { clearTimeout(hostGoneTimerRef.current); hostGoneTimerRef.current = null; }
+          hostIdRef.current = null;
+          roomPlayersSeenRef.current = false;
+          roomStateSeenRef.current = false;
+          roomExitHandledRef.current = false;
+          setHostGone(false);
           const { players, state } = roomRefs(rid);
+          // 🚪 Anfitrião sumiu (fechou a aba, perdeu a conexão, saiu sem avisar):
+          // o onDisconnect só remove o nó dele de players, então é o convidado
+          // quem percebe a ausência. Dá uma tolerância curta para o anfitrião
+          // atualizar a página/voltar; se não voltar, avisa e devolve todo
+          // mundo ao início — ninguém fica esperando para sempre.
+          const checkHostPresence = ()=>{
+            if (!roomStateSeenRef.current || !roomPlayersSeenRef.current) return;
+            const hostId = hostIdRef.current;
+            if (!hostId) return;
+            if (hostId === pidRef.current) {
+              if (hostGoneTimerRef.current) { clearTimeout(hostGoneTimerRef.current); hostGoneTimerRef.current = null; }
+              setHostGone(false);
+              return;
+            }
+            if (playersRef.current.some((pl) => pl.id === hostId)) {
+              if (hostGoneTimerRef.current) { clearTimeout(hostGoneTimerRef.current); hostGoneTimerRef.current = null; }
+              setHostGone(false);
+              return;
+            }
+            setHostGone(true);
+            if (hostGoneTimerRef.current || roomExitHandledRef.current) return;
+            if (screenRef.current === "end") return; // no pódio, só avisa; sair é pelo botão
+            hostGoneTimerRef.current = setTimeout(async ()=>{
+              hostGoneTimerRef.current = null;
+              if (roomExitHandledRef.current) return;
+              if (hostIdRef.current === hostId && !playersRef.current.some((pl) => pl.id === hostId)) {
+                roomExitHandledRef.current = true;
+                setHostGone(false);
+                await leaveRoomDirect();
+                setErrorMsg("O anfitrião saiu da sala e a partida foi encerrada. Você voltou para o início — crie um jogo ou entre com um código novo.");
+              } else {
+                setHostGone(false);
+              }
+            }, 6000);
+          };
           const onPlayers = (snap)=>{
             const val = snap.val() || {};
             const arr = Object.entries(val).map(([id,p])=>({ id, name:p.name, points:p.points|0, team:p.team || null }));
+            roomPlayersSeenRef.current = true;
+            playersRef.current = arr;
             setPlayers(arr);
+            checkHostPresence();
           };
           const onState = (snap)=>{
             const s = snap.val();
-            if (!s) return;
+            if (!s) {
+              // estado da sala sumiu (sala apagada): não deixa ninguém preso nela
+              if (roomStateSeenRef.current && !roomExitHandledRef.current && screenRef.current !== "lobby") {
+                roomExitHandledRef.current = true;
+                leaveRoomDirect().then(() => setErrorMsg("Esta sala foi encerrada. Você voltou para o início — crie um jogo ou entre com um código novo."));
+              }
+              return;
+            }
+            roomStateSeenRef.current = true;
+            hostIdRef.current = s.host || null;
             if (s.theme) setSelectedQuizKey(s.theme);
             const key = s.theme || themeRef.current;
             const totalQ = key && QUIZZES[key] ? normalizeQuizData(QUIZZES[key]).questions.length : 0;
@@ -5033,12 +5113,21 @@ useEffect(() => {
             quitAtRef.current = s.quitAt || null;
             if (s.started) setQuitNotice(false);
             if (s.closed) {
-              // anfitrião saiu: avisa e não restaura esta sala no próximo carregamento
+              // anfitrião saiu e encerrou a sala: avisa, não restaura esta sala
+              // no próximo carregamento e devolve o jogador ao início (no pódio,
+              // mantém a tela e o botão de voltar, para não perder o resultado)
               setRoomClosed(true);
+              setHostGone(false);
+              if (hostGoneTimerRef.current) { clearTimeout(hostGoneTimerRef.current); hostGoneTimerRef.current = null; }
               try { localStorage.removeItem("quizverso_session"); } catch (e) {}
+              if (!roomExitHandledRef.current && screenRef.current !== "end" && screenRef.current !== "lobby") {
+                roomExitHandledRef.current = true;
+                leaveRoomDirect().then(() => setErrorMsg("O anfitrião saiu e encerrou esta sala. Você voltou para o início — crie um jogo ou entre com um código novo."));
+              }
               return;
             }
             setRoomClosed(false);
+            checkHostPresence();
             if (s.started) {
               setScreen("game");
               savedOnceRef.current = false;
@@ -5288,14 +5377,28 @@ useEffect(() => {
         }
 
         // 🚪 Sair da sala (espera, jogo ou pódio). Se for o anfitrião, encerra a sala para os demais.
-        async function leaveRoom(){
-          const rid = roomRef.current || room;
-          if (screenRef.current === "game") {
-            const msg = isHostRef.current
-              ? "Abandonar o jogo e fechar a sala? Isso encerra a partida para todo mundo e ninguém volta para a sala de espera. (Para só encerrar a partida e manter a sala aberta, use \"Desistir da partida\".)"
-              : "Abandonar o jogo agora? Você sai da sala e perde seu lugar nesta rodada. A partida continua para os outros jogadores.";
-            if (!window.confirm(msg)) return;
+        // No meio da partida, pede confirmação no modal próprio; fora dela
+        // (espera, pódio, sala já encerrada), sai direto — nunca prende o jogador.
+        function leaveRoom(){
+          if (screenRef.current === "game" && !roomClosed) {
+            askConfirm({
+              title: isHostRef.current ? "Fechar a sala?" : "Abandonar o jogo?",
+              message: isHostRef.current
+                ? "Abandonar o jogo e fechar a sala? Isso encerra a partida para todo mundo e ninguém volta para a sala de espera. (Para só encerrar a partida e manter a sala aberta, use \"Desistir da partida\".)"
+                : "Abandonar o jogo agora? Você sai da sala e perde seu lugar nesta rodada. A partida continua para os outros jogadores.",
+              confirmLabel: isHostRef.current ? "Fechar a sala" : "Abandonar jogo",
+              cancelLabel: "Continuar jogando",
+              onConfirm: () => leaveRoomDirect(),
+            });
+            return;
           }
+          leaveRoomDirect();
+        }
+        async function leaveRoomDirect(){
+          const rid = roomRef.current || room;
+          setConfirmDialog(null);
+          setHostGone(false);
+          if (hostGoneTimerRef.current) { clearTimeout(hostGoneTimerRef.current); hostGoneTimerRef.current = null; }
           if (listenOffRef.current) { listenOffRef.current(); listenOffRef.current = null; }
           if (answersOffRef.current) { answersOffRef.current(); answersOffRef.current = null; }
           if (hostTimerRef.current) { clearTimeout(hostTimerRef.current); hostTimerRef.current = null; }
@@ -5333,9 +5436,18 @@ useEffect(() => {
         // 🏳️ Anfitrião desiste da partida em andamento: encerra para todos e
         // devolve todo mundo para a sala de espera (a sala continua aberta,
         // diferente de "Sair da sala", que fecha a sala).
-        async function quitMatchHost(){
+        function quitMatchHost(){
           if (!isHostRef.current) return;
-          if (!window.confirm("Desistir e encerrar a partida para todo mundo? Os pontos desta partida serão descartados e todos voltam para a sala de espera.")) return;
+          askConfirm({
+            title: "Desistir da partida?",
+            message: "Desistir e encerrar a partida para todo mundo? Os pontos desta partida serão descartados e todos voltam para a sala de espera.",
+            confirmLabel: "Desistir da partida",
+            cancelLabel: "Continuar jogando",
+            onConfirm: () => quitMatchHostConfirmed(),
+          });
+        }
+        async function quitMatchHostConfirmed(){
+          if (!isHostRef.current) return;
           const rid = roomRef.current || room;
           if (answersOffRef.current) { answersOffRef.current(); answersOffRef.current = null; }
           if (hostTimerRef.current) { clearTimeout(hostTimerRef.current); hostTimerRef.current = null; }
@@ -5575,7 +5687,16 @@ async function shareResult() {
         }
         function endMarathonEarly() {
           if (!local || local.kind !== "marathon") return;
-          if (!window.confirm("Encerrar a Maratona agora e ver o resultado?")) return;
+          askConfirm({
+            title: "Encerrar a Maratona?",
+            message: "Encerrar a Maratona agora e ver o resultado?",
+            confirmLabel: "Ver o resultado",
+            cancelLabel: "Continuar jogando",
+            onConfirm: () => endMarathonEarlyConfirmed(),
+          });
+        }
+        function endMarathonEarlyConfirmed() {
+          if (!local || local.kind !== "marathon") return;
           const sorted = local.players.slice().sort((a, b) => b.pos - a.pos || b.correctCount - a.correctCount || b.points - a.points);
           const top = sorted[0], second = sorted[1];
           const tied = second && top.pos === second.pos && top.correctCount === second.correctCount && top.points === second.points;
@@ -5583,7 +5704,19 @@ async function shareResult() {
           setLocal({ ...local, phase: "end", winner: tied ? null : top.name, finishedByBoard: false });
         }
         function exitLocal() {
-          if (local && local.phase !== "end" && !window.confirm("Sair desta partida? O progresso atual será perdido.")) return;
+          if (local && local.phase !== "end") {
+            askConfirm({
+              title: "Sair desta partida?",
+              message: "Sair desta partida? O progresso atual será perdido.",
+              confirmLabel: "Sair da partida",
+              cancelLabel: "Continuar jogando",
+              onConfirm: () => exitLocalConfirmed(),
+            });
+            return;
+          }
+          exitLocalConfirmed();
+        }
+        function exitLocalConfirmed() {
           setLocal(null); setErrorMsg(""); setScreen("lobby"); setLobbyStep("home");
         }
         // 🏳️ Abandonar jogo nos modos locais: confirma, descarta o progresso
@@ -5596,7 +5729,16 @@ async function shareResult() {
             : local.kind === "marathon"
               ? "Abandonar a Maratona? A partida inteira será descartada, sem resultado. Você volta para o início."
               : "Abandonar o jogo Solo? O progresso será perdido e nenhum recorde parcial será gravado. Você volta para a escolha de tema.";
-          if (!window.confirm(msg)) return;
+          askConfirm({
+            title: "Abandonar o jogo?",
+            message: msg,
+            confirmLabel: "Abandonar jogo",
+            cancelLabel: "Continuar jogando",
+            onConfirm: () => abandonLocalConfirmed(),
+          });
+        }
+        function abandonLocalConfirmed() {
+          if (!local || local.phase === "end") return;
           setLocal(null); setLocalTimeLeft(0); setErrorMsg("");
           if (local.kind === "marathon") { setScreen("lobby"); setLobbyStep("home"); }
           // Solo volta para a seleção de tema e Desafio para a vitrine:
@@ -5874,6 +6016,13 @@ async function shareResult() {
   <div role="alert" className="mb-4 rounded-2xl border border-amber-300/40 bg-amber-500/15 px-5 py-4 text-amber-50 flex flex-wrap items-center justify-between gap-3">
     <span className="font-semibold">O anfitrião saiu e encerrou esta sala.</span>
     <button type="button" onClick={leaveRoom} className="rounded-full bg-white px-4 py-2 text-sm font-bold text-slate-900 hover:bg-amber-100 active:scale-[.98] transition">Voltar ao início</button>
+  </div>
+)}
+
+{hostGone && screen !== "lobby" && (
+  <div role="alert" className="mb-4 rounded-2xl border border-amber-300/40 bg-amber-500/15 px-5 py-4 text-amber-50 flex flex-wrap items-center justify-between gap-3">
+    <span className="font-semibold">O anfitrião desconectou. Aguardando ele voltar por alguns segundos… Se não voltar, você retorna ao início automaticamente.</span>
+    <button type="button" onClick={() => leaveRoomDirect()} className="rounded-full bg-white px-4 py-2 text-sm font-bold text-slate-900 hover:bg-amber-100 active:scale-[.98] transition">Sair agora</button>
   </div>
 )}
 
@@ -7074,6 +7223,32 @@ async function shareResult() {
                 </>
               )}
             </div>
+
+            {/* ✅ Modal de confirmação próprio (desistir, abandonar, sair) */}
+            {confirmDialog && (
+              <div className="fixed inset-0 flex items-end justify-center bg-black/70 p-3 backdrop-blur-sm sm:items-center sm:p-6" style={{ zIndex: 80 }}
+                role="dialog" aria-modal="true" aria-label={confirmDialog.title}
+                onClick={() => setConfirmDialog(null)}>
+                <div className="relative w-full max-w-md rounded-2xl bg-[#0b1020] p-6 text-white shadow-2xl ring-1 ring-white/15"
+                  onClick={(e) => e.stopPropagation()}>
+                  <button type="button" onClick={() => setConfirmDialog(null)} aria-label="Fechar confirmação"
+                    className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full bg-white/10 text-lg font-extrabold text-white ring-1 ring-white/20 transition hover:bg-white/20 active:scale-[.97]">✕</button>
+                  <h3 className="pr-10 text-2xl font-extrabold leading-tight">{confirmDialog.title}</h3>
+                  <p className="mt-3 leading-relaxed text-white/85">{confirmDialog.message}</p>
+                  <div className="mt-6 grid gap-2">
+                    <button type="button"
+                      onClick={() => { const fn = confirmDialog.onConfirm; setConfirmDialog(null); if (fn) fn(); }}
+                      className="w-full rounded-full bg-rose-500 px-6 py-3.5 text-base font-extrabold text-white shadow-lg transition hover:bg-rose-400 active:scale-[.98]">
+                      {confirmDialog.confirmLabel}
+                    </button>
+                    <button type="button" autoFocus onClick={() => setConfirmDialog(null)}
+                      className="w-full rounded-full border border-white/25 bg-white/10 px-6 py-3.5 text-base font-bold text-white transition hover:bg-white/20 active:scale-[.98]">
+                      {confirmDialog.cancelLabel}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         );
       }
