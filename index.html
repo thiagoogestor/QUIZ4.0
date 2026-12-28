@@ -4305,12 +4305,12 @@ button:focus-visible, input:focus-visible, a:focus-visible {
 
       // 🏆 Desafios curados: pacotes fechados usando temas existentes (sem perguntas novas)
       const CHALLENGES = [
-        { id: "bichos-8-12", emoji: "🦜", title: "Desafio Bichos do Brasil", theme: "kids8-bichos-brasil", count: 15, seconds: 20, ageLabel: "8 a 12 anos", desc: "15 perguntas sobre os animais do Brasil, com 20 segundos para pensar em cada uma." , gradient: "from-emerald-600 via-teal-700 to-slate-900" },
-        { id: "matematica-8-12", emoji: "🧮", title: "Desafio Matemática Divertida", theme: "kids8-matematica-divertida", count: 15, seconds: 20, ageLabel: "8 a 12 anos", desc: "15 contas e desafios de lógica, com 20 segundos por pergunta." , gradient: "from-violet-600 via-indigo-700 to-slate-900" },
-        { id: "espaco-10-14", emoji: "🚀", title: "Desafio Espaço e Planetas", theme: "kids-espaco-planetas", count: 15, seconds: 15, ageLabel: "10 a 14 anos", desc: "15 perguntas sobre planetas e o espaço, no ritmo rápido de 15 segundos." , gradient: "from-sky-600 via-blue-800 to-slate-950" },
-        { id: "brasil-10-14", emoji: "🗺️", title: "Desafio Geografia do Brasil", theme: "kids-geografia-brasil", count: 15, seconds: 15, ageLabel: "10 a 14 anos", desc: "15 perguntas para conhecer o Brasil de norte a sul, 15 segundos por pergunta." , gradient: "from-lime-600 via-emerald-700 to-slate-900" },
-        { id: "conhecimentos-gerais", emoji: "🧠", title: "Desafio Conhecimentos Gerais", theme: "geral", count: 15, seconds: 15, ageLabel: "Geral", desc: "15 perguntas de conhecimentos gerais para testar o repertório da família." , gradient: "from-amber-500 via-orange-700 to-slate-900" },
-        { id: "historia-do-brasil", emoji: "📜", title: "Desafio História do Brasil", theme: "historia_brasil", count: 15, seconds: 15, ageLabel: "Geral", desc: "15 perguntas sobre a história do Brasil, 15 segundos por pergunta." , gradient: "from-rose-600 via-red-800 to-slate-950" },
+        { id: "bichos-8-12", emoji: "🦜", title: "Desafio Bichos do Brasil", theme: "kids8-bichos-brasil", count: 15, seconds: 20, ageLabel: "8 a 12 anos", desc: "Araras, onças, tucanos e os bichos mais incríveis do Brasil esperam por você nesta aventura pela natureza.", img: "https://images.unsplash.com/photo-1549608276-5786777e6587?auto=format&fit=crop&w=1200&q=75" , gradient: "from-emerald-600 via-teal-700 to-slate-900" },
+        { id: "matematica-8-12", emoji: "🧮", title: "Desafio Matemática Divertida", theme: "kids8-matematica-divertida", count: 15, seconds: 20, ageLabel: "8 a 12 anos", desc: "Contas, lógica e truques com números para quem gosta de pensar rápido e acertar em cheio.", img: "https://images.unsplash.com/photo-1453733190371-0a9bedd82893?auto=format&fit=crop&w=1200&q=75" , gradient: "from-violet-600 via-indigo-700 to-slate-900" },
+        { id: "espaco-10-14", emoji: "🚀", title: "Desafio Espaço e Planetas", theme: "kids-espaco-planetas", count: 15, seconds: 15, ageLabel: "10 a 14 anos", desc: "Planetas, estrelas e os mistérios do universo em uma viagem para muito além da Terra.", img: "https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1200&q=75" , gradient: "from-sky-600 via-blue-800 to-slate-950" },
+        { id: "brasil-10-14", emoji: "🗺️", title: "Desafio Geografia do Brasil", theme: "kids-geografia-brasil", count: 15, seconds: 15, ageLabel: "10 a 14 anos", desc: "Do Oiapoque ao Chuí: cidades, rios, capitais e os lugares que fazem o Brasil ser o Brasil.", img: "https://images.unsplash.com/photo-1543059080-f9b1272213d5?auto=format&fit=crop&w=1200&q=75" , gradient: "from-lime-600 via-emerald-700 to-slate-900" },
+        { id: "conhecimentos-gerais", emoji: "🧠", title: "Desafio Conhecimentos Gerais", theme: "geral", count: 15, seconds: 15, ageLabel: "Geral", desc: "Um pouco de tudo — ciência, cultura, esporte e curiosidades — para testar o repertório da família inteira.", img: "https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&w=1200&q=75" , gradient: "from-amber-500 via-orange-700 to-slate-900" },
+        { id: "historia-do-brasil", emoji: "📜", title: "Desafio História do Brasil", theme: "historia_brasil", count: 15, seconds: 15, ageLabel: "Geral", desc: "Dos povos originários aos dias de hoje: os fatos e personagens que construíram o Brasil.", img: "https://images.unsplash.com/photo-1518639192441-8fce0a366e2e?auto=format&fit=crop&w=1200&q=75" , gradient: "from-rose-600 via-red-800 to-slate-950" },
       ];
       const MARATHON_COLORS = ["bg-rose-500", "bg-sky-500", "bg-emerald-500", "bg-amber-500", "bg-violet-500", "bg-orange-500", "bg-cyan-500", "bg-pink-500"];
       function shuffleCopy(arr) {
@@ -5788,76 +5788,78 @@ async function shareResult() {
               )}
 
               {screen === "challenges" && (
-                <Card>
-                  <div className="flex items-start justify-between gap-3 mb-2">
-                    <h2 className="text-2xl font-bold">🏆 Desafios</h2>
-                    {localBackButton}
-                  </div>
+                <Card className={!local || local.kind !== "challenge" ? "overflow-hidden !p-0 !bg-[#050814] !border-black/60" : ""}>
                   {!local || local.kind !== "challenge" ? (
-                    <div>
-                      <p className="text-white/70 mb-4">Pacotes fechados de 15 perguntas para jogar sozinho e bater o próprio recorde. Sem sala e sem login — o recorde fica salvo neste aparelho{user ? " e na sua conta Google" : ""}.</p>
-                      {errorMsg && <div role="alert" className="mb-4 rounded-xl border border-rose-400/50 bg-rose-500/15 px-4 py-3 text-sm text-rose-100">{errorMsg}</div>}
+                    <div className="bg-[#050814] text-white">
+                      {errorMsg && <div role="alert" className="m-4 rounded-xl border border-rose-400/50 bg-rose-500/15 px-4 py-3 text-sm text-rose-100">{errorMsg}</div>}
                       {(() => {
                         const dayIndex = Math.floor(Date.now() / 86400000) % CHALLENGES.length;
                         const featured = CHALLENGES[dayIndex];
                         const featuredBest = challengeBest[featured.id] || 0;
                         const rows = [
-                          { label: "🧒 Para 8 a 12 anos", items: CHALLENGES.filter((c) => c.ageLabel === "8 a 12 anos") },
-                          { label: "🧒 Para 10 a 14 anos", items: CHALLENGES.filter((c) => c.ageLabel === "10 a 14 anos") },
-                          { label: "🌎 Para toda a família", items: CHALLENGES.filter((c) => c.ageLabel === "Geral") },
+                          { label: "Para 8 a 12 anos", items: CHALLENGES.filter((c) => c.ageLabel === "8 a 12 anos") },
+                          { label: "Para 10 a 14 anos", items: CHALLENGES.filter((c) => c.ageLabel === "10 a 14 anos") },
+                          { label: "Para toda a família", items: CHALLENGES.filter((c) => c.ageLabel === "Geral") },
                         ];
-                        const chips = (ch) => (
-                          <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-bold uppercase tracking-wide">
-                            <span className="rounded-full bg-black/35 text-white border border-white/25 px-2 py-0.5">{ch.ageLabel}</span>
-                            <span className="rounded-full bg-black/35 text-white/90 border border-white/20 px-2 py-0.5">{ch.count} perguntas</span>
-                            <span className="rounded-full bg-black/35 text-white/90 border border-white/20 px-2 py-0.5">{ch.seconds}s por pergunta</span>
-                          </div>
-                        );
-                        const recordLine = (best) => best > 0
-                          ? <span className="inline-flex items-center gap-1 font-bold text-amber-200">🏆 Recorde: {best} pts</span>
-                          : <span className="text-white/70">🏆 Sem recorde ainda — seja o primeiro!</span>;
+                        const ageBadge = (ch) => ch.ageLabel === "8 a 12 anos" ? "bg-emerald-500 text-white" : ch.ageLabel === "10 a 14 anos" ? "bg-amber-400 text-black" : "bg-red-600 text-white";
+                        const displayTitle = (ch) => ch.title.replace(/^Desafio /, "");
                         return (
                           <div>
-                            {/* ⭐ Destaque grande, estilo catálogo */}
-                            <button type="button" onClick={() => startChallenge(featured)} aria-label={`Jogar desafio em destaque: ${featured.title}`}
-                              className={`relative block w-full overflow-hidden rounded-3xl border border-white/15 bg-gradient-to-br ${featured.gradient} px-6 py-7 text-left shadow-2xl transition active:scale-[.99] hover:brightness-110`}>
-                              <span className="absolute -right-4 -bottom-8 text-[150px] leading-none opacity-25 select-none" aria-hidden="true">{featured.emoji}</span>
-                              <span className="relative inline-block rounded-full bg-white text-black px-3 py-1 text-[11px] font-extrabold uppercase tracking-widest">⭐ Em destaque hoje</span>
-                              <span className="relative mt-3 block text-3xl md:text-4xl font-extrabold leading-tight max-w-[85%]">{featured.emoji} {featured.title}</span>
-                              <span className="relative mt-2 block text-white/85 max-w-[85%]">{featured.desc}</span>
-                              <span className="relative block">{chips(featured)}</span>
-                              <span className="relative mt-4 flex flex-wrap items-center gap-3">
-                                <span className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-2.5 font-extrabold text-black shadow-lg">▶ Jogar agora</span>
-                                <span className="text-sm">{recordLine(featuredBest)}</span>
-                              </span>
-                            </button>
-
-                            {/* Fileiras por faixa etária, rolagem horizontal no celular */}
-                            {rows.map((row) => (
-                              <div key={row.label} className="mt-7">
-                                <h3 className="text-lg font-extrabold mb-2.5">{row.label}</h3>
-                                <div className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory" style={{ scrollbarWidth: "none" }}>
-                                  {row.items.map((ch) => {
-                                    const best = challengeBest[ch.id] || 0;
-                                    return (
-                                      <button key={ch.id} type="button" onClick={() => startChallenge(ch)} aria-label={`Jogar ${ch.title}`}
-                                        className={`relative shrink-0 snap-start w-[248px] overflow-hidden rounded-2xl border border-white/15 bg-gradient-to-br ${ch.gradient} px-5 py-5 text-left shadow-xl transition active:scale-[.98] hover:brightness-110`}>
-                                        <span className="absolute -right-3 -bottom-6 text-[96px] leading-none opacity-25 select-none" aria-hidden="true">{ch.emoji}</span>
-                                        <span className="relative block text-4xl" aria-hidden="true">{ch.emoji}</span>
-                                        <span className="relative mt-2 block text-xl font-extrabold leading-snug">{ch.title}</span>
-                                        <span className="relative mt-1 block text-sm text-white/80 leading-snug">{ch.desc}</span>
-                                        <span className="relative block">{chips(ch)}</span>
-                                        <span className="relative mt-3 flex items-center justify-between gap-2 text-sm">
-                                          <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 font-extrabold text-black">▶ Jogar</span>
-                                          <span className="text-right">{recordLine(best)}</span>
-                                        </span>
-                                      </button>
-                                    );
-                                  })}
+                            {/* 🎬 Hero cinematográfico: desafio em destaque do dia */}
+                            <section className={`relative w-full overflow-hidden bg-gradient-to-br ${featured.gradient}`} style={{ height: "min(68svh, 600px)", minHeight: 430 }}>
+                              <img src={featured.img} alt="" className="absolute inset-0 h-full w-full object-cover" loading="eager" />
+                              <div className="absolute inset-0 bg-gradient-to-r from-[#050814]/95 via-[#050814]/55 to-transparent" aria-hidden="true" />
+                              <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#050814] to-transparent" aria-hidden="true" />
+                              <div className="absolute right-4 top-4 z-10 sm:right-8 sm:top-6">{localBackButton}</div>
+                              <div className="relative z-[1] flex h-full max-w-2xl flex-col justify-end px-5 pb-10 pt-16 sm:px-10 sm:pb-14">
+                                <span className="inline-flex w-fit items-center rounded bg-red-600 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-widest text-white shadow-lg">Quiz em Destaque</span>
+                                <h2 className="mt-4 text-4xl font-extrabold leading-[1.05] drop-shadow-lg sm:text-6xl">{displayTitle(featured)}</h2>
+                                <p className="mt-3 max-w-xl text-base leading-relaxed text-white/85 drop-shadow sm:text-lg">{featured.desc}</p>
+                                <p className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm font-medium text-white/75">
+                                  <span>◷ {featured.count} perguntas</span>
+                                  <span>⏱ {featured.seconds}s por pergunta</span>
+                                  <span className={`rounded px-2 py-0.5 text-xs font-extrabold ${ageBadge(featured)}`}>{featured.ageLabel}</span>
+                                  {featuredBest > 0 && <span className="font-bold text-amber-200">🏆 Recorde: {featuredBest} pts</span>}
+                                </p>
+                                <div className="mt-6">
+                                  <button type="button" onClick={() => startChallenge(featured)} aria-label={`Jogar desafio em destaque: ${featured.title}`}
+                                    className="inline-flex items-center gap-2.5 rounded-md bg-white px-8 py-3.5 text-base font-extrabold uppercase tracking-wide text-black shadow-2xl transition hover:bg-white/85 active:scale-[.98]">
+                                    <span aria-hidden="true">▶</span> Jogar agora
+                                  </button>
                                 </div>
                               </div>
-                            ))}
-                            <p className="mt-4 text-center text-sm text-white/55">Toque em um card para jogar. Arraste as fileiras para o lado para ver mais desafios.</p>
+                            </section>
+
+                            {/* 🎞️ Fileiras de catálogo por faixa etária */}
+                            <div className="pb-8">
+                              {rows.map((row) => (
+                                <div key={row.label} className="mt-2 pt-5">
+                                  <h3 className="px-5 text-xl font-extrabold sm:px-10 sm:text-2xl">{row.label}</h3>
+                                  <div className="mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 sm:px-10" style={{ scrollbarWidth: "none" }}>
+                                    {row.items.map((ch) => {
+                                      const best = challengeBest[ch.id] || 0;
+                                      return (
+                                        <button key={ch.id} type="button" onClick={() => startChallenge(ch)} aria-label={`Jogar ${ch.title}`}
+                                          className={`group relative aspect-video w-[78vw] max-w-[340px] shrink-0 snap-start overflow-hidden rounded-lg bg-gradient-to-br ${ch.gradient} text-left shadow-2xl ring-1 ring-white/10 transition active:scale-[.98] sm:w-[320px] hover:ring-2 hover:ring-white/60`}>
+                                          <img src={ch.img} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                                          <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-transparent" aria-hidden="true" />
+                                          <span className="absolute inset-x-0 bottom-0 p-4">
+                                            <span className={`inline-block rounded px-2 py-0.5 text-[11px] font-extrabold ${ageBadge(ch)}`}>{ch.ageLabel}</span>
+                                            <span className="mt-1.5 block text-lg font-extrabold leading-snug drop-shadow">{displayTitle(ch)}</span>
+                                            <span className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[13px] font-medium text-white/75">
+                                              <span>{ch.count} perguntas</span>
+                                              <span>{ch.seconds}s por pergunta</span>
+                                              {best > 0 && <span className="font-bold text-amber-200">🏆 {best} pts</span>}
+                                            </span>
+                                          </span>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              ))}
+                              <p className="mt-5 px-5 text-center text-sm text-white/45 sm:px-10">Toque em uma capa para jogar e bater o próprio recorde. Arraste as fileiras para o lado para ver mais.</p>
+                            </div>
                           </div>
                         );
                       })()}
