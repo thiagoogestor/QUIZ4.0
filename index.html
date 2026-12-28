@@ -21,6 +21,18 @@
     <link rel="preconnect" href="https://images.unsplash.com">
     <link rel="preconnect" href="https://www.gstatic.com">
     <link rel="preconnect" href="https://unpkg.com">
+    <!-- Google Analytics 4: medição agregada de visitas e funil de uso.
+         Carrega assíncrono e nunca trava o jogo se for bloqueado. -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-W9FFZPQHWN"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){ dataLayer.push(arguments); }
+      gtag('js', new Date());
+      gtag('config', 'G-W9FFZPQHWN', {
+        allow_google_signals: false,
+        allow_ad_personalization_signals: false
+      });
+    </script>
     <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800&display=swap" rel="stylesheet">
     <style>
       * { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
@@ -4449,6 +4461,17 @@ body { background: var(--qv-bg); }
       function saveLocalJSON(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} }
 
       function roomLink(code){ return window.location.origin + window.location.pathname + "?sala=" + encodeURIComponent(code); }
+      // 📊 Medição GA4 do funil: só comportamento agregado (modo/tema/acertos),
+      // nunca nome, e-mail, código de sala ou outro dado pessoal. Se a tag
+      // estiver bloqueada ou falhar, o jogo segue igual.
+      function trackEvent(name, params) {
+        try {
+          if (typeof window.gtag === "function") window.gtag("event", name, params || {});
+        } catch (e) {}
+      }
+      function analyticsMode(kind) {
+        return kind === "solo" ? "treino" : kind === "marathon" ? "maratona" : "desafios";
+      }
       function QrCode({ text, size = 168 }) {
         const svg = React.useMemo(() => {
           try {
@@ -4573,6 +4596,8 @@ const playSound = (type) => {
         const hostTimerRef = useRef(null);
         const winPlayedRef = useRef(false);
         const lastQidRef = useRef(-1);
+        const arenaPrevStartedRef = useRef(undefined); // transição da partida p/ medir começar/terminar uma vez
+        const arenaCorrectRef = useRef(0); // acertos próprios na partida da Arena (só o número, sem identidade)
         const roomRef = useRef("");
         const isHostRef = useRef(true);
         const screenRef = useRef("lobby");
@@ -4622,7 +4647,7 @@ const playSound = (type) => {
         useEffect(() => {
           try {
             const code = new URLSearchParams(window.location.search).get("sala");
-            if (code) { setJoinCode(code.toUpperCase()); setIsJoining(true); setLobbyStep("room"); }
+            if (code) { setJoinCode(code.toUpperCase()); setIsJoining(true); setLobbyStep("room"); trackEvent("abrir_modo", { modo: "arena" }); }
           } catch (e) {}
         }, []);
 
@@ -5151,6 +5176,14 @@ useEffect(() => {
             const totalQ = key && QUIZZES[key] ? normalizeQuizData(QUIZZES[key]).questions.length : 0;
             const newQid = s.qid|0;
             const newPhase = s.phase || (s.started ? "question" : (s.end ? "end" : "waiting"));
+            const wasStarted = arenaPrevStartedRef.current;
+            if (s.started && (wasStarted === false || (wasStarted === undefined && newPhase === "countdown" && newQid === 0))) {
+              arenaCorrectRef.current = 0;
+              trackEvent("comecar_partida", { modo: "arena", tema: key || "sem_tema", perguntas: totalQ });
+            } else if (!s.started && wasStarted === true && (s.end === true || newPhase === "end")) {
+              trackEvent("terminar_partida", { modo: "arena", tema: key || "sem_tema", acertos: arenaCorrectRef.current, perguntas: totalQ });
+            }
+            arenaPrevStartedRef.current = !!s.started;
             setStarted(!!s.started);
             setPhase(newPhase);
             if (s.questionStartedAt) setQuestionStartedAt(s.questionStartedAt);
@@ -5241,6 +5274,7 @@ useEffect(() => {
             rememberRoom(rid);
             setGameCode(rid); setRoomClosed(false);
             setRoom(rid); setIsHost(true); setScreen("waiting");
+            trackEvent("criar_sala", { modo: "arena", tema: selectedQuizKey || "sem_tema" });
             listenRoom(rid);
           } catch (e) {
             setErrorMsg("Não consegui criar a sala. Verifique sua conexão e tente de novo.");
@@ -5267,6 +5301,7 @@ useEffect(() => {
             rememberRoom(rid);
             setRoomClosed(false);
             setRoom(rid); setIsHost(false); setScreen("waiting");
+            trackEvent("entrar_sala", { modo: "arena" });
             listenRoom(rid);
           } catch (e) {
             setErrorMsg("Não consegui entrar na sala. Verifique sua conexão e tente de novo.");
@@ -5401,6 +5436,7 @@ useEffect(() => {
           } else {
             setLastGain(0);
           }
+          if (isCorrect) arenaCorrectRef.current += 1;
           setStreak(prev => isCorrect ? prev + 1 : 0);
           if (!room || !started) return;
           db.ref(`rooms/${room}/answers/${qid}/${pid}`).set({ choice: i, at: Date.now() });
@@ -5450,7 +5486,7 @@ useEffect(() => {
                 : "Abandonar o jogo agora? Você sai da sala e perde seu lugar nesta rodada. A partida continua para os outros jogadores.",
               confirmLabel: isHostRef.current ? "Fechar a sala" : "Abandonar jogo",
               cancelLabel: "Continuar jogando",
-              onConfirm: () => leaveRoomDirect(),
+              onConfirm: () => { trackEvent("abandonar_partida", { modo: "arena" }); leaveRoomDirect(); },
             });
             return;
           }
@@ -5510,6 +5546,7 @@ useEffect(() => {
         }
         async function quitMatchHostConfirmed(){
           if (!isHostRef.current) return;
+          trackEvent("abandonar_partida", { modo: "arena" });
           const rid = roomRef.current || room;
           if (answersOffRef.current) { answersOffRef.current(); answersOffRef.current = null; }
           if (hostTimerRef.current) { clearTimeout(hostTimerRef.current); hostTimerRef.current = null; }
@@ -5534,6 +5571,7 @@ useEffect(() => {
 
         // Voltar para a sala de espera (nova rodada); o anfitrião sincroniza todo mundo
         function resetUI(){
+          if (screenRef.current === "end") trackEvent("jogar_de_novo", { modo: "arena" });
           setSelectedQuizKey(null); setQid(0); setPicked(null); setPhase("waiting");
           const rid = roomRef.current || room;
           if (isHostRef.current && rid) {
@@ -5575,6 +5613,7 @@ async function shareResult() {
   if (navigator.share) {
     try {
       await navigator.share(shareData);
+      trackEvent("compartilhar", { modo: "arena" });
       return;
     } catch (e) {
       // usuário cancelou ou não deu; cai pro fallback
@@ -5584,6 +5623,7 @@ async function shareResult() {
   // 2) Clipboard (desktop)
   try {
     await navigator.clipboard.writeText(`${text}\n${url}`);
+    trackEvent("compartilhar", { modo: "arena" });
     setErrorMsg("Mensagem copiada! Cole no WhatsApp/Instagram e desafie seus amigos 😉");
     return;
   } catch (e) {
@@ -5592,6 +5632,7 @@ async function shareResult() {
 
   // 3) WhatsApp direto (super-fallback)
   const wa = `https://wa.me/?text=${encodeURIComponent(text + " " + url)}`;
+  trackEvent("compartilhar", { modo: "arena" });
   window.open(wa, "_blank");
 }
         
@@ -5628,6 +5669,7 @@ async function shareResult() {
           const data = normalizeQuizData(QUIZZES[key]);
           if (!data) return;
           setErrorMsg("");
+          trackEvent("comecar_partida", { modo: "treino", tema: key, perguntas: data.questions.length });
           startLocalQuestion({
             kind: "solo", themeKey: key, title: data.name, seconds: 15,
             questions: shuffleCopy(data.questions), index: 0,
@@ -5640,6 +5682,7 @@ async function shareResult() {
           if (!data) return;
           setSelectedChallenge(null);
           setErrorMsg("");
+          trackEvent("comecar_partida", { modo: "desafios", tema: ch.id, perguntas: ch.count });
           startLocalQuestion({
             kind: "challenge", challengeId: ch.id, themeKey: ch.theme,
             title: ch.title, seconds: ch.seconds,
@@ -5657,6 +5700,7 @@ async function shareResult() {
           if (!pool.questions.length) { setErrorMsg("Não há perguntas nessa categoria."); return; }
           const seconds = secondsArg === undefined ? marathonSeconds : secondsArg;
           setErrorMsg("");
+          trackEvent("comecar_partida", { modo: "maratona", tema: cat.id, jogadores: names.length });
           setMarathonCategory(cat.id);
           setMarathonSeconds(seconds);
           saveLocalJSON("quizverso_marathon_names", names);
@@ -5725,13 +5769,14 @@ async function shareResult() {
             }
           }
           playSound("win");
+          trackEvent("terminar_partida", { modo: analyticsMode(base.kind), tema: base.kind === "challenge" ? base.challengeId : base.themeKey, acertos: base.correctCount, perguntas: base.questions.length });
           setLocal({ ...base, phase: "end", newRecord });
         }
         function nextLocal() {
           if (!local || local.phase !== "feedback") return;
           if (local.kind === "marathon") {
             const me = local.players[local.turn];
-            if (me.pos >= 20) { playSound("win"); setLocal({ ...local, phase: "end", winner: me.name, finishedByBoard: true }); return; }
+            if (me.pos >= 20) { playSound("win"); trackEvent("terminar_partida", { modo: "maratona", tema: local.category, acertos: local.players.reduce((acc, pl) => acc + pl.correctCount, 0), jogadores: local.players.length }); setLocal({ ...local, phase: "end", winner: me.name, finishedByBoard: true }); return; }
             let questions = local.questions, index = local.index + 1;
             if (index >= questions.length) {
               // Bolo da categoria acabou: reembaralha tudo, evitando repetir a última pergunta
@@ -5763,6 +5808,7 @@ async function shareResult() {
           const top = sorted[0], second = sorted[1];
           const tied = second && top.pos === second.pos && top.correctCount === second.correctCount && top.points === second.points;
           playSound("win");
+          trackEvent("terminar_partida", { modo: "maratona", tema: local.category, acertos: local.players.reduce((acc, pl) => acc + pl.correctCount, 0), jogadores: local.players.length });
           setLocal({ ...local, phase: "end", winner: tied ? null : top.name, finishedByBoard: false });
         }
         function exitLocal() {
@@ -5779,6 +5825,7 @@ async function shareResult() {
           exitLocalConfirmed();
         }
         function exitLocalConfirmed() {
+          if (local && local.phase !== "end") trackEvent("abandonar_partida", { modo: analyticsMode(local.kind) });
           setLocal(null); setErrorMsg(""); setScreen("lobby"); setLobbyStep("home");
         }
         // 🏳️ Abandonar jogo nos modos locais: confirma, descarta o progresso
@@ -5801,6 +5848,7 @@ async function shareResult() {
         }
         function abandonLocalConfirmed() {
           if (!local || local.phase === "end") return;
+          trackEvent("abandonar_partida", { modo: analyticsMode(local.kind) });
           setLocal(null); setLocalTimeLeft(0); setErrorMsg("");
           if (local.kind === "marathon") { setScreen("lobby"); setLobbyStep("home"); }
           // Solo volta para a seleção de tema e Desafio para a vitrine:
@@ -5808,9 +5856,11 @@ async function shareResult() {
         }
         function openRoom(joining) {
           setErrorMsg(""); setIsJoining(!!joining); setLobbyStep("room");
+          trackEvent("abrir_modo", { modo: "arena" });
         }
         function openLocalMode(mode) {
           setErrorMsg(""); setLocal(null);
+          trackEvent("abrir_modo", { modo: analyticsMode(mode === "challenges" ? "challenge" : mode) });
           if (mode === "marathon" && name.trim() && !marathonNames[0].trim()) {
             setMarathonNames((prev) => [name.trim(), ...prev.slice(1)]);
           }
@@ -6524,6 +6574,7 @@ async function shareResult() {
           </div>
         </div>
         <p className="mt-6 text-center text-xs text-white/40">Feito para reunir a família em volta das perguntas. Treino, Maratona e Desafios sem precisar de sala.</p>
+        <p className="mx-auto mt-3 max-w-xl text-center text-xs leading-relaxed text-white/40">Privacidade: usamos medição de uso agregada (Google Analytics) para entender visitas e melhorar o jogo. Não coletamos nome, e-mail nem outros dados pessoais nessa medição.</p>
       </footer>
 
       {/* 🎬 Card de informações do tema (antes de jogar) */}
@@ -6569,7 +6620,7 @@ async function shareResult() {
                     <div className="text-[11px] uppercase tracking-wide text-white/55">{best > 0 ? "Seu recorde (pts)" : "Sem recorde ainda"}</div>
                   </div>
                 </div>
-                <button type="button" onClick={() => { setSelectedTheme(null); startSolo(selTheme.key); }}
+                <button type="button" onClick={() => { setSelectedTheme(null); trackEvent("abrir_modo", { modo: "treino" }); startSolo(selTheme.key); }}
                   className="mt-5 flex w-full items-center justify-center gap-2.5 rounded-md bg-white px-8 py-4 text-base font-extrabold uppercase tracking-wide text-black shadow-2xl transition hover:bg-white/85 active:scale-[.98]">
                   <span aria-hidden="true">▶</span> Jogar solo
                 </button>
@@ -6756,7 +6807,7 @@ async function shareResult() {
                       )}
                       {!user && <p className="mt-2 text-xs text-white/45">Recorde salvo neste aparelho. Entrando com o Google, ele acompanha você.</p>}
                       <div className="mt-6 grid gap-3 max-w-sm mx-auto">
-                        <Button onClick={() => startSolo(local.themeKey)} className="rounded-full">Jogar de novo</Button>
+                        <Button onClick={() => { trackEvent("jogar_de_novo", { modo: "treino" }); startSolo(local.themeKey); }} className="rounded-full">Jogar de novo</Button>
                         <button type="button" onClick={() => setLocal(null)} className="w-full rounded-full px-5 py-3 font-semibold border border-white/25 bg-white/10 text-white hover:bg-white/20 active:scale-[.99] transition">Trocar de tema</button>
                         <button type="button" onClick={exitLocal} className="w-full rounded-full px-5 py-3 font-semibold text-white/75 underline hover:text-white">Voltar ao início</button>
                       </div>
@@ -6855,7 +6906,7 @@ async function shareResult() {
                       <p className="mt-2 text-white/65">Categoria {local.categoryLabel} • {local.seconds ? `${local.seconds}s por pergunta` : "sem tempo"} • perguntas sorteadas de {local.poolThemes} jogos ({local.poolQuestions.toLocaleString("pt-BR")} no bolo). {local.finishedByBoard ? "Chegou à casa 20 do tabuleiro." : "Resultado ao encerrar: vence quem está mais longe no tabuleiro; desempate por acertos e depois por pontos."}</p>
                       <div className="mt-5 text-left">{renderMarathonBoard()}</div>
                       <div className="mt-6 grid gap-3 max-w-sm mx-auto">
-                        <Button onClick={() => startMarathon(local.category, local.seconds)} className="rounded-full">Jogar de novo (mesmos jogadores, categoria e tempo)</Button>
+                        <Button onClick={() => { trackEvent("jogar_de_novo", { modo: "maratona" }); startMarathon(local.category, local.seconds); }} className="rounded-full">Jogar de novo (mesmos jogadores, categoria e tempo)</Button>
                         <button type="button" onClick={() => setLocal(null)} className="w-full rounded-full px-5 py-3 font-semibold border border-white/25 bg-white/10 text-white hover:bg-white/20 active:scale-[.99] transition">Nova Maratona (trocar jogadores/categoria)</button>
                         <button type="button" onClick={exitLocal} className="w-full rounded-full px-5 py-3 font-semibold text-white/75 underline hover:text-white">Voltar ao início</button>
                       </div>
@@ -7013,7 +7064,7 @@ async function shareResult() {
                       )}
                       {!user && <p className="mt-2 text-xs text-white/45">Recorde salvo neste aparelho. Entrando com o Google, ele acompanha você.</p>}
                       <div className="mt-6 grid gap-3 max-w-sm mx-auto">
-                        <Button onClick={() => { const ch = CHALLENGES.find((c) => c.id === local.challengeId); if (ch) startChallenge(ch); }} className="rounded-full">Tentar de novo</Button>
+                        <Button onClick={() => { const ch = CHALLENGES.find((c) => c.id === local.challengeId); if (ch) { trackEvent("jogar_de_novo", { modo: "desafios" }); startChallenge(ch); } }} className="rounded-full">Tentar de novo</Button>
                         <button type="button" onClick={() => setLocal(null)} className="w-full rounded-full px-5 py-3 font-semibold border border-white/25 bg-white/10 text-white hover:bg-white/20 active:scale-[.99] transition">Ver outros desafios</button>
                         <button type="button" onClick={exitLocal} className="w-full rounded-full px-5 py-3 font-semibold text-white/75 underline hover:text-white">Voltar ao início</button>
                       </div>
@@ -7036,7 +7087,7 @@ async function shareResult() {
                       <span className="block text-5xl font-extrabold tracking-[0.25em] font-mono">{room || gameCode}</span>
                       {copied && (<span className="absolute -top-3 right-3 bg-emerald-500 text-white text-xs px-2 py-1 rounded-full shadow">Copiado!</span>)}
                     </button>
-                    <button onClick={async () => { try { await navigator.clipboard.writeText(roomLink(room || gameCode)); setCopied(true); setTimeout(()=>setCopied(false),1500);} catch(e){} }} className="text-sm underline text-white/70 hover:text-white">Copiar link de entrada</button>
+                    <button onClick={async () => { try { await navigator.clipboard.writeText(roomLink(room || gameCode)); trackEvent("compartilhar", { modo: "arena" }); setCopied(true); setTimeout(()=>setCopied(false),1500);} catch(e){} }} className="text-sm underline text-white/70 hover:text-white">Copiar link de entrada</button>
                   </div>
 
                   <h3 className="text-xl font-semibold mt-6 mb-2">Jogadores na Sala: <span className="text-white/60">({players.length})</span></h3>

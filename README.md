@@ -103,3 +103,21 @@ Identidade oficial aprovada pelo Thiago e padrão para todas as páginas novas. 
 - **Desafios**: não redesenhada — continua perfeita no modelo catálogo/Netflix, já harmonizada ao fundo azul-marinho da identidade.
 - **Telas internas** (sala de espera, pergunta, ranking, pódio): fundo e cards harmonizados ao sistema (azul-marinho + constelação fina, sem o roxo/fúcsia antigo), sem mudança de fluxo.
 - **Ideia futura registrada (não implementada)**: vídeo dos cachorros correndo em direção a algum lugar, com boa música e os modos aparecendo — abertura da home quando houver produção para isso.
+
+## Medição de visitas e funil — Google Analytics 4 (28/12/2026)
+
+Tag GA4 instalada no `index.html` (propriedade QuizVerso, código de medição `G-W9FFZPQHWN`, identificador público da página), carregando de forma assíncrona para não travar a entrada. Se a tag for bloqueada ou falhar, o jogo funciona igual. Sinais do Google e personalização de anúncios ficam desligados na configuração.
+
+A visita à home é o `page_view` padrão. Eventos próprios do funil, só com comportamento agregado (modo, tema/categoria, nº de perguntas/jogadores e acertos) — nunca nome, e-mail, código de sala ou outro dado pessoal:
+
+- `abrir_modo` — parâmetro `modo`: `arena`, `treino`, `maratona` ou `desafios` (inclui chegar por link `?sala=` e jogar Treino direto do card de tema da home).
+- `comecar_partida` — `modo`, `tema` (chave do tema, id do desafio ou categoria da Maratona) e `perguntas`/`jogadores` quando se aplica. Na Arena, conta uma vez por jogador quando a partida começa (transição do estado da sala), sem recontar ao atualizar a página no meio.
+- `terminar_partida` — `modo`, `tema`, `acertos` e `perguntas`/`jogadores`. Na Maratona, `acertos` é a soma dos jogadores do aparelho; na Arena, os acertos do próprio jogador.
+- `abandonar_partida` — `modo`. Cobre abandonar/desistir/sair no meio nos quatro modos; sair depois do fim não conta.
+- `jogar_de_novo` — `modo` (botões de jogar/tentar de novo e voltar à sala de espera a partir do pódio da Arena).
+- `compartilhar` — `modo: arena` (compartilhar resultado e copiar o link de entrada da sala).
+- `criar_sala` e `entrar_sala` — Arena, só depois que a sala é criada/entrada com sucesso.
+
+Aviso de privacidade curto no rodapé da home explica a medição agregada sem coleta de dados pessoais.
+
+**Como acompanhar:** no Google Analytics, a tela inicial mostra usuários/visitas por dia; para o funil, use Explorar → Exploração de funil com as etapas `page_view` → `abrir_modo` → `comecar_partida` → `terminar_partida` (e, se quiser, `jogar_de_novo`/`compartilhar` como etapas seguintes), quebrando por `modo` para comparar Arena, Treino, Maratona e Desafios. Parâmetros personalizados (`modo`, `tema`, `acertos`) podem precisar ser registrados como dimensões/métricas personalizadas no GA4 para aparecerem nos relatórios padrão; na exploração de funil eles já servem como filtro/quebra depois do registro.
