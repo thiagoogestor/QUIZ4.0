@@ -191,3 +191,16 @@ Consertos aprovados pelo Thiago a partir do relatório da segunda leva (temas n�
 **Capas de Disco (nº 51) consertado:** as 18 imagens quebradas (404) foram substituídas por URLs testadas uma a uma com HTTP 200 — 17 do Wikimedia (thumb.wikimedia.org) e 1 de CDN de varejo (Secos & Molhados, El Corte Inglés, a menos estável). Nirvana e Thriller mantidas e retestadas: 20/20 capas carregando, nenhum álbum substituído. A Q18 foi reescrita para a capa real do Carbono (retrato desenhado a lápis de Lenine).
 
 Estrutura conferida depois dos consertos: 20 perguntas por tema, resposta única, 69 temas/1.380 perguntas. Auditoria da leva 21 a 30 concluída em relatório, sem aplicar consertos antes da aprovação.
+
+## Auditoria dos temas antigos — leva 21 a 30 aplicada + Retrospectiva 2025 (28/12/2026)
+
+Consertos aprovados pelo Thiago a partir do relatório da terceira leva (temas nº 21 a 30), sem excluir nenhum tema e sem mudar contagens (69 temas/1.380 perguntas):
+
+- **Resposta marcada errada corrigida:** Esportes — time da NBA com mais títulos é o Boston Celtics (18), não o Lakers (17).
+- **Duas respostas certas eliminadas:** Wembley × Stamford Bridge (critério: casa da seleção inglesa), "Muda" = "Ecdise" (virou Camuflagem), Ferrari × Porsche com cavalo (especificado cavalo preto sobre fundo amarelo), arara que também imita sons (virou coruja).
+- **Fatos e critérios:** maior aglomeração urbana segundo a ONU 2025 (Jacarta), Mar Cáspio como maior lago, fusos da França contando territórios ultramarinos, Dolly como primeiro mamífero clonado de célula adulta, telefone patenteado em 1876, velocidade do som a 20 °C, maçã de Adão como cartilagem tiroide, cristalino ajustando o foco, cobra-coral peçonhenta (não "venenosa"), tomate mais produzido em toneladas, kipferl austríaco como precursor do croissant, Twitter no passado (hoje X), Texas trocado por Panamá nas Bandeiras.
+- **Português brasileiro:** oxigênio/hidrogênio/nitrogênio, hormônios, sistema operacional, Andrômeda, time/Copa do Mundo/esporte/beisebol/tênis/caratê/judô/cortada/boliche, colágeno, Groenlândia, potro, coentro, muçarela, suco, homus, logotipo, celulares, comércio eletrônico, esportiva, videogames, Vietnã, Mônaco, Eslovênia, Romênia, Iêmen, Polônia, Letônia, Irã, Quênia.
+
+**Nº 28 refeito como "Retrospectiva 2025":** o tema de previsões vencido (Artemis II, Windows 12, Rio Capital da Arquitetura) foi substituído por 20 perguntas novas só com fatos consumados de 2025 — Oscar de Ainda Estou Aqui e Anora, Leão XIV, COP30 em Belém, Chelsea campeão do Mundial de Clubes, PSG na Champions, Lady Gaga em Copacabana, Rio Capital Mundial do Livro, Expo Osaka, Euro Feminina, Flamengo e Corinthians campeões, Nobel de Química e Literatura, Superman, Caio Bonfim, João Fonseca, Switch 2, cometa 3I/ATLAS e Carlo Acutis — com gabarito distribuído 5/5/5/5 e fontes registradas no relatório da leva. Mesmo número e mesma categoria (Conhecimentos Gerais e Curiosidades).
+
+Estrutura conferida depois dos consertos: 20 perguntas por tema, resposta única, JSX transformado com Babel Standalone real. Auditoria da leva 31 a 40 concluída em relatório, sem aplicar consertos antes da aprovação.
