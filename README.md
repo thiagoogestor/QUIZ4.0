@@ -166,3 +166,14 @@ Motivo para voltar amanhã, sem grind e sem punição, no padrão Horizonte Calm
 - **Onde fica salvo:** no aparelho (`quizverso_profile_v1`) e, logado com Google, espelhado em `users/{uid}/profile` (leitura única no login, fusão com o aparelho sem perder nada, gravação a cada partida/missão). Convidado anônimo joga e progride no aparelho normalmente; ao vincular o Google, a jornada sobe para a conta.
 - **Regras do Firebase:** `database.rules.json` ganhou o nó `users/{uid}/profile` (só o dono lê/grava, campos validados, XP com teto). **É preciso publicar esse arquivo atualizado no console** para a sincronização com a conta funcionar; até lá, a escrita é negada em silêncio e a jornada continua completa no aparelho, sem erro na tela. Rollback continua sendo `database.rules.publicadas-28dez.json`.
 - Sem caixa de sorte, sem pagar para ganhar, sem chat, sem animação contínua. Recordes, multiplayer, abandonar/desistir, login anônimo/Google e Desafios intactos; perguntas e contagens idênticas (69 temas/1.380 perguntas).
+
+## Auditoria dos temas antigos — leva 01 a 10 aplicada (28/12/2026)
+
+Consertos aprovados pelo Thiago a partir do relatório de auditoria da primeira leva (temas nº 01 a 10), aplicados sem excluir nenhum tema e sem mudar contagens (69 temas/1.380 perguntas):
+
+- **Duas respostas certas eliminadas:** ursos polares (Sibéria/Canadá viraram Saara/Amazônia), polvo que também muda de cor (virou girafa), República de Piratini = Rio-Grandense (virou República Juliana), Iluminismo na Inconfidência Carioca (virou Unificação da Alemanha).
+- **Fatos corrigidos:** coletivo de cães é matilha (não alcateia); Maria Antonieta não foi a última rainha da França; Jânio não foi o único presidente a renunciar (pergunta datada em 1961); Mandela reescrito como líder anti-apartheid presidente em 1994; Amazonas como maior rio em volume de água; Saara como maior deserto quente.
+- **Perguntas que entregavam a resposta:** alternativas Mundo/Lua/Sol no tema do Sistema Solar, Constituição de 1891 repetindo o ano do enunciado, Bruce como nome do tubarão no filme (agora "nos bastidores"), Homem-Formiga datado no filme de 2012, Inconfidência sem classificação discutível e D. Pedro II sem juízo de valor.
+- **Português brasileiro:** Vênus, Nova York, Prêmio Nobel, Canberra, Cinza, história em quadrinhos, De Volta para o Futuro, pseudônimo, diretor, Piratas do Caribe, Game of Thrones, O Retorno de Jedi, Touro Indomável, Bons Companheiros, casas de Hogwarts em português, Peste Bubônica, Babilônia e Olmecas.
+
+Estrutura conferida depois dos consertos: 20 perguntas por tema, 4 alternativas, resposta única. A posição concentrada da alternativa correta (achado transversal da auditoria) não foi mexida nesta leva.
