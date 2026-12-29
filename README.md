@@ -177,3 +177,17 @@ Consertos aprovados pelo Thiago a partir do relatório de auditoria da primeira 
 - **Português brasileiro:** Vênus, Nova York, Prêmio Nobel, Canberra, Cinza, história em quadrinhos, De Volta para o Futuro, pseudônimo, diretor, Piratas do Caribe, Game of Thrones, O Retorno de Jedi, Touro Indomável, Bons Companheiros, casas de Hogwarts em português, Peste Bubônica, Babilônia e Olmecas.
 
 Estrutura conferida depois dos consertos: 20 perguntas por tema, 4 alternativas, resposta única. A posição concentrada da alternativa correta (achado transversal da auditoria) não foi mexida nesta leva.
+
+## Auditoria dos temas antigos — leva 11 a 20 aplicada + Capas de Disco consertado (28/12/2026)
+
+Consertos aprovados pelo Thiago a partir do relatório da segunda leva (temas nº 11 a 20), sem excluir nenhum tema e sem mudar contagens (69 temas/1.380 perguntas):
+
+- **Respostas marcadas erradas corrigidas:** os dois "Qual Veio Primeiro?" — patente do telefone (mar/1876) antes de Little Bighorn (jun/1876), DNA (abr/1953) antes da coroação de Elizabeth II (jun/1953), Versalhes (1661) antes da Grande Peste de Londres (1665), tabela periódica (mar/1869) antes do Canal de Suez (nov/1869) e entrada dos EUA na Primeira Guerra (abr/1917) antes do gás mostarda (jul/1917).
+- **Pares ambíguos fechados com critério:** patente do motor a diesel (1892), escrita de O Príncipe (1513), patente do fax de Bain (1843), primeiro cronômetro de Harrison H1 (1735) e Manifesto Comunista × Proclamação da República no Brasil.
+- **Fatos e enunciados:** Guerra do Vietnã reescrita pelos lados do conflito; Magalhães como líder da expedição da primeira circum-navegação; Lincoln pela Proclamação de Emancipação; parafuso de Arquimedes; vacina de Jenner; patente do telescópio de 1608; polônio e rádio; penicilina sem entregar no enunciado; tipos móveis de metal na Europa; Hubble confirmando a expansão.
+- **Citações Famosas:** atribuições sem fonte (Gandhi, Luís XIV, Sócrates, Einstein) reescritas como "popularmente atribuída"; Padre Fábio de Melo e Frida Kahlo trocados por citações com fonte (Machado de Assis, "Ao vencedor, as batatas"; Frida, "pinto a minha própria realidade").
+- **Português brasileiro:** Groenlândia, Madagascar, Vietnã, Moscou, Mônaco, Canberra, Himalaias, vulcanismo; Geografia com critérios explícitos (país-continente, Oceania como menor continente, Linha de Data a cerca de 180°, Chile longo e estreito).
+
+**Capas de Disco (nº 51) consertado:** as 18 imagens quebradas (404) foram substituídas por URLs testadas uma a uma com HTTP 200 — 17 do Wikimedia (thumb.wikimedia.org) e 1 de CDN de varejo (Secos & Molhados, El Corte Inglés, a menos estável). Nirvana e Thriller mantidas e retestadas: 20/20 capas carregando, nenhum álbum substituído. A Q18 foi reescrita para a capa real do Carbono (retrato desenhado a lápis de Lenine).
+
+Estrutura conferida depois dos consertos: 20 perguntas por tema, resposta única, 69 temas/1.380 perguntas. Auditoria da leva 21 a 30 concluída em relatório, sem aplicar consertos antes da aprovação.
