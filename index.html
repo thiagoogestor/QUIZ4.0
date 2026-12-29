@@ -4548,6 +4548,159 @@ body { background: var(--qv-bg); }
       function analyticsMode(kind) {
         return kind === "solo" ? "treino" : kind === "marathon" ? "maratona" : "desafios";
       }
+
+      // 🌱 Progressão leve (Bancada Mestra, passo 2): nível/XP, missões gentis,
+      // conquistas, álbum de temas e sequência de dias sem punição. Fica no
+      // aparelho e, logado com Google, espelha em users/{uid}/profile.
+      // Regra declarada ao jogador: concluir partida = 50 XP + 5 XP por
+      // acerto (teto de 100 XP de acertos); 300 XP por nível; missão diária
+      // resgatada = 30 XP, semanal = 80 XP. Sem sorte, sem pagar para ganhar.
+      const PROFILE_KEY = "quizverso_profile_v1";
+      function profileDayKey(d) {
+        const x = d ? new Date(d) : new Date();
+        return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0");
+      }
+      function profileWeekKey(d) {
+        const x = d ? new Date(d) : new Date();
+        const day = (x.getDay() + 6) % 7; // segunda = 0
+        x.setDate(x.getDate() - day);
+        return profileDayKey(x);
+      }
+      function profileShiftDay(key, delta) {
+        const x = new Date(key + "T12:00:00");
+        x.setDate(x.getDate() + delta);
+        return profileDayKey(x);
+      }
+      function emptyProfile() {
+        return { version: 1, xp: 0, matches: 0, arenaWins: 0, modeCounts: {}, playedThemes: {},
+          days: {}, weeks: {}, achievements: {}, claimed: {}, lastPlayedDay: "",
+          streakDays: 0, bestStreakDays: 0, updatedAt: 0 };
+      }
+      function normalizeProfile(raw) {
+        const base = emptyProfile();
+        if (!raw || typeof raw !== "object") return base;
+        const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
+        base.xp = num(raw.xp); base.matches = num(raw.matches); base.arenaWins = num(raw.arenaWins);
+        base.streakDays = num(raw.streakDays); base.bestStreakDays = num(raw.bestStreakDays);
+        base.updatedAt = num(raw.updatedAt);
+        base.lastPlayedDay = typeof raw.lastPlayedDay === "string" ? raw.lastPlayedDay : "";
+        ["modeCounts", "playedThemes", "days", "weeks", "achievements", "claimed"].forEach((k) => {
+          if (raw[k] && typeof raw[k] === "object" && !Array.isArray(raw[k])) base[k] = raw[k];
+        });
+        return base;
+      }
+      function mergeProfiles(a, b) {
+        const x = normalizeProfile(a), y = normalizeProfile(b), out = emptyProfile();
+        out.xp = Math.max(x.xp, y.xp); out.matches = Math.max(x.matches, y.matches);
+        out.arenaWins = Math.max(x.arenaWins, y.arenaWins);
+        out.bestStreakDays = Math.max(x.bestStreakDays, y.bestStreakDays);
+        out.updatedAt = Math.max(x.updatedAt, y.updatedAt);
+        out.lastPlayedDay = x.lastPlayedDay > y.lastPlayedDay ? x.lastPlayedDay : y.lastPlayedDay;
+        out.streakDays = out.lastPlayedDay === x.lastPlayedDay ? x.streakDays : y.streakDays;
+        const mergeNums = (p, q) => { const o = { ...p }; Object.entries(q || {}).forEach(([k, v]) => { o[k] = Math.max(Number(o[k]) || 0, Number(v) || 0); }); return o; };
+        out.modeCounts = mergeNums(x.modeCounts, y.modeCounts);
+        out.playedThemes = mergeNums(x.playedThemes, y.playedThemes);
+        out.achievements = { ...y.achievements, ...x.achievements };
+        Object.entries(y.achievements).forEach(([k, v]) => { if (out.achievements[k] && v) out.achievements[k] = Math.min(out.achievements[k], v); });
+        out.claimed = { ...x.claimed, ...y.claimed };
+        const mergePeriods = (p, q) => {
+          const o = JSON.parse(JSON.stringify(p || {}));
+          Object.entries(q || {}).forEach(([k, v]) => {
+            if (!o[k]) { o[k] = v; return; }
+            Object.entries(v || {}).forEach(([f, val]) => {
+              if (f === "themes" && val && typeof val === "object") o[k].themes = { ...(o[k].themes || {}), ...val };
+              else o[k][f] = Math.max(Number(o[k][f]) || 0, Number(val) || 0);
+            });
+          });
+          return o;
+        };
+        out.days = mergePeriods(x.days, y.days);
+        out.weeks = mergePeriods(x.weeks, y.weeks);
+        return out;
+      }
+      function levelInfo(xp) {
+        const total = Math.max(0, Math.floor(Number(xp) || 0));
+        const level = Math.floor(total / 300) + 1;
+        const inLevel = total % 300;
+        return { level, inLevel, toNext: 300 - inLevel, pct: Math.round((inLevel / 300) * 100) };
+      }
+      function missionDefs(profile, now) {
+        const today = profileDayKey(now), week = profileWeekKey(now);
+        const d = profile.days[today] || {}, w = profile.weeks[week] || {};
+        const rotating = [
+          { id: "tema-novo", title: "Jogue um tema novo", desc: "Conclua uma partida num tema que você ainda não jogou.", goal: 1, progress: d.newThemes || 0 },
+          { id: "arena-hoje", title: "Desafie alguém na Arena", desc: "Conclua uma partida na Arena com outra pessoa.", goal: 1, progress: d.arena || 0 },
+          { id: "desafio-hoje", title: "Complete um Desafio", desc: "Termine um pacote da vitrine de Desafios.", goal: 1, progress: d.challenge || 0 },
+          { id: "maratona-hoje", title: "Jogue uma Maratona", desc: "Passe o aparelho e termine uma Maratona em família.", goal: 1, progress: d.marathon || 0 },
+        ];
+        const pick = rotating[Math.floor(new Date(today + "T12:00:00").getTime() / 86400000) % rotating.length];
+        const daily = [
+          { id: "partida-hoje", title: "Conclua 1 partida hoje", desc: "Qualquer modo conta: Arena, Treino, Maratona ou Desafios.", goal: 1, progress: d.matches || 0 },
+          { id: "acertos-hoje", title: "Acerte 10 perguntas hoje", desc: "Somando todas as partidas do dia, sem pressa.", goal: 10, progress: d.correct || 0 },
+          pick,
+        ].map((m) => ({ ...m, period: "dia", periodKey: today, xp: 30, claimId: today + ":" + m.id }));
+        const weekly = [
+          { id: "partidas-semana", title: "Conclua 5 partidas na semana", desc: "No seu ritmo: faltar um dia não tira nada de você.", goal: 5, progress: w.matches || 0 },
+          { id: "temas-semana", title: "Jogue 3 temas diferentes", desc: "Explore o álbum e descubra um assunto novo.", goal: 3, progress: Object.keys(w.themes || {}).length },
+        ].map((m) => ({ ...m, period: "semana", periodKey: week, xp: 80, claimId: week + ":" + m.id }));
+        return { daily, weekly };
+      }
+      function achievementDefs(profile, recordThemes) {
+        const played = Object.keys(profile.playedThemes || {}).length;
+        return [
+          { id: "primeira-partida", emoji: "🌱", title: "Primeira partida", desc: "Concluir a primeira partida no QuizVerso.", done: profile.matches >= 1, progress: Math.min(profile.matches, 1) + "/1" },
+          { id: "dez-partidas", emoji: "🎯", title: "10 partidas", desc: "Concluir 10 partidas em qualquer modo.", done: profile.matches >= 10, progress: Math.min(profile.matches, 10) + "/10" },
+          { id: "vinte-cinco-partidas", emoji: "🏁", title: "25 partidas", desc: "Concluir 25 partidas em qualquer modo.", done: profile.matches >= 25, progress: Math.min(profile.matches, 25) + "/25" },
+          { id: "vitoria-arena", emoji: "👑", title: "Vitória na Arena", desc: "Terminar no topo de uma partida da Arena.", done: profile.arenaWins >= 1, progress: Math.min(profile.arenaWins, 1) + "/1" },
+          { id: "recordista-5", emoji: "🏆", title: "Recordista", desc: "Ter recorde salvo em 5 temas.", done: recordThemes >= 5, progress: Math.min(recordThemes, 5) + "/5" },
+          { id: "explorador-10", emoji: "🧭", title: "Explorador", desc: "Jogar 10 temas diferentes do álbum.", done: played >= 10, progress: Math.min(played, 10) + "/10" },
+          { id: "desafiante", emoji: "⭐", title: "Desafiante", desc: "Concluir um Desafio da vitrine.", done: (profile.modeCounts.desafios || 0) >= 1, progress: Math.min(profile.modeCounts.desafios || 0, 1) + "/1" },
+          { id: "maratonista", emoji: "🎲", title: "Maratonista", desc: "Concluir uma Maratona em família.", done: (profile.modeCounts.maratona || 0) >= 1, progress: Math.min(profile.modeCounts.maratona || 0, 1) + "/1" },
+          { id: "tres-dias", emoji: "🌙", title: "Três dias de jogo", desc: "Jogar em 3 dias seguidos, sem obrigação.", done: profile.bestStreakDays >= 3, progress: Math.min(profile.bestStreakDays, 3) + "/3" },
+        ];
+      }
+      function applyMatchToProfile(rawProfile, match, recordThemes, now) {
+        const profile = normalizeProfile(JSON.parse(JSON.stringify(rawProfile || {})));
+        const today = profileDayKey(now), week = profileWeekKey(now);
+        const correct = Math.max(0, Math.floor(Number(match.correct) || 0));
+        const xpGain = 50 + Math.min(100, correct * 5);
+        const isNewTheme = !!(match.themeKey && !profile.playedThemes[match.themeKey]);
+        profile.xp += xpGain;
+        profile.matches += 1;
+        profile.modeCounts[match.mode] = (profile.modeCounts[match.mode] || 0) + 1;
+        if (match.arenaWin) profile.arenaWins += 1;
+        if (match.themeKey) profile.playedThemes[match.themeKey] = (profile.playedThemes[match.themeKey] || 0) + 1;
+        const d = profile.days[today] || { matches: 0, correct: 0, arena: 0, challenge: 0, marathon: 0, newThemes: 0 };
+        d.matches += 1; d.correct += correct;
+        if (match.mode === "arena") d.arena += 1;
+        if (match.mode === "desafios") d.challenge += 1;
+        if (match.mode === "maratona") d.marathon += 1;
+        if (isNewTheme) d.newThemes += 1;
+        profile.days[today] = d;
+        const w = profile.weeks[week] || { matches: 0, correct: 0, themes: {} };
+        w.matches += 1; w.correct += correct; w.themes = w.themes || {};
+        if (match.themeKey) w.themes[match.themeKey] = true;
+        profile.weeks[week] = w;
+        if (profile.lastPlayedDay !== today) {
+          profile.streakDays = profile.lastPlayedDay === profileShiftDay(today, -1) ? profile.streakDays + 1 : 1;
+          profile.lastPlayedDay = today;
+          profile.bestStreakDays = Math.max(profile.bestStreakDays, profile.streakDays);
+        }
+        profile.updatedAt = Date.now();
+        const unlocked = [];
+        achievementDefs(profile, recordThemes || 0).forEach((a) => {
+          if (a.done && !profile.achievements[a.id]) { profile.achievements[a.id] = Date.now(); unlocked.push(a); }
+        });
+        return { profile, xpGain, unlocked, isNewTheme };
+      }
+      function claimMissionInProfile(rawProfile, mission) {
+        const profile = normalizeProfile(JSON.parse(JSON.stringify(rawProfile || {})));
+        if (!mission || profile.claimed[mission.claimId] || mission.progress < mission.goal) return { profile, xpGain: 0 };
+        profile.claimed[mission.claimId] = Date.now();
+        profile.xp += mission.xp;
+        profile.updatedAt = Date.now();
+        return { profile, xpGain: mission.xp };
+      }
       function QrCode({ text, size = 168 }) {
         const svg = React.useMemo(() => {
           try {
@@ -4597,7 +4750,7 @@ const playSound = (type) => {
         const isHomeCatalog = screen === "lobby" && lobbyStep === "home" && !restoring;
         const isModePage = (screen === "lobby" && lobbyStep === "room" && !restoring)
           || ((screen === "solo" || screen === "marathon") && (!local || (local.kind !== "solo" && local.kind !== "marathon")));
-        const isCatalog = isChallengesCatalog || isHomeCatalog || isModePage;
+        const isCatalog = isChallengesCatalog || isHomeCatalog || isModePage || screen === "profile";
         useEffect(() => {
           if (!selectedChallenge && !selectedTheme) return;
           const onKey = (e) => { if (e.key === "Escape") { setSelectedChallenge(null); setSelectedTheme(null); } };
@@ -4622,6 +4775,11 @@ const playSound = (type) => {
         const [localTimeLeft, setLocalTimeLeft] = useState(15);
         const [soloBest, setSoloBest] = useState(() => loadLocalJSON("quizverso_solo_best", {}));
         const [challengeBest, setChallengeBest] = useState(() => loadLocalJSON("quizverso_challenge_best", {}));
+        const [profile, setProfile] = useState(() => normalizeProfile(loadLocalJSON(PROFILE_KEY, null))); // 🌱 jornada do jogador
+        const [profileNotice, setProfileNotice] = useState("");
+        const [albumFilter, setAlbumFilter] = useState("todos"); // todos | jogados | faltam
+        const profileRef = useRef(profile);
+        useEffect(() => { profileRef.current = profile; }, [profile]);
         const [marathonNames, setMarathonNames] = useState(() => {
           const saved = loadLocalJSON("quizverso_marathon_names", null);
           return Array.isArray(saved) && saved.length >= 2 ? saved.slice(0, 8) : ["", ""];
@@ -4689,6 +4847,8 @@ const playSound = (type) => {
         const anonTriedRef = useRef(false);
         const nameRef = useRef("");
         useEffect(() => { authUserRef.current = authUser; }, [authUser]);
+        const googleUserRef = useRef(null);
+        useEffect(() => { googleUserRef.current = user; }, [user]);
         useEffect(() => { nameRef.current = name; }, [name]);
         useEffect(() => { playersRef.current = players; }, [players]);
         useEffect(() => { phaseRef.current = phase; }, [phase]);
@@ -4872,6 +5032,26 @@ const playSound = (type) => {
             applyBests(bests);
           }
           fetchBests(user);
+          return () => { alive = false; };
+        }, [user?.uid]);
+
+        // 🌱 Jornada na conta: logado com Google, lê users/{uid}/profile uma vez,
+        // funde com o aparelho (nada se perde) e grava de volta. Sem conta, ou se
+        // as regras ainda não tiverem o nó profile, fica só no aparelho, em silêncio.
+        useEffect(() => {
+          if (!user?.uid) return;
+          let alive = true;
+          (async () => {
+            try {
+              const snap = await db.ref(`users/${user.uid}/profile`).once("value");
+              if (!alive) return;
+              const merged = mergeProfiles(profileRef.current, snap.exists() ? snap.val() : null);
+              profileRef.current = merged;
+              setProfile(merged);
+              saveLocalJSON(PROFILE_KEY, merged);
+              db.ref(`users/${user.uid}/profile`).set({ ...merged, updatedAt: Date.now() }).catch(() => {});
+            } catch (e) {}
+          })();
           return () => { alive = false; };
         }, [user?.uid]);
 
@@ -5260,6 +5440,11 @@ useEffect(() => {
               trackEvent("comecar_partida", { modo: "arena", tema: key || "sem_tema", perguntas: totalQ });
             } else if (!s.started && wasStarted === true && (s.end === true || newPhase === "end")) {
               trackEvent("terminar_partida", { modo: "arena", tema: key || "sem_tema", acertos: arenaCorrectRef.current, perguntas: totalQ });
+              const sortedArena = playersRef.current.slice().sort((a, b) => b.points - a.points);
+              const meArena = sortedArena.find((pl) => pl.id === pidRef.current);
+              registerProgress({ mode: "arena", themeKey: key || null, correct: arenaCorrectRef.current,
+                points: meArena ? meArena.points : 0,
+                arenaWin: !!(meArena && sortedArena[0] && meArena.points > 0 && meArena.points === sortedArena[0].points) });
             }
             arenaPrevStartedRef.current = !!s.started;
             setStarted(!!s.started);
@@ -5738,6 +5923,46 @@ async function shareResult() {
             return curr;
           }).then(() => mirrorBest(boardKey, points, who)).catch(() => {});
         }
+        function persistProfile(next) {
+          profileRef.current = next;
+          setProfile(next);
+          saveLocalJSON(PROFILE_KEY, next);
+          const who = googleUserRef.current;
+          if (who?.uid) db.ref(`users/${who.uid}/profile`).set({ ...next, updatedAt: Date.now() }).catch(() => {});
+        }
+        function recordThemesCount(extraKey, extraPoints) {
+          const keys = new Set();
+          Object.entries(soloBest).forEach(([k, v]) => { if ((v | 0) > 0) keys.add(k); });
+          Object.entries(userBest).forEach(([k, v]) => { if ((v | 0) > 0) keys.add(k); });
+          if (extraKey && extraPoints > 0) keys.add(extraKey);
+          return keys.size;
+        }
+        // 🌱 Registra a partida concluída na jornada: XP, missões, conquistas,
+        // álbum e sequência. Só é chamado no fim de partida, uma vez por partida.
+        function registerProgress(match) {
+          try {
+            const result = applyMatchToProfile(profileRef.current, match, recordThemesCount(match.themeKey, match.points || 0));
+            persistProfile(result.profile);
+            const bits = [`+${result.xpGain} XP`];
+            result.unlocked.forEach((a) => {
+              bits.push(`${a.emoji} Conquista: ${a.title}`);
+              trackEvent("conquista_desbloqueada", { conquista: a.id, modo: match.mode });
+            });
+            setProfileNotice(bits.join(" • ") + " — veja em Sua jornada.");
+          } catch (e) {}
+        }
+        function claimMission(mission) {
+          const result = claimMissionInProfile(profileRef.current, mission);
+          if (!result.xpGain) return;
+          persistProfile(result.profile);
+          trackEvent("missao_concluida", { missao: mission.id, periodo: mission.period });
+          setProfileNotice(`Missão resgatada: +${result.xpGain} XP.`);
+        }
+        function openProfile() {
+          setLocal(null); setErrorMsg("");
+          trackEvent("abrir_jornada", {});
+          setScreen("profile");
+        }
         function startLocalQuestion(base) {
           localStartedAtRef.current = Date.now();
           setLocalTimeLeft(base.seconds || 0);
@@ -5848,13 +6073,14 @@ async function shareResult() {
           }
           playSound("win");
           trackEvent("terminar_partida", { modo: analyticsMode(base.kind), tema: base.kind === "challenge" ? base.challengeId : base.themeKey, acertos: base.correctCount, perguntas: base.questions.length });
+          registerProgress({ mode: analyticsMode(base.kind), themeKey: base.themeKey, correct: base.correctCount, points: base.points });
           setLocal({ ...base, phase: "end", newRecord });
         }
         function nextLocal() {
           if (!local || local.phase !== "feedback") return;
           if (local.kind === "marathon") {
             const me = local.players[local.turn];
-            if (me.pos >= 20) { playSound("win"); trackEvent("terminar_partida", { modo: "maratona", tema: local.category, acertos: local.players.reduce((acc, pl) => acc + pl.correctCount, 0), jogadores: local.players.length }); setLocal({ ...local, phase: "end", winner: me.name, finishedByBoard: true }); return; }
+            if (me.pos >= 20) { playSound("win"); trackEvent("terminar_partida", { modo: "maratona", tema: local.category, acertos: local.players.reduce((acc, pl) => acc + pl.correctCount, 0), jogadores: local.players.length }); registerProgress({ mode: "maratona", themeKey: null, correct: local.players.reduce((acc, pl) => acc + pl.correctCount, 0) }); setLocal({ ...local, phase: "end", winner: me.name, finishedByBoard: true }); return; }
             let questions = local.questions, index = local.index + 1;
             if (index >= questions.length) {
               // Bolo da categoria acabou: reembaralha tudo, evitando repetir a última pergunta
@@ -5887,6 +6113,7 @@ async function shareResult() {
           const tied = second && top.pos === second.pos && top.correctCount === second.correctCount && top.points === second.points;
           playSound("win");
           trackEvent("terminar_partida", { modo: "maratona", tema: local.category, acertos: local.players.reduce((acc, pl) => acc + pl.correctCount, 0), jogadores: local.players.length });
+          registerProgress({ mode: "maratona", themeKey: null, correct: local.players.reduce((acc, pl) => acc + pl.correctCount, 0) });
           setLocal({ ...local, phase: "end", winner: tied ? null : top.name, finishedByBoard: false });
         }
         function exitLocal() {
@@ -6233,7 +6460,7 @@ async function shareResult() {
              {!isCatalog && <BackdropFX />}
             <div className={isCatalog ? "w-full" : "w-full max-w-5xl"}>
               {/* Header (só dentro da sala/jogo; a tela inicial é limpa) */}
-              {screen !== "lobby" && !isModePage && (
+              {screen !== "lobby" && screen !== "profile" && !isModePage && (
                 <div className={isChallengesCatalog ? "absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-3 bg-gradient-to-b from-black/70 via-black/35 to-transparent px-5 pb-8 pt-4 text-white/85 sm:px-10 lg:px-16" : "flex items-center justify-between mb-4 text-white/80"}>
                   <div className="flex items-center gap-3 text-xs">{isChallengesCatalog && localBackButton}{screen === "solo" ? "🎯 Treino" : screen === "marathon" ? "🏁 Maratona" : screen === "challenges" ? <span className="hidden sm:inline">🏆 Desafios</span> : <>Sala: <span className="font-mono font-bold tracking-widest">{room || "—"}</span></>}</div>
                   {authReady && user ? (
@@ -6278,6 +6505,164 @@ async function shareResult() {
     <button type="button" onClick={() => setQuitNotice(false)} className="rounded-full bg-white px-4 py-2 text-sm font-bold text-slate-900 hover:bg-amber-100 active:scale-[.98] transition">Entendi</button>
   </div>
 )}
+
+{profileNotice && screen !== "profile" && (
+  <div role="status" className="mx-auto mb-4 flex w-full max-w-3xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-300/30 bg-cyan-500/10 px-5 py-3.5 text-cyan-50">
+    <span className="font-semibold">🌱 {profileNotice}</span>
+    <span className="flex gap-2">
+      <button type="button" onClick={() => { setProfileNotice(""); openProfile(); }} className="rounded-full bg-white px-4 py-1.5 text-sm font-bold text-slate-900 hover:bg-cyan-100 active:scale-[.98] transition">Ver jornada</button>
+      <button type="button" onClick={() => setProfileNotice("")} aria-label="Fechar aviso" className="rounded-full border border-white/30 px-3 py-1.5 text-sm font-bold hover:bg-white/10">✕</button>
+    </span>
+  </div>
+)}
+
+{screen === "profile" && (() => {
+  const info = levelInfo(profile.xp);
+  const missions = missionDefs(profile);
+  const achievements = achievementDefs(profile, recordThemesCount());
+  const unlockedCount = achievements.filter((a) => profile.achievements[a.id]).length;
+  const playedCount = Object.keys(profile.playedThemes).length;
+  const today = profileDayKey();
+  const streakText = profile.lastPlayedDay === today
+    ? profile.streakDays + (profile.streakDays === 1 ? " dia de jogo" : " dias seguidos de jogo")
+    : profile.lastPlayedDay === profileShiftDay(today, -1)
+      ? profile.streakDays + " dias seguidos — hoje é um bom dia para continuar, sem obrigação"
+      : profile.bestStreakDays > 0
+        ? "melhor sequência: " + profile.bestStreakDays + " dias — volte quando quiser, nada se perde"
+        : "jogue a primeira partida para começar";
+  const renderMission = (m) => {
+    const claimed = !!profile.claimed[m.claimId];
+    const ready = !claimed && m.progress >= m.goal;
+    const pct = Math.min(100, Math.round((Math.min(m.progress, m.goal) / m.goal) * 100));
+    return (
+      <div key={m.claimId} className="rounded-2xl border border-white/10 bg-white/5 p-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h3 className="font-extrabold">{m.title}</h3>
+            <p className="mt-0.5 text-sm text-white/65">{m.desc}</p>
+          </div>
+          <span className="rounded-full bg-violet-500/20 px-3 py-1 text-xs font-extrabold text-violet-200">+{m.xp} XP</span>
+        </div>
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+          <div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-cyan-400" style={{ width: pct + "%" }} />
+        </div>
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span className="font-bold text-white/70">{Math.min(m.progress, m.goal)} de {m.goal}</span>
+          {claimed
+            ? <span className="font-extrabold text-emerald-300">✓ Resgatada</span>
+            : ready
+              ? <button type="button" onClick={() => claimMission(m)} className="rounded-full bg-white px-5 py-2 font-extrabold text-black shadow-lg transition hover:bg-cyan-100 active:scale-[.98]">Resgatar +{m.xp} XP</button>
+              : <span className="text-white/50">Em andamento, no seu ritmo</span>}
+        </div>
+      </div>
+    );
+  };
+  const albumEntries = Object.entries(QUIZZES).filter(([key]) => {
+    const played = !!profile.playedThemes[key];
+    return albumFilter === "todos" || (albumFilter === "jogados" ? played : !played);
+  });
+  return (
+    <div className="bg-[#050814] text-white">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#050814]/92 backdrop-blur">
+        <div className="flex items-center justify-between gap-3 px-5 py-3 sm:px-10 lg:px-16">
+          <button type="button" onClick={() => { setScreen("lobby"); setLobbyStep("home"); }} className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 text-sm font-semibold hover:bg-white/20 active:scale-[.98] transition">← Início</button>
+          <span className="text-sm font-extrabold uppercase tracking-widest text-white/70">🌱 Sua jornada</span>
+          <img src="assets/emblema-quizverso.svg" alt="" className="h-10 w-10" />
+        </div>
+      </header>
+      <section className="relative overflow-hidden px-5 py-10 sm:px-10 lg:px-16">
+        <img src="assets/hero-horizonte.svg" alt="" className="absolute inset-0 h-full w-full object-cover opacity-50" loading="lazy" decoding="async" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#050814]/70 via-[#050814]/60 to-[#050814]" aria-hidden="true" />
+        <div className="relative mx-auto max-w-4xl">
+          <p className="text-xs font-extrabold uppercase tracking-[.25em] text-cyan-300">Progressão leve, sem obrigação</p>
+          <h1 className="mt-2 text-4xl font-extrabold sm:text-5xl">Nível {info.level}</h1>
+          <p className="mt-3 max-w-2xl leading-relaxed text-white/80">
+            Concluir uma partida vale <strong className="text-white">50 XP + 5 XP por acerto</strong> (até 100 XP de acertos).
+            Cada nível pede <strong className="text-white">300 XP</strong>. Missão diária resgatada vale 30 XP e semanal, 80 XP.
+            Faltar um dia não tira nada: a jornada espera por você.
+          </p>
+          <div className="mt-6 rounded-3xl border border-white/15 bg-black/35 p-5 backdrop-blur">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <span className="text-2xl font-extrabold">{profile.xp.toLocaleString("pt-BR")} XP</span>
+              <span className="text-sm font-bold text-white/70">faltam {info.toNext} XP para o nível {info.level + 1}</span>
+            </div>
+            <div className="mt-3 h-3 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={info.pct} aria-valuemin="0" aria-valuemax="100" aria-label="Progresso do nível">
+              <div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-cyan-400" style={{ width: info.pct + "%" }} />
+            </div>
+            <div className="mt-5 grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
+              <span className="rounded-2xl bg-white/5 px-2 py-3"><strong className="block text-xl">{profile.matches}</strong><span className="text-xs font-bold text-white/60">partidas concluídas</span></span>
+              <span className="rounded-2xl bg-white/5 px-2 py-3"><strong className="block text-xl">{playedCount}/69</strong><span className="text-xs font-bold text-white/60">temas no álbum</span></span>
+              <span className="rounded-2xl bg-white/5 px-2 py-3"><strong className="block text-xl">{unlockedCount}/{achievements.length}</strong><span className="text-xs font-bold text-white/60">conquistas</span></span>
+              <span className="rounded-2xl bg-white/5 px-2 py-3"><strong className="block text-xl">🌙</strong><span className="text-xs font-bold text-white/60">{streakText}</span></span>
+            </div>
+            <p className="mt-4 text-sm text-white/60">{user ? "Jornada salva neste aparelho e na sua conta Google." : "Jornada salva neste aparelho. Entrar com Google guarda a jornada na sua conta também."}</p>
+          </div>
+        </div>
+      </section>
+      <section className="mx-auto max-w-4xl px-5 pb-4 sm:px-10">
+        <h2 className="text-2xl font-extrabold sm:text-3xl">Missões de hoje</h2>
+        <p className="mt-1 text-white/65">Gentis, para dar um motivo para voltar — nunca uma cobrança.</p>
+        <div className="mt-5 grid gap-3">{missions.daily.map(renderMission)}</div>
+        <h2 className="mt-10 text-2xl font-extrabold sm:text-3xl">Missões da semana</h2>
+        <div className="mt-5 grid gap-3">{missions.weekly.map(renderMission)}</div>
+      </section>
+      <section className="mx-auto max-w-4xl px-5 py-10 sm:px-10">
+        <h2 className="text-2xl font-extrabold sm:text-3xl">Conquistas</h2>
+        <p className="mt-1 text-white/65">Marcos reais do seu jogo, sem sorte e sem pagar para ganhar.</p>
+        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {achievements.map((a) => {
+            const got = !!profile.achievements[a.id];
+            return (
+              <div key={a.id} className={`rounded-2xl border p-4 ${got ? "border-amber-300/40 bg-amber-500/10" : "border-white/10 bg-white/5 opacity-75"}`}>
+                <p className="text-3xl" aria-hidden="true">{a.emoji}</p>
+                <h3 className="mt-2 font-extrabold">{a.title}</h3>
+                <p className="mt-0.5 text-sm text-white/65">{a.desc}</p>
+                <p className={`mt-2 text-sm font-extrabold ${got ? "text-amber-200" : "text-white/50"}`}>{got ? "✓ Conquistada" : a.progress}</p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+      <section className="mx-auto max-w-4xl px-5 pb-16 sm:px-10">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-2xl font-extrabold sm:text-3xl">Álbum de temas</h2>
+            <p className="mt-1 text-white/65">{playedCount} de 69 temas jogados. Selo 🏆 marca tema com recorde salvo.</p>
+          </div>
+          <div className="flex gap-2" role="group" aria-label="Filtrar álbum">
+            {[["todos", "Todos"], ["jogados", "Jogados"], ["faltam", "Faltam"]].map(([id, label]) => (
+              <button key={id} type="button" onClick={() => setAlbumFilter(id)} aria-pressed={albumFilter === id}
+                className={`rounded-full px-4 py-2 text-sm font-extrabold transition active:scale-[.98] ${albumFilter === id ? "bg-white text-black" : "border border-white/25 bg-white/5 text-white/80 hover:bg-white/15"}`}>{label}</button>
+            ))}
+          </div>
+        </div>
+        {albumEntries.length === 0 && <p className="mt-6 rounded-2xl border border-white/10 bg-white/5 p-5 text-white/70">Nenhum tema aqui ainda. Jogue uma partida e o álbum começa a encher.</p>}
+        {groupThemesByCategory(albumEntries).map((group) => (
+          <div key={group.label} className="mt-8">
+            <h3 className="text-sm font-extrabold uppercase tracking-widest text-violet-300">{group.label} • {group.items.length}</h3>
+            <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {group.items.map(([key, q]) => {
+                const played = profile.playedThemes[key] || 0;
+                const best = soloRecordOf(key);
+                return (
+                  <button key={key} type="button" onClick={() => { setLocalAgeFilter("todos"); setLocalSearch(themeNumberLabel(key)); openLocalMode("solo"); }}
+                    className={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 text-left transition active:scale-[.99] hover:bg-white/10 ${played ? "border-cyan-300/30 bg-cyan-500/10" : "border-white/10 bg-white/5"}`}>
+                    <span className="min-w-0">
+                      <span className="mr-2 inline-block rounded bg-black/40 px-1.5 py-0.5 align-middle text-[11px] font-extrabold text-cyan-200 ring-1 ring-white/20">{themeNumberLabel(key)}</span>
+                      <span className="font-bold">{q.name}</span>
+                      <span className="mt-0.5 block text-xs font-semibold text-white/55">{played ? "✓ Jogado " + played + (played === 1 ? " vez" : " vezes") : "○ Ainda não jogado"}</span>
+                    </span>
+                    {best > 0 && <span className="shrink-0 rounded-full bg-amber-400/20 px-3 py-1 text-xs font-extrabold text-amber-200">🏆 {best.toLocaleString("pt-BR")} pts</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+})()}
 
 {screen === "lobby" && !restoring && lobbyStep === "home" && (() => {
   const featured = featuredChallengeOfDay();
@@ -6373,6 +6758,8 @@ async function shareResult() {
   };
   // 📰 Novidades reais do jogo (sem número inventado)
   const newsItems = [
+    { date: "Dezembro de 2026", title: "Sua jornada chegou", text: "Nível e XP, missões gentis, conquistas e álbum com os 69 temas — sem obrigação diária.", img: HOME_MODES[1].img, gradient: HOME_MODES[1].gradient,
+      action: () => openProfile() },
     { date: "Dezembro de 2026", title: "Temas novos para 8 a 12 anos", text: "Bichos do Brasil, Matemática Divertida, Corpo Humano e mais — 6 jogos com explicação.", img: CHALLENGES[0].img, gradient: CHALLENGES[0].gradient,
       action: () => { setLocalAgeFilter("8-12"); openLocalMode("solo"); } },
     { date: "Dezembro de 2026", title: "Temas novos para 10 a 14 anos", text: "Espaço e Planetas, Geografia do Brasil, Ciência Divertida e mais 3 jogos.", img: CHALLENGES[2].img, gradient: CHALLENGES[2].gradient,
@@ -6415,6 +6802,7 @@ async function shareResult() {
             <button type="button" onClick={() => openLocalMode("challenges")} className="transition hover:text-white">Desafios</button>
             <a href="#como-jogar" className="transition hover:text-white">Como jogar</a>
             <a href="#novidades" className="transition hover:text-white">Novidades</a>
+            <button type="button" onClick={openProfile} className="transition hover:text-white">🌱 Jornada</button>
           </nav>
           <div className="flex shrink-0 items-center gap-3">
             {authReady && user ? (
@@ -6437,6 +6825,7 @@ async function shareResult() {
           <button type="button" onClick={() => openLocalMode("challenges")} className="shrink-0">Desafios</button>
           <a href="#como-jogar" className="shrink-0">Como jogar</a>
           <a href="#novidades" className="shrink-0">Novidades</a>
+          <button type="button" onClick={openProfile} className="shrink-0">🌱 Jornada</button>
         </nav>
       </header>
 
@@ -6466,6 +6855,27 @@ async function shareResult() {
             <button type="button" onClick={() => { openLocalMode("challenges"); setSelectedChallenge(featured); }} className="font-bold text-white underline hover:opacity-80">Ver o desafio</button>
           </p>
           <p className="mt-2 text-sm text-white/60">{entries.length} temas • {entries.reduce((s, [, q]) => s + q.questions.length, 0).toLocaleString("pt-BR")} perguntas • acertar rápido vale até 1.000 pts</p>
+        </div>
+      </section>
+
+      {/* 🌱 Sua jornada: nível, missões e álbum (Bancada Mestra, passo 2) */}
+      <section id="jornada" className="scroll-mt-24 px-5 py-10 sm:px-10 lg:px-16">
+        <div className="mx-auto flex max-w-4xl flex-col items-start justify-between gap-5 rounded-3xl border border-white/12 bg-white/5 p-6 shadow-2xl sm:flex-row sm:items-center">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-extrabold uppercase tracking-[.25em] text-cyan-300">Sua jornada</p>
+            <h2 className="mt-1.5 text-2xl font-extrabold">Nível {levelInfo(profile.xp).level} • {profile.xp.toLocaleString("pt-BR")} XP</h2>
+            <div className="mt-3 h-2.5 max-w-md overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+              <div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-cyan-400" style={{ width: levelInfo(profile.xp).pct + "%" }} />
+            </div>
+            <p className="mt-2.5 text-sm leading-relaxed text-white/70">
+              {profile.matches === 0
+                ? "Conclua a primeira partida e comece a encher o álbum de temas, sem obrigação diária."
+                : profile.matches + (profile.matches === 1 ? " partida concluída" : " partidas concluídas") + " • " + Object.keys(profile.playedThemes).length + " de 69 temas no álbum • missões gentis esperando resgate."}
+            </p>
+          </div>
+          <button type="button" onClick={openProfile} className="shrink-0 rounded-md bg-white px-7 py-3.5 text-base font-extrabold uppercase tracking-wide text-black shadow-2xl transition hover:bg-cyan-100 active:scale-[.98]">
+            Ver missões e álbum
+          </button>
         </div>
       </section>
 

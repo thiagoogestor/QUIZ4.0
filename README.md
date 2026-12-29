@@ -131,3 +131,38 @@ Os 69 temas ganharam **categoria de assunto** (uma principal por tema), **númer
 - **Busca**: campo de pesquisa filtrando enquanto digita por **nome do tema, categoria ou número** (ex.: `historia`, `música`, `23`, `nº 07`), sem diferenciar acento nem maiúsculas, combinável com o filtro por idade. Busca igual ao nome de uma categoria filtra só aquela categoria. Se o tema selecionado sair da busca, a seleção é limpa. Nada encontrado mostra mensagem clara com botão **Limpar busca e filtro**.
 - **Home**: fileiras de temas continuam, agora com o nº no card (e nº + categoria no card de informações do tema); nova seção **Explorar por categoria** com atalhos que abrem o Treino já filtrado pela categoria escolhida.
 - Sem mudança em perguntas, respostas, contagens (69 temas/1.380 perguntas), regras de jogo, recordes, identidade Horizonte Calmo, medição GA4 ou Desafios.
+
+## Bancada Mestra, passo 1 — painel de números (28/12/2026)
+
+A medição GA4 já estava instalada; esta leva fecha o **roteiro do painel semanal** para o Thiago acompanhar sem depender de memória. Nenhum número de uso é inventado aqui: os valores aparecem no Analytics conforme as pessoas jogam.
+
+**Métrica principal da semana: partidas concluídas** — contagem do evento `terminar_partida` nos últimos 7 dias. É ela que a Bancada Mestra manda olhar primeiro; visita sem partida concluída é só curiosidade.
+
+**Configuração única no GA4 (propriedade QuizVerso):**
+1. **Dimensões personalizadas** (Administrador → Definições personalizadas → Criar dimensão personalizada, escopo Evento): `modo`, `tema`, `missao`, `periodo`, `conquista`.
+2. **Métrica personalizada** (mesmo caminho, escopo Evento): `acertos`.
+3. Sem esse registro, os parâmetros existem nos eventos, mas não aparecem como quebra nos relatórios padrão.
+
+**Funil salvo (uma vez):** Explorar → Exploração de funil → etapas `page_view` → `abrir_modo` → `comecar_partida` → `terminar_partida`, com quebra por `modo` (Arena, Treino, Maratona, Desafios). Salvar com o nome **Funil QuizVerso**. Etapas opcionais depois do fim: `jogar_de_novo`, `compartilhar`, `missao_concluida`.
+
+**Revisão semanal curta (mesmo dia, 10 minutos):**
+1. `terminar_partida` da semana × semana anterior, no total e por `modo`.
+2. Funil: onde a queda é maior — visita→modo, modo→começar ou começar→terminar.
+3. `abandonar_partida` por `modo` (abandono alto num modo = problema daquele modo).
+4. `missao_concluida` e `conquista_desbloqueada`: a progressão está sendo usada ou é enfeite?
+5. Uma decisão só, registrada: o que muda na semana seguinte por causa do número.
+
+Eventos novos desta leva, só comportamento agregado: `abrir_jornada`, `missao_concluida` (`missao`, `periodo`) e `conquista_desbloqueada` (`conquista`, `modo`).
+
+## Bancada Mestra, passo 2 — Sua jornada: progressão leve (28/12/2026)
+
+Motivo para voltar amanhã, sem grind e sem punição, no padrão Horizonte Calmo. Acessível pela home (menu **🌱 Jornada**, seção "Sua jornada" logo depois do hero e card em Novidades) e pelo aviso que aparece ao concluir uma partida.
+
+- **Nível e XP:** concluir partida em qualquer modo vale **50 XP + 5 XP por acerto** (teto de 100 XP de acertos; na Maratona, acertos somados do aparelho). **300 XP por nível.** A regra está escrita na página da jornada. Barra de progresso, partidas concluídas, temas no álbum e conquistas em destaque.
+- **Missões gentis:** 3 diárias (concluir 1 partida hoje; acertar 10 perguntas hoje; uma rotativa entre tema novo, Arena, Desafio e Maratona) e 2 semanais (5 partidas na semana; 3 temas diferentes). Resgate por toque: **+30 XP** diária, **+80 XP** semanal, uma vez por período. Faltar não tira nada e missão não resgatada não vira dívida.
+- **Conquistas:** 9 marcos reais — primeira partida, 10 e 25 partidas, vitória na Arena, recorde em 5 temas, 10 temas explorados, concluir Desafio, concluir Maratona e jogar em 3 dias seguidos. Desbloqueio aparece no aviso de fim de partida e fica na página da jornada.
+- **Álbum de temas:** os 69 temas agrupados nas 9 categorias, com nº estável, estado jogado/não jogado (com nº de vezes), selo 🏆 com o recorde quando existe e filtro Todos/Jogados/Faltam. Tocar num tema abre o Treino já filtrado nele.
+- **Sequência de dias:** mostrada de forma gentil — dias seguidos quando está ativa, melhor sequência quando pausou, sempre com "volte quando quiser, nada se perde". Nenhum zero com culpa.
+- **Onde fica salvo:** no aparelho (`quizverso_profile_v1`) e, logado com Google, espelhado em `users/{uid}/profile` (leitura única no login, fusão com o aparelho sem perder nada, gravação a cada partida/missão). Convidado anônimo joga e progride no aparelho normalmente; ao vincular o Google, a jornada sobe para a conta.
+- **Regras do Firebase:** `database.rules.json` ganhou o nó `users/{uid}/profile` (só o dono lê/grava, campos validados, XP com teto). **É preciso publicar esse arquivo atualizado no console** para a sincronização com a conta funcionar; até lá, a escrita é negada em silêncio e a jornada continua completa no aparelho, sem erro na tela. Rollback continua sendo `database.rules.publicadas-28dez.json`.
+- Sem caixa de sorte, sem pagar para ganhar, sem chat, sem animação contínua. Recordes, multiplayer, abandonar/desistir, login anônimo/Google e Desafios intactos; perguntas e contagens idênticas (69 temas/1.380 perguntas).
