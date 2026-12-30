@@ -449,3 +449,20 @@ Nova tela inicial a partir do conceito aprovado pelo Thiago (estrutura aprendida
 - Funções reais da recompensa testadas: Dia 1 = 10 XP, sem resgate em dobro no mesmo dia, refresh não repete, Dia 2 = 15 XP, falta recomeça do Dia 1 sem perder XP, trilha 2→7 e recomeço (15/20/25/30/40/50/10), virada do dia em America/Sao_Paulo, nenhum campo novo para o Firebase e fusão de perfis mantendo o resgate (outro aparelho logado não duplica).
 - Simulação em jsdom com o app compilado e Firebase falso, deslogado e logado: home completa (topo, recompensa, jogar, grade 2×2, navegação inferior, editorial abaixo), resgate persistido e sincronizado na conta, refresh sem repetir, navegação inferior para Jornada/Novidades/Temas/Perfil, grade para Arena/Treino/Maratona/Desafios e botão gigante para o fluxo de sala.
 - **Não testado em aparelho real:** o desenho final no celular (tamanhos, respiro, barra inferior sobre o conteúdo) e o resgate com a conta Google de verdade só se confirmam no aparelho. Roteiro: (1) abrir o jogo, conferir topo/recompensa/botão/grade/barra inferior e rolar até o fim da home; (2) resgatar a recompensa, fechar e reabrir — tem que mostrar "Resgatado ✓" sem XP novo; (3) logado, conferir o mesmo em outro aparelho/navegador; (4) tocar em cada item da barra inferior e em cada modo da grade.
+
+## Tela inicial compacta no celular (30/12/2026)
+
+Feedback do Thiago testando a nova tela inicial no aparelho: o tamanho da letra estava muito grande e poucas coisas apareciam na tela. Ajuste só de escala e respiro abaixo de 640px, sem perder a direção aprovada e sem mudar regra de jogo, fluxo, pontuação ou recompensa; desktop intacto e vitrine de Desafios intocada.
+
+- **Topo do jogador menor:** avatar de 44px para 36px, nome em 15px, selo de nível mais enxuto, progresso e XP em uma linha e conta como "Google"/"Sair" no celular (rótulo completo volta em telas maiores).
+- **Recompensa de retorno enxuta:** botão Resgatar ao lado do título, regra em texto curto de leitura em 14px, trilha com círculos de 24px e uma linha de XP por dia (o dia continua no círculo e no rótulo acessível de cada item).
+- **Presença central menor:** logo de até 320px para até 144px de largura no celular, manchete de 40px para 28px, subtítulo em 14px e respiros da escala menor. Destaque/Em breve e a contagem de temas/perguntas, informação dispensável na primeira tela, só aparecem de 640px para cima.
+- **Jogar agora continua dominante:** 56px de altura e 20px de letra no celular, agora na mesma linha do "Código" (Entrar com código), em vez de empilhar os dois botões.
+- **Grade de modos compacta:** tiles com mínimo de 112px (antes 144px), título em 18px, promessa em 14px, ícone menor e seta só em telas maiores; navegação inferior com 48px de toque e ícones menores. Seções da home abaixo também respiram menos no celular (título de seção em 24px).
+- **Regra de Layout respeitada:** uma ação principal dominante, toque mínimo de 48px (56px no Jogar agora), texto de leitura nunca abaixo de 14px, metadado em 13px, espaçamentos da escala e contraste inalterado (mesmas cores). Objetivo: topo, recompensa, cachorros, botão de jogar e a grade de modos na primeira tela do celular, ou com rolagem mínima em telas mais baixas.
+
+### Validação desta leva
+
+- Build sem erro (`npm run build`, selo novo no `index.html`/`sw.js`); catálogo idêntico: 69 temas/1.380 perguntas, 280 com explicação; `CHALLENGES` segue vazio; segmento da vitrine de Desafios idêntico byte a byte.
+- Funções reais da recompensa retestadas (Dia 1 = 10 XP, sem dobro, refresh sem repetir, falta recomeça sem perder XP, fuso America/Sao_Paulo, fusão sem duplicar) e simulação em jsdom do app compilado: home compacta renderiza topo, recompensa, Jogar agora/Código, grade 01–04 e navegação inferior; resgate +10 XP uma vez; grade navega para o Treino.
+- **Não testado em aparelho real:** quanto cabe na primeira tela depende da altura útil do aparelho e da barra do navegador/PWA. Roteiro: abrir no celular e conferir se topo, recompensa, cachorros, Jogar agora e os quatro modos aparecem sem rolar ou com rolagem mínima, e se a letra ficou no tamanho certo.

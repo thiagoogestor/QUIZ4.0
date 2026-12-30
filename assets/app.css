@@ -297,3 +297,28 @@ body { background: var(--qv-bg); }
     border:1px solid rgba(255,255,255,.14); border-radius:999px;
     padding:.5rem 1rem; box-shadow:0 18px 48px rgba(0,0,0,.5); }
 }
+
+/* ===== Tela inicial compacta no celular (30/12/2026) =====
+   Feedback do Thiago testando no aparelho: letra grande demais e
+   pouca coisa na tela. Escala menor só abaixo de 640px, sem perder
+   a direção aprovada: uma ação dominante, toque mínimo de 48px
+   (56px no Jogar agora), texto de leitura nunca abaixo de 14px e
+   metadado em 13px, como manda a Regra de Layout. Desktop intacto;
+   nenhuma regra da vitrine de Desafios foi tocada. */
+.qv-home-headline { font-size:1.75rem; line-height:1.08; font-weight:800;
+  letter-spacing:-.01em; color:var(--qv-cream); }
+@media (min-width:640px){ .qv-home-headline{ font-size:3.5rem; line-height:1.02; } }
+@media (max-width:639px){
+  .qv-home .qv-headline-sm { font-size:1.5rem; }
+  .qv-home .qv-section { padding:2rem 1rem; }
+  .qv-home .qv-xp-badge { padding:.25rem .5rem; }
+  .qv-return-band { padding:.75rem; gap:.75rem; border-radius:1rem; }
+  .qv-btn-return { min-height:3rem; padding:.5rem 1.25rem; font-size:.9375rem; }
+  .qv-trail-dot { width:1.5rem; height:1.5rem; font-size:.8125rem; }
+  .qv-btn-play { min-height:3.5rem; padding:.5rem 1.25rem; gap:.75rem;
+    font-size:1.25rem; width:auto; }
+  .qv-btn-play-icon { width:2.5rem; height:2.5rem; font-size:1rem; }
+  .qv-mode-tile { min-height:7rem; padding:.75rem; border-radius:1rem; }
+  .qv-bottom-nav { padding:.25rem .75rem calc(.25rem + env(safe-area-inset-bottom, 0px)); }
+  .qv-bottom-nav-item { min-height:3rem; min-width:3.5rem; padding:.25rem .5rem; gap:.125rem; }
+}

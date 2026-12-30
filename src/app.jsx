@@ -3336,13 +3336,13 @@ async function shareResult() {
   const playerName = (user && user.displayName) || name.trim() || "Convidado";
   const modeTiles = [
     { id: "sala", num: "01", title: "Arena", promise: "Duelo ao vivo com a família, cada um no seu celular.",
-      icon: (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7" aria-hidden="true"><path d="M4 4l11 11M20 4L9 15M14 14l3 3M7 14l-3 3M17.5 13.5L20 16M6.5 13.5L4 16" /></svg>) },
+      icon: (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true"><path d="M4 4l11 11M20 4L9 15M14 14l3 3M7 14l-3 3M17.5 13.5L20 16M6.5 13.5L4 16" /></svg>) },
     { id: "solo", num: "02", title: "Treino", promise: "Perguntas no seu ritmo, sem pressa.",
-      icon: (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7" aria-hidden="true"><path d="M12 6c-1.5-1.6-4-2.4-7-2.4v14c3 0 5.5.8 7 2.4 1.5-1.6 4-2.4 7-2.4v-14c-3 0-5.5.8-7 2.4zM12 6v14" /><circle cx="12" cy="11" r="2.2" /></svg>) },
+      icon: (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true"><path d="M12 6c-1.5-1.6-4-2.4-7-2.4v14c3 0 5.5.8 7 2.4 1.5-1.6 4-2.4 7-2.4v-14c-3 0-5.5.8-7 2.4zM12 6v14" /><circle cx="12" cy="11" r="2.2" /></svg>) },
     { id: "marathon", num: "03", title: "Maratona", promise: "Um aparelho, todo mundo junto, casa a casa.",
-      icon: (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7" aria-hidden="true"><path d="M5 21V4m0 1h11l-2.5 3.5L16 12H5" /></svg>) },
+      icon: (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true"><path d="M5 21V4m0 1h11l-2.5 3.5L16 12H5" /></svg>) },
     { id: "challenges", num: "04", title: "Desafios", promise: "Lançamentos exclusivos e ranking de recorde.",
-      icon: (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 5H4a3 3 0 0 0 3.2 3M17 5h3a3 3 0 0 1-3.2 3M12 14v3m-3.5 3h7M9.5 20l.7-3h3.6l.7 3" /></svg>) },
+      icon: (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 5H4a3 3 0 0 0 3.2 3M17 5h3a3 3 0 0 1-3.2 3M12 14v3m-3.5 3h7M9.5 20l.7-3h3.6l.7 3" /></svg>) },
   ];
   const goThemes = () => {
     const el = document.getElementById("temas");
@@ -3440,36 +3440,36 @@ async function shareResult() {
     { title: "História de Cantores", type: "Site • Música brasileira", text: "Vinicius, Chico, Caetano e Toquinho: fases, discografias e vídeos.", url: "https://thiagoogestor.github.io/historiadecantores/", img: COVER("photo-1470225620780-dba8ba36b745"), gradient: "from-purple-600 via-violet-800 to-slate-950" },
   ];
   return (
-    <div className="bg-[#050814] pb-24 text-white lg:pb-28">
+    <div className="qv-home bg-[#050814] pb-24 text-white lg:pb-28">
       {errorMsg && <div role="alert" className="m-4 rounded-xl border border-rose-400/50 bg-rose-500/15 px-4 py-3 text-sm text-rose-100">{errorMsg}</div>}
 
       {/* 👤 Topo do jogador: nome, nível e progresso de XP reais da
           jornada (sem moeda nem gema inventada) + conta. No desktop, a
           navegação de seções continua logo abaixo, como antes. */}
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#050814]/90 backdrop-blur">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 py-2 sm:gap-3 sm:px-6 sm:py-3 lg:px-8">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             {user && user.photoURL ? (
-              <img src={user.photoURL} alt="" className="h-11 w-11 shrink-0 rounded-full ring-1 ring-[rgba(242,192,120,.55)]" />
+              <img src={user.photoURL} alt="" className="h-9 w-9 shrink-0 rounded-full ring-1 ring-[rgba(242,192,120,.55)] sm:h-11 sm:w-11" />
             ) : (
-              <img src="assets/emblema-quizverso.svg" alt="" aria-hidden="true" className="h-11 w-11 shrink-0 rounded-full ring-1 ring-[rgba(242,192,120,.55)]" />
+              <img src="assets/emblema-quizverso.svg" alt="" aria-hidden="true" className="h-9 w-9 shrink-0 rounded-full ring-1 ring-[rgba(242,192,120,.55)] sm:h-11 sm:w-11" />
             )}
             <div className="min-w-0 flex-1 sm:max-w-xs">
               <p className="flex flex-wrap items-baseline gap-x-2">
-                <span className="max-w-[10rem] truncate font-extrabold text-[#fdf3e3] sm:max-w-[14rem]">{playerName}</span>
+                <span className="max-w-[8rem] truncate text-[15px] font-extrabold text-[#fdf3e3] sm:max-w-[14rem] sm:text-base">{playerName}</span>
                 <span className="qv-xp-badge">Nível {lvl.level}</span>
               </p>
-              <div className="qv-progress mt-2" role="progressbar" aria-label={`Progresso para o nível ${lvl.level + 1}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={lvl.pct}>
+              <div className="qv-progress mt-1 sm:mt-2" role="progressbar" aria-label={`Progresso para o nível ${lvl.level + 1}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={lvl.pct}>
                 <div className="qv-progress-fill" style={{ width: lvl.pct + "%" }} />
               </div>
-              <p className="qv-meta qv-num mt-1">{lvl.inLevel.toLocaleString("pt-BR")} / {(lvl.inLevel + lvl.toNext).toLocaleString("pt-BR")} XP • faltam {lvl.toNext.toLocaleString("pt-BR")} XP para o nível {lvl.level + 1}</p>
+              <p className="qv-meta qv-num mt-1 truncate">{lvl.inLevel.toLocaleString("pt-BR")} / {(lvl.inLevel + lvl.toNext).toLocaleString("pt-BR")} XP • faltam {lvl.toNext.toLocaleString("pt-BR")} XP para o nível {lvl.level + 1}</p>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {authReady && user ? (
-              <button type="button" onClick={signOutGoogle} className="qv-btn qv-btn-tertiary qv-btn-sm">Sair da conta</button>
+              <button type="button" onClick={signOutGoogle} className="qv-btn qv-btn-tertiary qv-btn-sm px-2 sm:px-5"><span className="sm:hidden">Sair</span><span className="hidden sm:inline">Sair da conta</span></button>
             ) : authReady ? (
-              <button type="button" onClick={signInGoogle} className="qv-btn qv-btn-secondary qv-btn-sm">Entrar com Google</button>
+              <button type="button" onClick={signInGoogle} className="qv-btn qv-btn-secondary qv-btn-sm px-3 sm:px-5"><span className="sm:hidden">Google</span><span className="hidden sm:inline">Entrar com Google</span></button>
             ) : (
               <span className="qv-meta">Verificando login…</span>
             )}
@@ -3488,35 +3488,36 @@ async function shareResult() {
       {/* 🎁 Recompensa de retorno: trilha gentil de 7 dias, uma vez por
           dia (America/Sao_Paulo). Faltar recomeça a trilha, sem perder
           nada — a regra fica escrita na própria faixa. */}
-      <section aria-label="Recompensa de retorno" className="mx-auto w-full max-w-6xl px-4 pt-4 sm:px-6 lg:px-8">
+      <section aria-label="Recompensa de retorno" className="mx-auto w-full max-w-6xl px-4 pt-3 sm:px-6 sm:pt-4 lg:px-8">
         <div className="qv-return-band">
-          <div className="min-w-0">
-            <p className="font-extrabold text-[#fdf3e3]">Recompensa de retorno <span className="qv-num" style={{ color: "var(--qv-warm)" }}>+{retorno.xp} XP hoje</span></p>
-            <p className="mt-1 text-sm leading-relaxed text-white/70">
+          <div className="w-full min-w-0">
+            <div className="flex items-center justify-between gap-3">
+              <p className="min-w-0 text-[15px] font-extrabold text-[#fdf3e3] sm:text-base">Recompensa de retorno <span className="qv-num" style={{ color: "var(--qv-warm)" }}>+{retorno.xp} XP hoje</span></p>
+              <button type="button" onClick={claimDailyReturn} disabled={retorno.claimedToday}
+                aria-label={retorno.claimedToday ? "Recompensa de retorno já resgatada hoje" : `Resgatar recompensa de retorno de ${retorno.xp} XP`}
+                className="qv-btn qv-btn-return shrink-0">
+                {retorno.claimedToday ? "Resgatado ✓" : "Resgatar"}
+              </button>
+            </div>
+            <p className="mt-1 text-sm leading-snug text-white/70">
               {retorno.claimedToday
                 ? "Resgatada hoje. Volte amanhã para o próximo dia da trilha."
-                : "Volte todos os dias e a trilha avança. Se faltar um dia, ela recomeça do Dia 1 — sem perder XP nem nível."}
+                : "Volte todo dia e a trilha avança. Faltar recomeça do Dia 1, sem perder XP nem nível."}
             </p>
-            <ol className="mt-3 flex flex-wrap items-start gap-x-3 gap-y-2" aria-label={`Trilha de retorno: você está no Dia ${retorno.position} de 7`}>
+            <ol className="mt-2 flex items-start justify-between gap-1 sm:mt-3 sm:justify-start sm:gap-x-3" aria-label={`Trilha de retorno: você está no Dia ${retorno.position} de 7`}>
               {DAILY_RETURN_XP.map((xp, di) => {
                 const day = di + 1;
                 const done = day < retorno.position || (day === retorno.position && retorno.claimedToday);
                 const today = day === retorno.position && !retorno.claimedToday;
                 return (
-                  <li key={day} className="flex w-10 flex-col items-center gap-1 text-center" aria-current={today ? "step" : undefined}>
+                  <li key={day} className="flex w-9 flex-col items-center gap-1 text-center sm:w-10" aria-current={today ? "step" : undefined} aria-label={`Dia ${day}: ${xp} XP${done ? ", feito" : today ? ", hoje" : ""}`}>
                     <span className={`qv-trail-dot ${done ? "qv-trail-done" : today ? "qv-trail-today" : ""}`} aria-hidden="true">{done ? "✓" : day}</span>
-                    <span className={`text-[13px] font-bold leading-tight ${today ? "text-[#fdf3e3]" : "text-white/55"}`}>Dia {day}</span>
-                    <span className="qv-num text-[13px] leading-tight text-white/45">{xp} XP</span>
+                    <span className={`qv-num text-[13px] font-bold leading-tight ${today ? "text-[#fdf3e3]" : "text-white/55"}`}>{xp} XP</span>
                   </li>
                 );
               })}
             </ol>
           </div>
-          <button type="button" onClick={claimDailyReturn} disabled={retorno.claimedToday}
-            aria-label={retorno.claimedToday ? "Recompensa de retorno já resgatada hoje" : `Resgatar recompensa de retorno de ${retorno.xp} XP`}
-            className="qv-btn qv-btn-return shrink-0">
-            {retorno.claimedToday ? "Resgatado ✓" : "Resgatar"}
-          </button>
         </div>
       </section>
 
@@ -3525,39 +3526,41 @@ async function shareResult() {
       <section id="inicio" className="relative w-full scroll-mt-24 overflow-hidden bg-[#050814]">
         <img src="assets/hero-horizonte.svg" alt="" className="absolute inset-0 h-full w-full object-cover object-center" loading="eager" fetchpriority="high" />
         <div className="absolute inset-0 bg-gradient-to-b from-[#050814]/70 via-[#050814]/30 to-[#050814]" aria-hidden="true" />
-        <div className="relative z-[1] mx-auto flex w-full max-w-6xl flex-col items-center px-4 pb-14 pt-10 text-center sm:px-6 sm:pt-14 lg:px-8">
-          <img src="assets/logo-quizverso.svg" alt="QuizVerso — os dois cachorros mascotes olhando para as perguntas" className="w-full max-w-xs drop-shadow-2xl sm:max-w-md" />
-          <h1 className="qv-headline mt-8 drop-shadow-lg">Perguntas rápidas.<br />Família inteira jogando.</h1>
-          <p className="mt-3 text-base font-semibold text-white/90 drop-shadow">Quiz multiplayer • Grátis para jogar • Sem conta para entrar</p>
-          <button type="button" onClick={() => openRoom(false)} aria-label="Jogar agora criando uma sala" className="qv-btn-play mt-8">
-            <span className="qv-btn-play-icon" aria-hidden="true">▶</span>
-            <span>Jogar agora</span>
-          </button>
-          <button type="button" onClick={() => openRoom(true)} className="qv-btn qv-btn-tertiary mt-2 text-white/85">
-            Entrar com código
-          </button>
+        <div className="relative z-[1] mx-auto flex w-full max-w-6xl flex-col items-center px-4 pb-4 pt-4 text-center sm:px-6 sm:pb-14 sm:pt-14 lg:px-8">
+          <img src="assets/logo-quizverso.svg" alt="QuizVerso — os dois cachorros mascotes olhando para as perguntas" className="w-full max-w-[9rem] drop-shadow-2xl sm:max-w-md" />
+          <h1 className="qv-home-headline mt-3 drop-shadow-lg sm:mt-8">Perguntas rápidas.<br />Família inteira jogando.</h1>
+          <p className="mt-2 text-sm font-semibold text-white/90 drop-shadow sm:mt-3 sm:text-base">Quiz multiplayer • Grátis • Sem conta para entrar</p>
+          <div className="mt-4 flex w-full max-w-md items-center justify-center gap-2 sm:mt-8 sm:flex-col sm:gap-0">
+            <button type="button" onClick={() => openRoom(false)} aria-label="Jogar agora criando uma sala" className="qv-btn-play min-w-0 flex-1 sm:flex-none">
+              <span className="qv-btn-play-icon" aria-hidden="true">▶</span>
+              <span>Jogar agora</span>
+            </button>
+            <button type="button" onClick={() => openRoom(true)} aria-label="Entrar com código" className="qv-btn qv-btn-tertiary shrink-0 px-2 text-sm text-white/85 sm:mt-2 sm:text-base">
+              <span className="sm:hidden">Código</span><span className="hidden sm:inline">Entrar com código</span>
+            </button>
+          </div>
           {featured ? (
-            <p className="mt-4 text-sm text-white/75">
+            <p className="mt-4 hidden text-sm text-white/75 sm:block">
               <span className="qv-badge mr-2 bg-red-600 text-white">Quiz em Destaque</span>
               Hoje: <strong className="text-white">{featured.title.replace(/^Desafio /, "")}</strong> • {featured.count} perguntas • {featured.ageLabel}
               {featuredBest > 0 && <span className="font-bold text-amber-200"> • Recorde: {featuredBest} pts</span>}{" "}
               <button type="button" onClick={() => { openLocalMode("challenges"); setSelectedChallenge(featured); }} className="font-bold text-white underline hover:opacity-80">Ver o desafio</button>
             </p>
           ) : (
-            <p className="mt-4 text-sm text-white/75">
+            <p className="mt-4 hidden text-sm text-white/75 sm:block">
               <span className="qv-badge mr-2 bg-red-600 text-white">Em breve</span>
               Novos desafios estão a caminho, com ranking de recorde.{" "}
               <button type="button" onClick={() => openLocalMode("challenges")} className="font-bold text-white underline hover:opacity-80">Ver a vitrine</button>
             </p>
           )}
-          <p className="qv-meta qv-num mt-3">{entries.length} temas • {entries.reduce((s, [, q]) => s + q.questions.length, 0).toLocaleString("pt-BR")} perguntas • acertar rápido vale até 1.000 pts</p>
+          <p className="qv-meta qv-num mt-3 hidden sm:block">{entries.length} temas • {entries.reduce((s, [, q]) => s + q.questions.length, 0).toLocaleString("pt-BR")} perguntas • acertar rápido vale até 1.000 pts</p>
         </div>
       </section>
 
       {/* 🎮 Modos 01-04 em grade 2x2: entrada rápida para cada destino.
           O detalhe editorial de cada modo continua abaixo, em #modos. */}
-      <section aria-label="Modos de jogo" className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-2 gap-3 sm:gap-4">
+      <section aria-label="Modos de jogo" className="mx-auto w-full max-w-6xl px-4 pt-3 sm:px-6 sm:pt-0 lg:px-8">
+        <div className="grid grid-cols-2 gap-2 sm:gap-4">
           {modeTiles.map((m) => (
             <button key={m.id} type="button" onClick={() => openMode(m.id)} aria-label={`Entrar no modo ${m.title}`}
               className="qv-mode-tile">
@@ -3565,9 +3568,9 @@ async function shareResult() {
                 <span className="qv-num text-sm font-extrabold tracking-widest" style={{ color: "var(--qv-warm)" }} aria-hidden="true">{m.num}</span>
                 <span style={{ color: "var(--qv-warm)" }}>{m.icon}</span>
               </span>
-              <span className="mt-3 block text-xl font-extrabold leading-tight text-[#fdf3e3] sm:text-2xl">{m.title}</span>
+              <span className="mt-2 block text-lg font-extrabold leading-tight text-[#fdf3e3] sm:mt-3 sm:text-2xl">{m.title}</span>
               <span className="mt-1 block text-sm leading-snug text-white/70">{m.promise}</span>
-              <span className="mt-3 block text-right font-extrabold" style={{ color: "var(--qv-warm)" }} aria-hidden="true">→</span>
+              <span className="mt-3 hidden text-right font-extrabold sm:block" style={{ color: "var(--qv-warm)" }} aria-hidden="true">→</span>
             </button>
           ))}
         </div>
@@ -3876,19 +3879,19 @@ async function shareResult() {
           a navegação de seções do desktop continua no topo. */}
       <nav className="qv-bottom-nav" aria-label="Navegação principal">
         <button type="button" onClick={openProfile} className="qv-bottom-nav-item">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M15.5 8.5l-2 5-5 2 2-5z" /></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M15.5 8.5l-2 5-5 2 2-5z" /></svg>
           <span>Jornada</span>
         </button>
         <button type="button" onClick={() => openNews()} className="qv-bottom-nav-item">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6" aria-hidden="true"><path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 3h-15zM10 21a2.2 2.2 0 0 0 4 0" /></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true"><path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 3h-15zM10 21a2.2 2.2 0 0 0 4 0" /></svg>
           <span>Novidades</span>
         </button>
         <button type="button" onClick={goThemes} className="qv-bottom-nav-item">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19a2 2 0 0 1 2-2h13" /></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19a2 2 0 0 1 2-2h13" /></svg>
           <span>Temas</span>
         </button>
         <button type="button" onClick={openProfile} className="qv-bottom-nav-item">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6" aria-hidden="true"><circle cx="12" cy="8" r="3.6" /><path d="M5 20c1.4-3.2 4-4.8 7-4.8s5.6 1.6 7 4.8" /></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true"><circle cx="12" cy="8" r="3.6" /><path d="M5 20c1.4-3.2 4-4.8 7-4.8s5.6 1.6 7 4.8" /></svg>
           <span>Perfil</span>
         </button>
       </nav>
