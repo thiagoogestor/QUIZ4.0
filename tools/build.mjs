@@ -1,0 +1,66 @@
+// Build local do QuizVerso (30/12/2026): o celular não compila nada.
+//
+// O que ele faz, nesta ordem:
+//   1. Compila src/app.jsx (JSX -> JS) com o Babel e minifica,
+//      gerando assets/app.js.
+//   2. Gera assets/tailwind.css só com as classes usadas.
+//   3. Carimba o selo de versão (?v=...) no index.html a partir do
+//      conteúdo dos arquivos, para o navegador não misturar versão
+//      velha com nova depois de publicar.
+//
+// Uso: npm install (uma vez) e depois npm run build.
+// Publique sempre index.html + assets/ + src/ da mesma leva.
+import { createRequire } from "node:module";
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const Babel = require("@babel/standalone");
+const { minify } = require("terser");
+
+// 1. JSX -> JS compilado + minificado
+const source = readFileSync(join(root, "src/app.jsx"), "utf8");
+const compiled = Babel.transform(source, {
+  presets: [["react", { runtime: "classic" }]],
+  filename: "app.jsx",
+}).code;
+const banner =
+  "// QuizVerso — app compilado no build local a partir de src/app.jsx.\n" +
+  "// Não editar este arquivo na mão: edite a fonte e rode npm run build.\n";
+const minified = await minify(compiled, { compress: true, mangle: true });
+if (!minified.code) throw new Error("minificação falhou");
+writeFileSync(join(root, "assets/app.js"), banner + minified.code + "\n");
+
+// 2. Tailwind estático
+execFileSync(
+  join(root, "node_modules/.bin/tailwindcss"),
+  [
+    "-c", "tools/tailwind.config.cjs",
+    "-i", "src/tailwind-input.css",
+    "-o", "assets/tailwind.css",
+    "--minify",
+  ],
+  { cwd: root, stdio: "inherit" }
+);
+
+// 3. Selo de versão no index.html
+const hash = createHash("sha256");
+for (const file of ["assets/app.js", "assets/tailwind.css", "assets/app.css", "assets/data-quizzes.js"]) {
+  hash.update(readFileSync(join(root, file)));
+}
+const version = hash.digest("hex").slice(0, 10);
+const indexPath = join(root, "index.html");
+const index = readFileSync(indexPath, "utf8").replace(
+  /(assets\/(?:tailwind\.css|app\.css|data-quizzes\.js|app\.js))\?v=[^"]+/g,
+  `$1?v=${version}`
+);
+writeFileSync(indexPath, index);
+
+for (const file of ["index.html", "assets/tailwind.css", "assets/app.css", "assets/data-quizzes.js", "assets/app.js"]) {
+  console.log(file, statSync(join(root, file)).size, "bytes");
+}
+console.log("selo de versão:", version);

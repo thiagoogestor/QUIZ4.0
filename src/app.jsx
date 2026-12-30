@@ -1,0 +1,4639 @@
+// QuizVerso — código-fonte do app (JSX).
+//
+// Desde 30/12/2026 o jogo não é mais um arquivo único e o celular não
+// compila nada: este arquivo é a FONTE. O que o jogador baixa é
+// assets/app.js, já compilado (Babel) e minificado pelo build local.
+// Os temas/perguntas ficam em assets/data-quizzes.js (const QUIZZES,
+// carregado antes deste app) e os estilos em assets/app.css +
+// assets/tailwind.css (gerado das classes usadas aqui).
+//
+// Para editar: mude este arquivo (ou data-quizzes.js / app.css),
+// rode `npm install` uma vez e `npm run build`, confira o jogo
+// localmente e publique index.html + assets/ + src/ juntos.
+// Nunca edite assets/app.js ou assets/tailwind.css na mão: são gerados.
+
+      const { useState, useRef, useEffect } = React;
+
+      // 🔧 COLE SUA CONFIG DO FIREBASE AQUI
+      const firebaseConfig = {
+  apiKey: "AIzaSyBu2s6DU9d-hc5HTqSuyYLV6Ut0oOwRIls",
+  authDomain: "quizmultijogador.firebaseapp.com",
+  databaseURL: "https://quizmultijogador-default-rtdb.firebaseio.com",
+  projectId: "quizmultijogador",
+  storageBucket: "quizmultijogador.firebasestorage.app",
+  messagingSenderId: "245519129065",
+  appId: "1:245519129065:web:95727cf109edad07f29378",
+  measurementId: "G-0BRETH5CW3"
+};
+      firebase.initializeApp(firebaseConfig);
+      const db = firebase.database();
+      const auth = firebase.auth();
+      const googleProvider = new firebase.auth.GoogleAuthProvider();
+
+
+      // ✅ Normaliza questões para { q, a, c } e tolera { question, answers, correct }
+      function normalizeQuizData(baseQuiz) {
+        if (!baseQuiz) return null;
+        const qs = (baseQuiz.questions || []).map((item) => {
+          if (typeof item?.q !== "undefined" && Array.isArray(item.a) && typeof item?.c !== "undefined") {
+            return { ...item, why: item.why || item.explanation || null };
+          }
+          return { q: item.question, a: item.answers, c: item.correct, imageUrl: item.imageUrl || null, why: item.why || item.explanation || null };
+        });
+        return { name: baseQuiz.name, questions: qs };
+      }
+
+      function Card({ children, className = "" }) {
+        return <div className={`qv-card text-white p-4 sm:p-6 ${className}`}>{children}</div>;
+      }
+      // Botões nos 3 níveis da Regra de Layout (30/12/2026): primário
+      // branco dominante, secundário de contorno, terciário só texto.
+      function Button({ children, variant = "primary", className = "", ...props }) {
+        const styles = variant === "primary" ? "qv-btn qv-btn-primary qv-btn-block"
+          : variant === "secondary" ? "qv-btn qv-btn-secondary qv-btn-block"
+          : "qv-btn qv-btn-tertiary qv-btn-block";
+        return <button className={`${styles} ${className}`} {...props}>{children}</button>;
+      }
+      function Input({ className = "", ...props }) {
+        return <input className={`block w-full px-4 py-3 rounded-lg bg-white/10 text-white placeholder:text-white/50 border border-white/20 focus:outline-none focus:ring-4 focus:ring-indigo-300 ${className}`} {...props} />;
+      }
+      function Confetti({ count = 80 }) {
+        return (
+          <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden>
+            {Array.from({ length: count }).map((_, i) => {
+              const left = Math.random() * 100;
+              const size = 6 + Math.random() * 8;
+              const delay = Math.random() * 2;
+              const duration = 4 + Math.random() * 3;
+              const hue = Math.floor(Math.random() * 360);
+              const style = { left: `${left}%`, width: `${size}px`, height: `${size}px`, background: `hsl(${hue} 80% 60%)`, animationDelay: `${delay}s`, animationDuration: `${duration}s` };
+              return <span key={i} className="confetti-piece" style={style} />;
+            })}
+          </div>
+        );
+      }
+      function BackdropFX() {
+  return (
+    <div className="pointer-events-none fixed inset-0 -z-10 bg-[#050814]" aria-hidden="true">
+      {/* Horizonte Calmo: brilho contido no horizonte + constelação fina */}
+      <div className="absolute inset-x-0 bottom-0 h-2/3 opacity-60"
+           style={{background: 'radial-gradient(ellipse 90% 55% at 50% 108%, rgba(124,58,237,.28), rgba(34,211,238,.10) 45%, transparent 72%)'}} />
+      <svg className="absolute inset-0 h-full w-full opacity-50" preserveAspectRatio="none" viewBox="0 0 100 100">
+        <polyline points="8,22 20,14 33,20 46,10 60,17 74,9 88,16" fill="none" stroke="rgba(165,243,252,.28)" strokeWidth=".18" />
+        <polyline points="14,38 27,30 41,36 55,27 69,34 83,26" fill="none" stroke="rgba(196,181,253,.20)" strokeWidth=".18" />
+        {[[8,22],[20,14],[33,20],[46,10],[60,17],[74,9],[88,16],[14,38],[27,30],[41,36],[55,27],[69,34],[83,26]].map(([x,y],i)=>(
+          <circle key={i} cx={x} cy={y} r=".45" fill="rgba(255,255,255,.75)" />
+        ))}
+      </svg>
+    </div>
+  );
+}
+
+
+      // ✦ Assinatura da identidade: constelação fina entre seções
+      function ConstellationDivider() {
+        return (
+          <div className="qv-divider py-2" aria-hidden="true">
+            <svg width="150" height="22" viewBox="0 0 150 22" fill="none">
+              <polyline points="4,14 32,6 58,13 84,5 110,12 146,7" stroke="rgba(165,243,252,.45)" strokeWidth="1" />
+              {[[4,14],[32,6],[58,13],[84,5],[110,12],[146,7]].map(([x,y],i)=>(
+                <circle key={i} cx={x} cy={y} r="2" fill={i===3 ? "#67e8f9" : "rgba(255,255,255,.8)"} />
+              ))}
+            </svg>
+          </div>
+        );
+      }
+      // 🌌 Hero contido das páginas de modo (Arena / Treino / Maratona)
+      function ModeHero({ art, eyebrow, title, promise, back, children }) {
+        return (
+          <section className="qv-mode-hero">
+            <img src={art} alt="" className="qv-art" loading="eager" fetchpriority="high" />
+            <div className="qv-shade" aria-hidden="true" />
+            <div className="relative z-[1] mx-auto w-full max-w-6xl px-5 pb-24 pt-6 sm:px-10 sm:pt-8">
+              <div className="flex items-center justify-between gap-3">
+                {back}
+                <img src="assets/logo-quizverso.svg" alt="QuizVerso" className="h-9 w-auto sm:h-10" />
+              </div>
+              <div className="mt-14 max-w-2xl sm:mt-20">
+                <p className="qv-ed-eyebrow">{eyebrow}</p>
+                <h1 className="qv-headline mt-4 drop-shadow-lg">{title}</h1>
+                <p className="mt-4 max-w-xl text-base leading-relaxed text-[#fdf3e3]/90 drop-shadow sm:text-lg">{promise}</p>
+                {children}
+              </div>
+            </div>
+          </section>
+        );
+      }
+
+      // ⏱️ Tempo por pergunta e pontuação por velocidade (500 a 1000 pts + bônus de sequência)
+      const QUESTION_MS = 15000;
+      // 🔷 Formas/cores próprias do QuizVerso para responder pela forma
+      const SHAPES = [
+        { icon: "▲", label: "Triângulo", chip: "bg-rose-500" },
+        { icon: "◆", label: "Losango", chip: "bg-amber-500" },
+        { icon: "●", label: "Círculo", chip: "bg-sky-500" },
+        { icon: "■", label: "Quadrado", chip: "bg-emerald-500" },
+        { icon: "⬟", label: "Pentágono", chip: "bg-violet-500" },
+        { icon: "⬢", label: "Hexágono", chip: "bg-orange-500" },
+      ];
+      const TEAMS = {
+        azul: { label: "Time Azul", dot: "bg-sky-400", text: "text-sky-300", ring: "border-sky-400 bg-sky-500/20" },
+        verde: { label: "Time Verde", dot: "bg-emerald-400", text: "text-emerald-300", ring: "border-emerald-400 bg-emerald-500/20" },
+      };
+
+      // 🏆 Desafios: vitrine esvaziada em 29/12/2026 por decisão do Thiago,
+      // preparando a nova arquitetura (lançamentos exclusivos com janela de
+      // 1 mês e ranking de recorde; depois, o quiz entra no modo sala).
+      // Os 6 pacotes curados antigos saíram da vitrine, mas nenhum tema ou
+      // pergunta foi apagado: os temas seguem em Treino, Maratona e Arena.
+      // A infraestrutura (card de informações, recorde, abandonar) fica
+      // pronta para os próximos lançamentos — basta voltar a preencher.
+      const CHALLENGES = [];
+      // Ids dos desafios removidos, só para preservar/migrar os recordes já
+      // salvos dos jogadores (aparelho, leaderboards e espelho). Não são
+      // exibidos em nenhuma tela nem ranking.
+      const LEGACY_CHALLENGE_IDS = ["bichos-8-12", "matematica-8-12", "espaco-10-14", "brasil-10-14", "conhecimentos-gerais", "historia-do-brasil"];
+      // 🏠 HOME nova (catálogo): modos como mundos, com capa própria
+      const HOME_MODES = [
+        { id: "sala", title: "Arena", promise: "Cada um no seu celular, todo mundo na mesma partida.", badge: "Multiplayer • PIN + QR",
+          img: "https://images.unsplash.com/photo-1511895426328-dc8714191300?auto=format&fit=crop&w=1000&q=70", gradient: "from-sky-600 via-indigo-700 to-slate-950" },
+        { id: "solo", title: "Treino", promise: "No seu ritmo, com explicação a cada resposta.", badge: "Solo • sem sala",
+          img: "https://images.unsplash.com/photo-1481627834876-b7833e8f5570?auto=format&fit=crop&w=1000&q=70", gradient: "from-violet-600 via-indigo-700 to-slate-950" },
+        { id: "marathon", title: "Maratona", promise: "Um aparelho, todo mundo junto, tabuleiro de 20 casas.", badge: "Passa e joga",
+          img: "https://images.unsplash.com/photo-1610890716171-6b1bb98ffd09?auto=format&fit=crop&w=1000&q=70", gradient: "from-emerald-600 via-teal-700 to-slate-950" },
+        { id: "challenges", title: "Desafios", promise: "Lançamentos exclusivos com ranking de recorde — novos desafios em breve.", badge: "Em breve",
+          img: "https://images.unsplash.com/photo-1518639192441-8fce0a366e2e?auto=format&fit=crop&w=1000&q=70", gradient: "from-rose-600 via-red-800 to-slate-950" },
+      ];
+      // Capas dos temas: conjunto enxuto de fotos por grupo (sem baixar 69 fotos),
+      // título sobre degradê, no mesmo espírito das capas de Desafios.
+      const COVER = (id) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=640&q=70`;
+      const THEME_COVERS = [
+        { match: /bichos|animais|reino_animal/, img: COVER("photo-1549608276-5786777e6587"), gradient: "from-emerald-600 via-teal-700 to-slate-950" },
+        { match: /dinossauros|franquia_jurassica/, img: COVER("photo-1546182990-dffeafbe841d"), gradient: "from-lime-600 via-emerald-800 to-slate-950" },
+        { match: /espaco|sistema_solar/, img: COVER("photo-1451187580459-43490279c0fa"), gradient: "from-sky-600 via-blue-800 to-slate-950" },
+        { match: /ciencia|invencoes/, img: COVER("photo-1532094349884-543bc11b234d"), gradient: "from-cyan-600 via-sky-800 to-slate-950" },
+        { match: /geografia|bandeiras|paises/, img: COVER("photo-1526772662000-3f88f10405ff"), gradient: "from-teal-600 via-emerald-700 to-slate-950" },
+        { match: /brasil/, img: COVER("photo-1543059080-f9b1272213d5"), gradient: "from-lime-600 via-emerald-700 to-slate-950" },
+        { match: /esportes|desporto/, img: COVER("photo-1579952363873-27f3bade9f55"), gradient: "from-emerald-500 via-green-700 to-slate-950" },
+        { match: /matematica/, img: COVER("photo-1453733190371-0a9bedd82893"), gradient: "from-violet-600 via-indigo-700 to-slate-950" },
+        { match: /historias|literatura|contos/, img: COVER("photo-1512820790803-83ca734da794"), gradient: "from-amber-500 via-orange-700 to-slate-950" },
+        { match: /historia|mitologia|eventos|figuras/, img: COVER("photo-1518709268805-4e9042af9f23"), gradient: "from-slate-600 via-slate-800 to-slate-950" },
+        { match: /corpo|doencas/, img: COVER("photo-1576091160399-112ba8d25d1d"), gradient: "from-rose-500 via-red-700 to-slate-950" },
+        { match: /filmes|games|desenhos|mundo_magico/, img: COVER("photo-1489599849927-2ee91cede3ba"), gradient: "from-fuchsia-600 via-purple-800 to-slate-950" },
+        { match: /musica|musicas|cantores|mpb|capas_de_disco/, img: COVER("photo-1470225620780-dba8ba36b745"), gradient: "from-purple-600 via-violet-800 to-slate-950" },
+        { match: /comida/, img: COVER("photo-1504674900247-0877df9cc836"), gradient: "from-orange-500 via-red-700 to-slate-950" },
+      ];
+      const THEME_COVER_DEFAULT = { img: COVER("photo-1507842217343-583bb7270b66"), gradient: "from-indigo-600 via-slate-800 to-slate-950" };
+      function themeCover(key) {
+        return THEME_COVERS.find((c) => c.match.test(key)) || THEME_COVER_DEFAULT;
+      }
+
+      // 📰 Aba Novidades (30/12/2026): jornal oficial do jogo em feed
+      // cronológico (formato Fortnite adaptado, decisão do Thiago): capa
+      // larga, manchete, tempo relativo + data, resumo curto e botão
+      // principal para o destino anunciado dentro do jogo. Sem reações,
+      // comentários ou seguidores. Matéria abre em página própria dentro
+      // do jogo, com texto completo, botão de ação e relacionadas no fim.
+      // Só fato real, sem número nem data inventados: as datas são as de
+      // entrada de cada novidade (identidade e catálogo auditado em
+      // 28/12/2026; conquistas lendárias e nova arquitetura de Desafios
+      // em 29/12/2026). Para publicar matéria nova, basta acrescentar um
+      // item aqui com destino interno válido (home, jornada, treino ou
+      // desafios) — o feed ordena da mais recente para a mais antiga.
+      const NEWS_POSTS = [
+        {
+          id: "novos-desafios-a-caminho",
+          category: "Desafios",
+          date: "2026-12-29",
+          title: "Novos desafios a caminho, com janela de 1 mês e ranking",
+          summary: "A vitrine de Desafios foi esvaziada para uma nova geração: lançamentos exclusivos, com 1 mês para pontuar no ranking de recorde. Sem data anunciada — e nenhum tema saiu do jogo.",
+          img: HOME_MODES[3].img,
+          gradient: HOME_MODES[3].gradient,
+          imgAlt: "Capa da matéria sobre os novos desafios do QuizVerso",
+          destination: { type: "desafios", label: "Ver a vitrine de Desafios" },
+          body: [
+            { heading: "O que mudou", paragraphs: [
+              "Os desafios antigos saíram da vitrine de Desafios. A aba continua no jogo, em estado de preparação, porque o formato novo é outro: em vez de pacotes fixos sempre abertos, cada desafio vai nascer como um lançamento exclusivo da vitrine.",
+              "Nenhum tema ou pergunta foi apagado nessa troca. Os temas que alimentavam os desafios antigos continuam jogáveis na Arena, no Treino e na Maratona, e os recordes já salvos dos desafios antigos ficam guardados na sua conta e neste aparelho.",
+            ] },
+            { heading: "Como vai funcionar", paragraphs: [
+              "Cada desafio novo terá uma janela de 1 mês para pontuar no ranking de recorde: quem chega cedo, pontua cedo, e o recorde da janela fica registrado. Encerrada a janela, o quiz do desafio entra também no modo sala, para jogar em grupo na Arena, cada um no seu celular.",
+              "Ainda não há data de lançamento anunciada. Quando o primeiro desafio da nova geração chegar, ele aparece na vitrine — e a notícia sai aqui, na aba Novidades, com botão direto para jogar.",
+            ] },
+            { heading: "Enquanto isso", paragraphs: [
+              "Os 69 temas e as 1.380 perguntas seguem jogáveis nos outros modos. Dá para treinar sozinho, reunir a família na Arena ou passar o aparelho de mão em mão na Maratona, e ir enchendo a sua jornada enquanto a vitrine se prepara.",
+            ] },
+          ],
+        },
+        {
+          id: "jornada-missoes-conquistas-lendarias",
+          category: "Sua jornada",
+          date: "2026-12-29",
+          title: "Sua jornada ganhou missões gentis e conquistas lendárias",
+          summary: "Nível e XP, missões que dá para cumprir sozinho, álbum com os 69 temas e uma camada de conquistas lendárias para o longo prazo — sem obrigação diária e sem punição por faltar.",
+          img: "assets/treino-horizonte.svg",
+          gradient: "from-violet-600 via-indigo-700 to-slate-950",
+          imgAlt: "Arte Horizonte Calmo da matéria sobre a jornada do jogador",
+          destination: { type: "jornada", label: "Abrir Sua jornada" },
+          body: [
+            { heading: "Uma jornada sem cobrança", paragraphs: [
+              "Sua jornada chegou para guardar o caminho de quem joga: nível e XP a cada partida concluída, missões diárias e semanais com resgate de XP, conquistas e um álbum com os 69 temas para ir colecionando os que você já jogou. Faltar um dia não tira nada: a jornada espera por você.",
+              "As missões foram pensadas para caber na vida real. Nenhuma depende de outra pessoa: a missão rotativa do dia gira entre jogar um tema novo, jogar um Treino e concluir 2 partidas hoje — tudo cumprível sozinho, a qualquer hora, no seu ritmo.",
+            ] },
+            { heading: "Conquistas lendárias", paragraphs: [
+              "Para quem joga há muito tempo, entrou uma camada de conquistas lendárias: raras, de longo prazo e com selo próprio na página da jornada. São metas como alcançar o nível 25, jogar os 69 temas do álbum, ter recorde salvo em 50 temas, jogar em 100 dias seguidos, concluir 500 partidas e fazer 3 partidas perfeitas seguidas.",
+              "Elas são um diferencial para grandes jogadores, não uma trava: não bloqueiam missões, XP, nível nem o caminho normal de progresso. Quem está começando não perde nada; quem já joga muito ganha um horizonte distante para mirar.",
+            ] },
+            { heading: "Onde ver a sua", paragraphs: [
+              "A página Sua jornada mostra seu nível, quanto falta para o próximo, as missões de hoje e da semana com o relógio de renovação, suas conquistas e o álbum de temas. A jornada fica salva neste aparelho e, entrando com Google, também na sua conta.",
+            ] },
+          ],
+        },
+        {
+          id: "catalogo-auditado-69-temas",
+          category: "Catálogo",
+          date: "2026-12-28",
+          title: "Catálogo auditado: 69 temas e 1.380 perguntas",
+          summary: "Todos os temas do QuizVerso passaram por auditoria, leva a leva, sem excluir nenhum: são 69 temas numerados de 01 a 69, com 20 perguntas cada, organizados por categoria e com busca.",
+          img: COVER("photo-1507842217343-583bb7270b66"),
+          gradient: "from-indigo-600 via-slate-800 to-slate-950",
+          imgAlt: "Capa da matéria sobre o catálogo auditado de temas do QuizVerso",
+          destination: { type: "treino", label: "Explorar os 69 temas" },
+          body: [
+            { heading: "Auditoria encerrada, nenhum tema excluído", paragraphs: [
+              "O catálogo inteiro do QuizVerso foi auditado tema a tema: respostas marcadas erradas foram corrigidas, perguntas com duas respostas certas foram refeitas, fatos e critérios foram precisados e o português foi revisado. No fim do processo, nenhum tema foi excluído.",
+              "O resultado é o catálogo atual: 69 temas e 1.380 perguntas, com 20 perguntas por tema. Tem tema de história, geografia e bandeiras, ciências, espaço e natureza, esportes, música, cinema e cultura pop, literatura e mitologia, além dos temas para crianças de 8 a 12 e de 10 a 14 anos, com explicação a cada resposta.",
+            ] },
+            { heading: "Achar o tema ficou fácil", paragraphs: [
+              "Cada tema ganhou um número estável no catálogo, de nº 01 a nº 69, e uma categoria principal. Na escolha de tema do Treino dá para filtrar por idade e pesquisar por nome, categoria ou número — sem se preocupar com acento.",
+              "Um limite honesto: nem toda pergunta antiga tem explicação cadastrada ainda. As explicações das perguntas antigas são o próximo passo do trabalho de conteúdo, em levas, sem tirar nenhum tema do ar enquanto isso.",
+            ] },
+            { heading: "Por onde começar", paragraphs: [
+              "Abra o Treino e explore o catálogo no seu ritmo: toque num tema, veja as informações e o seu recorde, e comece. Cada tema jogado entra também no álbum da sua jornada.",
+            ] },
+          ],
+        },
+        {
+          id: "identidade-horizonte-calmo",
+          category: "Bastidores",
+          date: "2026-12-28",
+          title: "Nova identidade: Horizonte Calmo, com os cachorros no horizonte",
+          summary: "O QuizVerso ganhou cara própria: azul-marinho quase preto, constelação fina e os dois cachorros mascotes na colina olhando o horizonte. Refinada, sem espalhafato e sem animação girando.",
+          img: "assets/hero-horizonte.svg",
+          gradient: "from-indigo-700 via-slate-900 to-slate-950",
+          imgAlt: "Arte Horizonte Calmo: os dois cachorros mascotes na colina, sob constelações, olhando ilhas distantes",
+          destination: { type: "home", label: "Ver a nova identidade" },
+          body: [
+            { heading: "Os cachorros viraram mascotes", paragraphs: [
+              "A identidade do QuizVerso nasceu de uma foto de casa: os dois cachorros na colina, olhando o horizonte. Eles viraram os mascotes do jogo e aparecem na logo, no emblema e na arte principal da página inicial, de costas para quem olha, mirando as ilhas distantes dos temas.",
+              "Ao redor deles, o sistema visual é contido: fundo azul-marinho quase preto, branco, roxo e ciano só como acento, e uma constelação fina como assinatura entre as seções. Uma arte por página, com espaço para respirar.",
+            ] },
+            { heading: "Calma também no movimento", paragraphs: [
+              "Horizonte Calmo é regra para toda página nova do jogo — inclusive esta aba Novidades. Nada de animação contínua girando na tela: o movimento fica só no feedback pontual, e quem prefere menos movimento no aparelho é respeitado.",
+              "A ideia é a mesma do jogo: reunir a família em volta das perguntas, sem barulho visual competindo com a partida. A cara nova já está na home, nos modos e na sua jornada.",
+            ] },
+          ],
+        },
+      ];
+      // Feed cronológico: da matéria mais recente para a mais antiga
+      // (empate de data mantém a ordem editorial da lista acima).
+      function sortedNewsPosts() {
+        return NEWS_POSTS.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+      }
+      function newsDateLabel(iso) {
+        const parts = String(iso || "").split("-").map(Number);
+        if (parts.length !== 3 || parts.some((n) => !n)) return "";
+        return new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]))
+          .toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+      }
+      function newsRelativeLabel(iso) {
+        const parts = String(iso || "").split("-").map(Number);
+        if (parts.length !== 3 || parts.some((n) => !n)) return "";
+        let todayParts;
+        try {
+          todayParts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" })
+            .format(new Date()).split("-").map(Number);
+        } catch (e) {
+          const now = new Date();
+          todayParts = [now.getFullYear(), now.getMonth() + 1, now.getDate()];
+        }
+        const days = Math.round((Date.UTC(todayParts[0], todayParts[1] - 1, todayParts[2]) - Date.UTC(parts[0], parts[1] - 1, parts[2])) / 86400000);
+        if (days <= 0) return "hoje";
+        if (days === 1) return "ontem";
+        if (days < 7) return "há " + days + " dias";
+        if (days < 30) { const w = Math.floor(days / 7); return w === 1 ? "há 1 semana" : "há " + w + " semanas"; }
+        if (days < 365) { const m = Math.floor(days / 30); return m <= 1 ? "há 1 mês" : "há " + m + " meses"; }
+        const y = Math.floor(days / 365);
+        return y === 1 ? "há 1 ano" : "há " + y + " anos";
+      }
+      // 🗂️ Categorias de assunto dos 69 temas (uma principal por tema) + número
+      // estável no catálogo (ordem de QUIZZES: nº 01 a 69) + busca sem acento.
+      const THEME_CATEGORY_ORDER = [
+        "História",
+        "Geografia e Bandeiras",
+        "Ciências, Espaço e Natureza",
+        "Invenções, Matemática e Lógica",
+        "Esportes",
+        "Música",
+        "Cinema, TV e Cultura Pop",
+        "Literatura, Mitologia e Cultura",
+        "Conhecimentos Gerais e Curiosidades",
+      ];
+      const THEME_CATEGORIES = {
+        "historia_brasil": "História", "historia_brasil_2": "História",
+        "historia": "História", "historia_mundo_novo": "História",
+        "eventos_historicos": "História", "figuras_historicas": "História",
+        "qual_veio_primeiro_hard_1": "História", "qual_veio_primeiro_hard_2": "História",
+        "geografia 1": "Geografia e Bandeiras", "geografia 2": "Geografia e Bandeiras",
+        "geografia 3": "Geografia e Bandeiras", "geografia 4": "Geografia e Bandeiras",
+        "bandeiras_facil": "Geografia e Bandeiras", "bandeiras_medio": "Geografia e Bandeiras",
+        "bandeiras_dificil": "Geografia e Bandeiras",
+        "kids-geografia-brasil": "Geografia e Bandeiras", "kids8-paises-bandeiras": "Geografia e Bandeiras",
+        "sistema_solar": "Ciências, Espaço e Natureza", "super_animais": "Ciências, Espaço e Natureza",
+        "ciencia": "Ciências, Espaço e Natureza", "corpo_humano": "Ciências, Espaço e Natureza",
+        "reino_animal": "Ciências, Espaço e Natureza", "doencas": "Ciências, Espaço e Natureza",
+        "ciencias_tecnologia_2": "Ciências, Espaço e Natureza",
+        "dinossauros_facil": "Ciências, Espaço e Natureza", "dinossauros_dificil": "Ciências, Espaço e Natureza",
+        "kids-animais-natureza": "Ciências, Espaço e Natureza", "kids-espaco-planetas": "Ciências, Espaço e Natureza",
+        "kids-ciencia-divertida": "Ciências, Espaço e Natureza",
+        "kids8-bichos-brasil": "Ciências, Espaço e Natureza", "kids8-corpo-humano": "Ciências, Espaço e Natureza",
+        "invencoes_hard_1": "Invenções, Matemática e Lógica", "invencoes_hard_2": "Invenções, Matemática e Lógica",
+        "o_intruso_hard_1": "Invenções, Matemática e Lógica", "o_intruso_hard_2": "Invenções, Matemática e Lógica",
+        "kids8-matematica-divertida": "Invenções, Matemática e Lógica",
+        "kids8-invencoes-descobertas": "Invenções, Matemática e Lógica",
+        "desporto": "Esportes", "esportes_2": "Esportes", "kids-esportes": "Esportes",
+        "mpb": "Música", "musica_br": "Música", "cantores_br": "Música",
+        "musica_int": "Música", "cantores_int": "Música", "capas_de_disco": "Música",
+        "artes": "Cinema, TV e Cultura Pop", "filmes": "Cinema, TV e Cultura Pop",
+        "famosos": "Cinema, TV e Cultura Pop", "vencedores_oscar": "Cinema, TV e Cultura Pop",
+        "franquia_jurassica": "Cinema, TV e Cultura Pop", "criancas_mundo_magico": "Cinema, TV e Cultura Pop",
+        "kids-filmes-desenhos-games": "Cinema, TV e Cultura Pop",
+        "citacoes_famosas": "Literatura, Mitologia e Cultura", "ditados_populares": "Literatura, Mitologia e Cultura",
+        "mitologia_hard_1": "Literatura, Mitologia e Cultura", "mitologia_hard_2": "Literatura, Mitologia e Cultura",
+        "literatura_hard_1": "Literatura, Mitologia e Cultura", "literatura_hard_2": "Literatura, Mitologia e Cultura",
+        "kids8-historias-contos": "Literatura, Mitologia e Cultura",
+        "geral": "Conhecimentos Gerais e Curiosidades", "geral2": "Conhecimentos Gerais e Curiosidades",
+        "comida_bebida": "Conhecimentos Gerais e Curiosidades", "marcas": "Conhecimentos Gerais e Curiosidades",
+        "2025_acontecimentos": "Conhecimentos Gerais e Curiosidades",
+        "curiosidades_hard": "Conhecimentos Gerais e Curiosidades", "curiosidades_expert": "Conhecimentos Gerais e Curiosidades",
+        "criancas_pequeno_curioso": "Conhecimentos Gerais e Curiosidades",
+        "aniversario_vitoria": "Conhecimentos Gerais e Curiosidades",
+      };
+      const THEME_KEYS = Object.keys(QUIZZES);
+      function themeNumber(key) { return THEME_KEYS.indexOf(key) + 1; }
+      function themeNumberLabel(key) { return "nº " + String(themeNumber(key)).padStart(2, "0"); }
+      function themeCategory(key) { return THEME_CATEGORIES[key] || "Conhecimentos Gerais e Curiosidades"; }
+      function normalizeSearchText(text) {
+        return String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+      }
+      function themeMatchesSearch(key, quiz, query) {
+        const q = normalizeSearchText(query).replace(/^(n[ºo.]?|#)\s*/, "");
+        if (!q) return true;
+        if (/^\d+$/.test(q)) return themeNumber(key) === parseInt(q, 10);
+        // Busca igual ao nome de uma categoria (atalho da home) filtra só ela:
+        if (THEME_CATEGORY_ORDER.some((label) => normalizeSearchText(label) === q)) {
+          return normalizeSearchText(themeCategory(key)) === q;
+        }
+        const haystack = normalizeSearchText(quiz.name + " " + themeCategory(key) + " " + key.replace(/[_-]+/g, " "));
+        return q.split(/\s+/).every((token) => haystack.includes(token));
+      }
+      function groupThemesByCategory(entries) {
+        return THEME_CATEGORY_ORDER
+          .map((label) => ({ label, items: entries.filter(([key]) => themeCategory(key) === label) }))
+          .filter((group) => group.items.length > 0);
+      }
+      // Destaque do dia: mesma regra na home e na vitrine de Desafios
+      function featuredChallengeOfDay() {
+        if (!CHALLENGES.length) return null; // vitrine vazia: sem destaque do dia
+        return CHALLENGES[Math.floor(Date.now() / 86400000) % CHALLENGES.length];
+      }
+      const MARATHON_COLORS = ["bg-rose-500", "bg-sky-500", "bg-emerald-500", "bg-amber-500", "bg-violet-500", "bg-orange-500", "bg-cyan-500", "bg-pink-500"];
+      function shuffleCopy(arr) {
+        const a = arr.slice();
+        for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; }
+        return a;
+      }
+      // 🏁 Categorias da Maratona: o bolo mistura as perguntas de TODOS os jogos da faixa
+      const MARATHON_CATEGORIES = [
+        { id: "geral", label: "Geral", emoji: "🌎", desc: "Perguntas de todos os jogos gerais, misturadas e sorteadas." },
+        { id: "8-12", label: "8 a 12 anos", emoji: "🧒", desc: "Perguntas de todos os jogos para 8 a 12 anos, misturadas e sorteadas." },
+        { id: "10-14", label: "10 a 14 anos", emoji: "🧒", desc: "Perguntas de todos os jogos para 10 a 14 anos, misturadas e sorteadas." },
+      ];
+      function marathonPool(category) {
+        const entries = Object.entries(QUIZZES).filter(([, q]) => category === "geral" ? !q.age : q.age === category);
+        const questions = [];
+        for (const [themeKey, quiz] of entries) {
+          const data = normalizeQuizData(quiz);
+          for (const q of data.questions) questions.push({ ...q, themeKey, themeName: data.name });
+        }
+        return { themes: entries.length, questions };
+      }
+      function loadLocalJSON(key, fallback) {
+        try { const v = JSON.parse(localStorage.getItem(key) || "null"); return v == null ? fallback : v; } catch (e) { return fallback; }
+      }
+      function saveLocalJSON(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} }
+
+      function roomLink(code){ return window.location.origin + window.location.pathname + "?sala=" + encodeURIComponent(code); }
+      // 📊 Medição GA4 do funil: só comportamento agregado (modo/tema/acertos),
+      // nunca nome, e-mail, código de sala ou outro dado pessoal. Se a tag
+      // estiver bloqueada ou falhar, o jogo segue igual.
+      function trackEvent(name, params) {
+        try {
+          if (typeof window.gtag === "function") window.gtag("event", name, params || {});
+        } catch (e) {}
+      }
+      function analyticsMode(kind) {
+        return kind === "solo" ? "treino" : kind === "marathon" ? "maratona" : "desafios";
+      }
+
+      // 🌱 Progressão leve (Bancada Mestra, passo 2): nível/XP, missões gentis,
+      // conquistas, álbum de temas e sequência de dias sem punição. Fica no
+      // aparelho e, logado com Google, espelha em users/{uid}/profile.
+      // Regra declarada ao jogador: concluir partida = 50 XP + 5 XP por
+      // acerto (teto de 100 XP de acertos); curva progressiva de níveis
+      // (29/12/2026): nível 1→2 pede 150 XP e cada nível seguinte pede
+      // 100 XP a mais que o anterior (250, 350, 450, ...); missão diária
+      // resgatada = 30 XP, semanal = 80 XP. Sem sorte, sem pagar para ganhar.
+      // Conversão sem perda: quem já jogava mantém o XP total e o nível
+      // atual vira piso (ninguém desce de nível na troca da regra).
+      const PROFILE_KEY = "quizverso_profile_v1";
+      // 🕐 Período das missões em America/Sao_Paulo (29/12/2026): dia e semana
+      // (segunda a domingo) viram no horário de São Paulo para todo mundo, e o
+      // relógio da jornada conta até essa mesma virada. As chaves continuam
+      // "AAAA-MM-DD" — para quem já jogava no fuso de São Paulo nada muda;
+      // claims, progresso, XP e sequência salvos ficam intactos.
+      function saoPauloParts(d) {
+        const x = d ? new Date(d) : new Date();
+        try {
+          const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(x);
+          const get = (t) => Number((parts.find((p) => p.type === t) || {}).value);
+          return { year: get("year"), month: get("month"), day: get("day"), hour: get("hour") % 24, minute: get("minute"), second: get("second") };
+        } catch (e) {
+          return { year: x.getFullYear(), month: x.getMonth() + 1, day: x.getDate(), hour: x.getHours(), minute: x.getMinutes(), second: x.getSeconds() };
+        }
+      }
+      function dayKeyFromParts(y, m, d) {
+        return y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+      }
+      function profileDayKey(d) {
+        const p = saoPauloParts(d);
+        return dayKeyFromParts(p.year, p.month, p.day);
+      }
+      function profileShiftDay(key, delta) {
+        const [y, m, d] = String(key).split("-").map(Number);
+        const x = new Date(Date.UTC(y, m - 1, d + delta));
+        return dayKeyFromParts(x.getUTCFullYear(), x.getUTCMonth() + 1, x.getUTCDate());
+      }
+      function profileWeekKey(d) {
+        const today = profileDayKey(d);
+        const [y, m, dd] = today.split("-").map(Number);
+        const day = (new Date(Date.UTC(y, m - 1, dd)).getUTCDay() + 6) % 7; // segunda = 0
+        return profileShiftDay(today, -day);
+      }
+      // Instante (ms) da meia-noite de São Paulo na data de parede y-m-d.
+      function saoPauloMidnightMs(y, m, d) {
+        const wallAsUtc = Date.UTC(y, m - 1, d, 0, 0, 0);
+        const offsetAt = (ms) => {
+          const p = saoPauloParts(new Date(ms));
+          return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000;
+        };
+        let instant = wallAsUtc - offsetAt(wallAsUtc);
+        instant = wallAsUtc - offsetAt(instant); // refina caso o offset mude na virada
+        return instant;
+      }
+      // Quando as missões renovam: diárias na próxima meia-noite de São Paulo;
+      // semanais na próxima segunda-feira 00:00 de São Paulo.
+      function missionExpiryMs(kind, now) {
+        const p = saoPauloParts(now);
+        if (kind === "semana") {
+          const dow = new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay(); // 0=domingo
+          const days = ((8 - dow) % 7) || 7; // até a próxima segunda
+          const x = new Date(Date.UTC(p.year, p.month - 1, p.day + days));
+          return saoPauloMidnightMs(x.getUTCFullYear(), x.getUTCMonth() + 1, x.getUTCDate());
+        }
+        const x = new Date(Date.UTC(p.year, p.month - 1, p.day + 1));
+        return saoPauloMidnightMs(x.getUTCFullYear(), x.getUTCMonth() + 1, x.getUTCDate());
+      }
+      function formatMissionRemaining(ms, withSeconds) {
+        const totalSec = Math.max(0, Math.floor(ms / 1000));
+        const days = Math.floor(totalSec / 86400);
+        const hours = Math.floor((totalSec % 86400) / 3600);
+        const mins = Math.floor((totalSec % 3600) / 60);
+        const secs = totalSec % 60;
+        if (days >= 1) return days + (days === 1 ? " dia" : " dias") + (hours ? " e " + hours + "h" : "");
+        if (hours >= 1) return hours + "h " + String(mins).padStart(2, "0") + "min";
+        if (withSeconds && mins < 10) return mins + "min " + String(secs).padStart(2, "0") + "s";
+        return Math.max(1, mins) + "min";
+      }
+      // 📈 Curva progressiva de níveis (29/12/2026, decisão do Thiago):
+      // sair do nível L custa 150 + 100×(L−1) XP (150, 250, 350, 450, ...).
+      // XP acumulado para alcançar o nível L: 50×(L²−1)
+      // (nível 2 = 150, 3 = 400, 4 = 750, 5 = 1.200, 10 = 4.950, 20 = 19.950).
+      // Antes era 300 XP fixos por nível. Na conversão, o XP total é
+      // preservado e o nível antigo vira piso: se a curva nova colocaria o
+      // jogador abaixo do nível atual, ele mantém o nível atual e só volta
+      // a subir quando o XP alcançar o próximo patamar da curva nova.
+      // O piso viaja em modeCounts["nivel-piso"] porque as regras atuais do
+      // Firebase (users/{uid}/profile, $other fechado) não aceitam campo
+      // novo no perfil — assim o piso sincroniza com a conta sem quebrar a
+      // gravação; levelFloor/levelCurve ficam só no aparelho e são
+      // retirados antes de gravar no servidor (ver profileForServer).
+      function levelThreshold(level) { const l = Math.max(1, Math.floor(level) || 1); return 50 * (l * l - 1); }
+      function levelCost(level) { const l = Math.max(1, Math.floor(level) || 1); return 150 + 100 * (l - 1); }
+      function curveLevel(xp) {
+        const total = Math.max(0, Math.floor(Number(xp) || 0));
+        let level = Math.max(1, Math.floor(Math.sqrt(total / 50 + 1)));
+        while (levelThreshold(level + 1) <= total) level += 1;
+        while (level > 1 && levelThreshold(level) > total) level -= 1;
+        return level;
+      }
+      function legacyLevel(xp) { return Math.floor(Math.max(0, Math.floor(Number(xp) || 0)) / 300) + 1; }
+      function profileConverted(raw) {
+        return !!(raw && typeof raw === "object" && (Number(raw.levelCurve) >= 2 ||
+          (raw.modeCounts && typeof raw.modeCounts === "object" && Number(raw.modeCounts["nivel-piso"]) >= 1)));
+      }
+      function emptyProfile() {
+        return { version: 1, xp: 0, matches: 0, arenaWins: 0, modeCounts: { "nivel-piso": 1 }, playedThemes: {},
+          days: {}, weeks: {}, achievements: {}, claimed: {}, lastPlayedDay: "",
+          streakDays: 0, bestStreakDays: 0, updatedAt: 0, levelFloor: 1, levelCurve: 2 };
+      }
+      function normalizeProfile(raw) {
+        const base = emptyProfile();
+        if (!raw || typeof raw !== "object") return base;
+        const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
+        base.xp = num(raw.xp); base.matches = num(raw.matches); base.arenaWins = num(raw.arenaWins);
+        base.streakDays = num(raw.streakDays); base.bestStreakDays = num(raw.bestStreakDays);
+        base.updatedAt = num(raw.updatedAt);
+        base.lastPlayedDay = typeof raw.lastPlayedDay === "string" ? raw.lastPlayedDay : "";
+        ["modeCounts", "playedThemes", "days", "weeks", "achievements", "claimed"].forEach((k) => {
+          if (raw[k] && typeof raw[k] === "object" && !Array.isArray(raw[k])) base[k] = { ...raw[k] };
+        });
+        // Piso da conversão: perfil já convertido mantém o piso salvo;
+        // perfil antigo (regra dos 300 XP fixos) congela o nível atual
+        // como piso, com o XP total intacto.
+        if (profileConverted(raw)) {
+          base.levelFloor = Math.max(1, num(raw.levelFloor), num(base.modeCounts["nivel-piso"]) || 1);
+        } else {
+          base.levelFloor = legacyLevel(base.xp);
+        }
+        base.levelCurve = 2;
+        base.modeCounts["nivel-piso"] = base.levelFloor;
+        return base;
+      }
+      // O que sobe para users/{uid}/profile: sem os campos locais da curva
+      // (as regras atuais rejeitariam campo novo); o piso vai dentro de
+      // modeCounts["nivel-piso"], que as regras já aceitam.
+      function profileForServer(profile) {
+        const out = { ...profile, updatedAt: Date.now() };
+        delete out.levelFloor;
+        delete out.levelCurve;
+        return out;
+      }
+      function mergeProfiles(a, b) {
+        const x = normalizeProfile(a), y = normalizeProfile(b), out = emptyProfile();
+        out.xp = Math.max(x.xp, y.xp); out.matches = Math.max(x.matches, y.matches);
+        out.arenaWins = Math.max(x.arenaWins, y.arenaWins);
+        out.bestStreakDays = Math.max(x.bestStreakDays, y.bestStreakDays);
+        out.updatedAt = Math.max(x.updatedAt, y.updatedAt);
+        out.lastPlayedDay = x.lastPlayedDay > y.lastPlayedDay ? x.lastPlayedDay : y.lastPlayedDay;
+        out.streakDays = out.lastPlayedDay === x.lastPlayedDay ? x.streakDays : y.streakDays;
+        const mergeNums = (p, q) => { const o = { ...p }; Object.entries(q || {}).forEach(([k, v]) => { o[k] = Math.max(Number(o[k]) || 0, Number(v) || 0); }); return o; };
+        out.modeCounts = mergeNums(x.modeCounts, y.modeCounts);
+        // Sequência atual de perfeitas não funde pelo maior (ressuscitaria
+        // sequência quebrada); vale a do perfil mais recente. O recorde, sim,
+        // funde pelo maior, como os outros contadores.
+        out.modeCounts["perfeitas-seguidas"] = (x.updatedAt >= y.updatedAt ? x : y).modeCounts["perfeitas-seguidas"] || 0;
+        out.playedThemes = mergeNums(x.playedThemes, y.playedThemes);
+        out.achievements = { ...y.achievements, ...x.achievements };
+        Object.entries(y.achievements).forEach(([k, v]) => { if (out.achievements[k] && v) out.achievements[k] = Math.min(out.achievements[k], v); });
+        out.claimed = { ...x.claimed, ...y.claimed };
+        const mergePeriods = (p, q) => {
+          const o = JSON.parse(JSON.stringify(p || {}));
+          Object.entries(q || {}).forEach(([k, v]) => {
+            if (!o[k]) { o[k] = v; return; }
+            Object.entries(v || {}).forEach(([f, val]) => {
+              if (f === "themes" && val && typeof val === "object") o[k].themes = { ...(o[k].themes || {}), ...val };
+              else o[k][f] = Math.max(Number(o[k][f]) || 0, Number(val) || 0);
+            });
+          });
+          return o;
+        };
+        out.days = mergePeriods(x.days, y.days);
+        out.weeks = mergePeriods(x.weeks, y.weeks);
+        // Piso na fusão: os dois convertidos (ou os dois antigos) valem pelo
+        // maior piso. Um lado antigo só manda no piso se tiver mais XP que o
+        // lado convertido (jogou na regra antiga em outro aparelho e não
+        // pode descer); com XP igual ou menor, vale o piso já convertido,
+        // para o piso não crescer sozinho a cada login.
+        const aConv = profileConverted(a), bConv = profileConverted(b);
+        if (aConv && !bConv) out.levelFloor = y.xp > x.xp ? Math.max(x.levelFloor, y.levelFloor) : x.levelFloor;
+        else if (bConv && !aConv) out.levelFloor = x.xp > y.xp ? Math.max(x.levelFloor, y.levelFloor) : y.levelFloor;
+        else out.levelFloor = Math.max(x.levelFloor, y.levelFloor);
+        out.levelCurve = 2;
+        out.modeCounts["nivel-piso"] = out.levelFloor;
+        return out;
+      }
+      function levelInfo(xp, floor) {
+        const total = Math.max(0, Math.floor(Number(xp) || 0));
+        const byCurve = curveLevel(total);
+        const floorLevel = Math.max(1, Math.floor(Number(floor) || 1));
+        const level = Math.max(byCurve, floorLevel);
+        const floored = level > byCurve;
+        const start = levelThreshold(level);
+        const next = levelThreshold(level + 1);
+        // Quem ficou no piso começa o trecho no patamar da regra antiga,
+        // para a barra andar de forma contínua até o próximo nível — mesmo
+        // depois que a curva alcança o piso, sem a barra voltar para trás.
+        const segStart = level === floorLevel && 300 * (level - 1) < start ? 300 * (level - 1) : start;
+        const inLevel = Math.max(0, total - segStart);
+        const segCost = Math.max(1, next - segStart);
+        return { level, inLevel, levelCost: levelCost(level), toNext: next - total,
+          pct: Math.min(100, Math.round((inLevel / segCost) * 100)), floored };
+      }
+      function missionDefs(profile, now) {
+        const today = profileDayKey(now), week = profileWeekKey(now);
+        const d = profile.days[today] || {}, w = profile.weeks[week] || {};
+        // 🎯 Rotativa só solo (29/12/2026): Arena e Maratona saíram das missões
+        // porque dependem de outra pessoa (na Maratona, do mesmo aparelho).
+        // Entram equivalentes cumpríveis sozinho a qualquer hora, mesmo XP.
+        // Arena e Maratona continuam contando para as missões gerais de
+        // partida/acertos e para o XP de partida — só não são mais exigidas.
+        // Treino de hoje: contador próprio, com reserva derivada dos
+        // contadores antigos (partidas − arena − maratona − desafios) para
+        // quem já jogou Treino hoje antes da atualização não perder progresso.
+        const treinoHoje = Math.max(d.treino || 0, (d.matches || 0) - (d.arena || 0) - (d.marathon || 0) - (d.challenge || 0), 0);
+        const rotating = [
+          { id: "tema-novo", title: "Jogue um tema novo", desc: "Conclua uma partida num tema que você ainda não jogou.", goal: 1, progress: d.newThemes || 0 },
+          { id: "treino-hoje", title: "Jogue um Treino", desc: "Conclua uma partida no Treino, sozinho e no seu ritmo.", goal: 1, progress: treinoHoje },
+          { id: "duas-partidas-hoje", title: "Conclua 2 partidas hoje", desc: "Duas partidas curtas no Treino já cumprem — sem depender de ninguém.", goal: 2, progress: d.matches || 0 },
+        ];
+        const [ty, tm, td] = today.split("-").map(Number);
+        const dayIndex = Math.floor(Date.UTC(ty, tm - 1, td) / 86400000) % rotating.length;
+        let pick = rotating[dayIndex];
+        // Migração do dia da troca (até 31/12/2026): quem já cumpriu a rotativa
+        // antiga de hoje (Arena/Maratona) e ainda não resgatou mantém o resgate
+        // de hoje; quem já resgatou não resgata a missão nova de novo no mesmo
+        // dia. Depois dessa data, a rotativa antiga não aparece mais.
+        if (today <= "2026-12-31" && dayIndex > 0) {
+          const legacy = dayIndex === 1
+            ? { id: "arena-hoje", title: "Desafie alguém na Arena", desc: "Conclua uma partida na Arena com outra pessoa.", goal: 1, progress: d.arena || 0 }
+            : { id: "maratona-hoje", title: "Jogue uma Maratona", desc: "Passe o aparelho e termine uma Maratona em família.", goal: 1, progress: d.marathon || 0 };
+          if (profile.claimed[today + ":" + legacy.id]) pick = { ...pick, claimId: today + ":" + legacy.id };
+          else if (legacy.progress >= legacy.goal) pick = legacy;
+        }
+        const daily = [
+          { id: "partida-hoje", title: "Conclua 1 partida hoje", desc: "Qualquer modo conta: Arena, Treino ou Maratona.", goal: 1, progress: d.matches || 0 },
+          { id: "acertos-hoje", title: "Acerte 10 perguntas hoje", desc: "Somando todas as partidas do dia, sem pressa.", goal: 10, progress: d.correct || 0 },
+          pick,
+        ].map((m) => ({ ...m, period: "dia", periodKey: today, xp: 30, claimId: m.claimId || today + ":" + m.id }));
+        const weekly = [
+          { id: "partidas-semana", title: "Conclua 5 partidas na semana", desc: "No seu ritmo: faltar um dia não tira nada de você.", goal: 5, progress: w.matches || 0 },
+          { id: "temas-semana", title: "Jogue 3 temas diferentes", desc: "Explore o álbum e descubra um assunto novo.", goal: 3, progress: Object.keys(w.themes || {}).length },
+        ].map((m) => ({ ...m, period: "semana", periodKey: week, xp: 80, claimId: week + ":" + m.id }));
+        return { daily, weekly };
+      }
+      // 🏅 Conquistas (correção 29/12/2026): o card acende quando a meta é
+      // atingida (a.done, calculado dos dados reais do perfil) ou quando já
+      // existe carimbo salvo — nunca só pelo carimbo. Era o defeito do
+      // Primeiro Treino, que mostrava 1/1 sem acender para quem tinha
+      // jogado antes de a conquista existir. Progresso nunca é apagado.
+      // ✦ Camada lendária (29/12/2026, desenho aprovado pelo Thiago):
+      // conquistas raras de longo prazo, praticamente impossíveis no curto
+      // prazo, para grandes jogadores terem esse diferencial. Não bloqueiam
+      // missões, XP, nível nem o caminho normal de progresso.
+      function achievementDefs(profile, recordThemes) {
+        const played = Object.keys(profile.playedThemes || {}).length;
+        const perfectBest = profile.modeCounts["perfeitas-recorde"] || 0;
+        const level = levelInfo(profile.xp, profile.levelFloor).level;
+        const defs = [
+          { id: "primeira-partida", emoji: "🌱", title: "Primeira partida", desc: "Concluir a primeira partida no QuizVerso.", done: profile.matches >= 1, progress: Math.min(profile.matches, 1) + "/1" },
+          { id: "dez-partidas", emoji: "🎯", title: "10 partidas", desc: "Concluir 10 partidas em qualquer modo.", done: profile.matches >= 10, progress: Math.min(profile.matches, 10) + "/10" },
+          { id: "vinte-cinco-partidas", emoji: "🏁", title: "25 partidas", desc: "Concluir 25 partidas em qualquer modo.", done: profile.matches >= 25, progress: Math.min(profile.matches, 25) + "/25" },
+          { id: "vitoria-arena", emoji: "👑", title: "Vitória na Arena", desc: "Terminar no topo de uma partida da Arena.", done: profile.arenaWins >= 1, progress: Math.min(profile.arenaWins, 1) + "/1" },
+          { id: "recordista-5", emoji: "🏆", title: "Recordista", desc: "Ter recorde salvo em 5 temas.", done: recordThemes >= 5, progress: Math.min(recordThemes, 5) + "/5" },
+          { id: "explorador-10", emoji: "🧭", title: "Explorador", desc: "Jogar 10 temas diferentes do álbum.", done: played >= 10, progress: Math.min(played, 10) + "/10" },
+          { id: "desafiante", emoji: "⭐", title: "Desafiante", desc: "Concluir um desafio da vitrine — quem já concluiu mantém a conquista.", done: (profile.modeCounts.desafios || 0) >= 1, progress: Math.min(profile.modeCounts.desafios || 0, 1) + "/1" },
+          { id: "primeiro-treino", emoji: "🧠", title: "Primeiro Treino", desc: "Concluir uma partida no Treino, sozinho e no seu ritmo.", done: (profile.modeCounts.treino || 0) >= 1, progress: Math.min(profile.modeCounts.treino || 0, 1) + "/1" },
+          { id: "tres-dias", emoji: "🌙", title: "Três dias de jogo", desc: "Jogar em 3 dias seguidos, sem obrigação.", done: profile.bestStreakDays >= 3, progress: Math.min(profile.bestStreakDays, 3) + "/3" },
+          { id: "partida-perfeita", emoji: "✨", title: "Partida perfeita", desc: "Acertar todas as perguntas de uma partida.", done: perfectBest >= 1, progress: Math.min(perfectBest, 1) + "/1" },
+          // ✦ Lendárias: raras, de longo prazo, sem bloquear nada.
+          { id: "lendaria-nivel-25", emoji: "🌌", title: "Horizonte distante", desc: "Conquista lendária: alcançar o nível 25 na curva progressiva.", done: level >= 25, progress: Math.min(level, 25) + "/25", tier: "lendaria" },
+          { id: "lendaria-album-completo", emoji: "🗺️", title: "Cartógrafo do QuizVerso", desc: "Conquista lendária: jogar os 69 temas do álbum.", done: played >= 69, progress: Math.min(played, 69) + "/69", tier: "lendaria" },
+          { id: "lendaria-recordista-supremo", emoji: "🏛️", title: "Recordista supremo", desc: "Conquista lendária: ter recorde salvo em 50 temas.", done: recordThemes >= 50, progress: Math.min(recordThemes, 50) + "/50", tier: "lendaria" },
+          { id: "lendaria-cem-dias", emoji: "🔥", title: "Cem dias de horizonte", desc: "Conquista lendária: jogar em 100 dias seguidos.", done: profile.bestStreakDays >= 100, progress: Math.min(profile.bestStreakDays, 100) + "/100", tier: "lendaria" },
+          { id: "lendaria-500-partidas", emoji: "🎖️", title: "Quinhentas partidas", desc: "Conquista lendária: concluir 500 partidas.", done: profile.matches >= 500, progress: Math.min(profile.matches, 500) + "/500", tier: "lendaria" },
+          { id: "lendaria-perfeicao-absoluta", emoji: "💎", title: "Perfeição absoluta", desc: "Conquista lendária: 3 partidas perfeitas seguidas, sem errar nenhuma pergunta.", done: perfectBest >= 3, progress: Math.min(perfectBest, 3) + "/3", tier: "lendaria" },
+        ];
+        // 🎲 Maratonista virou conquista histórica (29/12/2026): saiu do caminho
+        // de progresso porque a Maratona depende de outra pessoa no mesmo
+        // aparelho, mas quem já conquistou mantém o selo para sempre — ele só
+        // aparece para quem já tem, nunca bloqueia missão, XP ou nível.
+        if (profile.achievements.maratonista || (profile.modeCounts.maratona || 0) >= 1) {
+          defs.push({ id: "maratonista", emoji: "🎲", title: "Maratonista", desc: "Conquista histórica: concluir uma Maratona em família. Quem já conquistou mantém para sempre.", done: true, progress: "1/1", legacy: true });
+        }
+        return defs;
+      }
+      function applyMatchToProfile(rawProfile, match, recordThemes, now) {
+        const profile = normalizeProfile(JSON.parse(JSON.stringify(rawProfile || {})));
+        const today = profileDayKey(now), week = profileWeekKey(now);
+        const correct = Math.max(0, Math.floor(Number(match.correct) || 0));
+        const xpGain = 50 + Math.min(100, correct * 5);
+        const isNewTheme = !!(match.themeKey && !profile.playedThemes[match.themeKey]);
+        profile.xp += xpGain;
+        profile.matches += 1;
+        profile.modeCounts[match.mode] = (profile.modeCounts[match.mode] || 0) + 1;
+        // Partida perfeita: só conta quando o total de perguntas é conhecido
+        // (Treino, Desafio e Arena de tema único); Maratona não entra nem
+        // quebra a sequência. Contadores em modeCounts para sincronizar
+        // com a conta dentro das regras atuais do Firebase.
+        const matchTotal = Math.max(0, Math.floor(Number(match.total) || 0));
+        if (matchTotal >= 15) {
+          if (correct >= matchTotal) {
+            profile.modeCounts["perfeitas-seguidas"] = (profile.modeCounts["perfeitas-seguidas"] || 0) + 1;
+            profile.modeCounts["perfeitas-recorde"] = Math.max(profile.modeCounts["perfeitas-recorde"] || 0, profile.modeCounts["perfeitas-seguidas"]);
+          } else {
+            profile.modeCounts["perfeitas-seguidas"] = 0;
+          }
+        }
+        if (match.arenaWin) profile.arenaWins += 1;
+        if (match.themeKey) profile.playedThemes[match.themeKey] = (profile.playedThemes[match.themeKey] || 0) + 1;
+        const d = profile.days[today] || { matches: 0, correct: 0, arena: 0, challenge: 0, marathon: 0, treino: 0, newThemes: 0 };
+        d.treino = d.treino || 0; // dias salvos antes de 29/12/2026 não têm o contador
+        d.matches += 1; d.correct += correct;
+        if (match.mode === "treino") d.treino += 1;
+        if (match.mode === "arena") d.arena += 1;
+        if (match.mode === "desafios") d.challenge += 1;
+        if (match.mode === "maratona") d.marathon += 1;
+        if (isNewTheme) d.newThemes += 1;
+        profile.days[today] = d;
+        const w = profile.weeks[week] || { matches: 0, correct: 0, themes: {} };
+        w.matches += 1; w.correct += correct; w.themes = w.themes || {};
+        if (match.themeKey) w.themes[match.themeKey] = true;
+        profile.weeks[week] = w;
+        if (profile.lastPlayedDay !== today) {
+          profile.streakDays = profile.lastPlayedDay === profileShiftDay(today, -1) ? profile.streakDays + 1 : 1;
+          profile.lastPlayedDay = today;
+          profile.bestStreakDays = Math.max(profile.bestStreakDays, profile.streakDays);
+        }
+        profile.updatedAt = Date.now();
+        const unlocked = [];
+        achievementDefs(profile, recordThemes || 0).forEach((a) => {
+          if (a.done && !profile.achievements[a.id]) { profile.achievements[a.id] = Date.now(); unlocked.push(a); }
+        });
+        return { profile, xpGain, unlocked, isNewTheme };
+      }
+      function claimMissionInProfile(rawProfile, mission) {
+        const profile = normalizeProfile(JSON.parse(JSON.stringify(rawProfile || {})));
+        if (!mission || profile.claimed[mission.claimId] || mission.progress < mission.goal) return { profile, xpGain: 0 };
+        profile.claimed[mission.claimId] = Date.now();
+        profile.xp += mission.xp;
+        profile.updatedAt = Date.now();
+        return { profile, xpGain: mission.xp };
+      }
+      // ⏳ Relógio discreto das missões (29/12/2026): texto parado, sem girar
+      // nem piscar, contando até a renovação em America/Sao_Paulo. Atualiza a
+      // cada segundo por dentro, mas o texto só muda por minuto — segundos
+      // aparecem só nos últimos 10 minutos (e nem isso com reduced-motion).
+      function MissionCountdown({ kind }) {
+        const [nowMs, setNowMs] = React.useState(() => Date.now());
+        const reducedMotion = React.useMemo(() => {
+          try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; }
+        }, []);
+        React.useEffect(() => {
+          const t = setInterval(() => setNowMs(Date.now()), 1000);
+          return () => clearInterval(t);
+        }, []);
+        const remaining = missionExpiryMs(kind, new Date(nowMs)) - nowMs;
+        const label = kind === "semana" ? "para as missões da semana renovarem" : "para as missões de hoje renovarem";
+        const urgent = remaining < 2 * 3600000;
+        return (
+          <p className={`qv-num mt-3 text-sm font-bold ${urgent ? "text-amber-200" : "text-white/60"}`} role="timer" aria-label={`Faltam ${formatMissionRemaining(remaining, false)} ${label}`}>
+            <span>Faltam {formatMissionRemaining(remaining, !reducedMotion)} {label} — sem pressa, nada se perde.</span>
+          </p>
+        );
+      }
+      function QrCode({ text, size = 168 }) {
+        const svg = React.useMemo(() => {
+          try {
+            const qr = qrcode(0, "M");
+            qr.addData(text); qr.make();
+            return qr.createSvgTag({ cellSize: 6, margin: 12, scalable: true });
+          } catch (e) { return ""; }
+        }, [text]);
+        if (!svg) return null;
+        return <div className="bg-white p-2 rounded-xl shadow-lg" style={{ width: size, height: size }} role="img" aria-label="QR code para entrar na sala" dangerouslySetInnerHTML={{ __html: svg }} />;
+      }
+
+ function App() {
+
+// 🔊 SISTEMA DE SOM SIMPLES
+const playSound = (type) => {
+  const sounds = {
+    correct: "https://assets.mixkit.co/active_storage/sfx/2000/2000-preview.mp3", // Ding
+    wrong: "https://assets.mixkit.co/active_storage/sfx/2003/2003-preview.mp3",   // Buzz
+    tick: "https://assets.mixkit.co/active_storage/sfx/2578/2578-preview.mp3",    // Tick
+    win: "https://assets.mixkit.co/active_storage/sfx/1435/1435-preview.mp3"       // Fanfarra
+  };
+  const audio = new Audio(sounds[type]);
+  audio.volume = 0.5;
+  audio.play().catch(e => console.log("Audio play blocked by browser"));
+};   
+   
+        const [screen, setScreen] = useState("lobby");
+        const [name, setName] = useState(() => { try { return JSON.parse(localStorage.getItem("quizverso_prefs") || "{}").name || ""; } catch (e) { return ""; } });
+        const [isHost, setIsHost] = useState(true);
+        const [gameCode, setGameCode] = useState(() => Math.random().toString(36).slice(2,7).toUpperCase());
+        const [selectedQuizKey, setSelectedQuizKey] = useState(null);
+        const [ageFilter, setAgeFilter] = useState("todos"); // todos | 8-12 | 10-14 | geral
+        const [arenaSearch, setArenaSearch] = useState(""); // busca de tema na sala de espera
+        // 🎯 Modos locais (Solo, Maratona pass-and-play, Desafios): sem sala, sem login obrigatório
+        const [local, setLocal] = useState(null); // partida local em andamento
+        const [selectedChallenge, setSelectedChallenge] = useState(null); // card de informações do desafio (antes de começar)
+        // 🏠 Home-catálogo x fluxo de sala (nome/conta/time/código ficam no fluxo)
+        const [lobbyStep, setLobbyStep] = useState(() => {
+          try { return new URLSearchParams(window.location.search).get("sala") ? "room" : "home"; } catch (e) { return "home"; }
+        }); // home | room
+        const [selectedTheme, setSelectedTheme] = useState(null); // card de informações do tema na home
+        const [newsArticleId, setNewsArticleId] = useState(null); // 📰 matéria aberta na aba Novidades (null = feed)
+        const [homeDemo, setHomeDemo] = useState(0); // demonstração visual dos modos na home
+        const [restoring, setRestoring] = useState(() => { try { return !!localStorage.getItem("quizverso_session"); } catch (e) { return false; } }); // reconectando à sala após atualizar
+        // 🎬 Vitrine de Desafios em tela cheia (sem o fundo roxo do app)
+        const isChallengesCatalog = screen === "challenges" && (!local || local.kind !== "challenge");
+        const isHomeCatalog = screen === "lobby" && lobbyStep === "home" && !restoring;
+        const isModePage = (screen === "lobby" && lobbyStep === "room" && !restoring)
+          || ((screen === "solo" || screen === "marathon") && (!local || (local.kind !== "solo" && local.kind !== "marathon")));
+        const isCatalog = isChallengesCatalog || isHomeCatalog || isModePage || screen === "profile" || screen === "news";
+        useEffect(() => {
+          if (!selectedChallenge && !selectedTheme) return;
+          const onKey = (e) => { if (e.key === "Escape") { setSelectedChallenge(null); setSelectedTheme(null); } };
+          window.addEventListener("keydown", onKey);
+          return () => window.removeEventListener("keydown", onKey);
+        }, [selectedChallenge, selectedTheme]);
+        useEffect(() => {
+          if (!isHomeCatalog || selectedTheme) return;
+          try { if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return; } catch (e) {}
+          const t = setInterval(() => { if (!document.hidden) setHomeDemo((v) => (v + 1) % 4); }, 5000);
+          return () => clearInterval(t);
+        }, [isHomeCatalog, selectedTheme]);
+        useEffect(() => {
+          document.body.style.background = isCatalog ? "#050814" : "";
+          return () => { document.body.style.background = ""; };
+        }, [isCatalog]);
+        const [localSelected, setLocalSelected] = useState(null); // tema escolhido no Solo
+        const [marathonCategory, setMarathonCategory] = useState("geral"); // geral | 8-12 | 10-14
+        const [marathonSeconds, setMarathonSeconds] = useState(() => { const v = loadLocalJSON("quizverso_marathon_seconds", 15); return [15, 30, 0].includes(v) ? v : 15; }); // 15 | 30 | 0 = sem tempo
+        const [localAgeFilter, setLocalAgeFilter] = useState("todos");
+        const [localSearch, setLocalSearch] = useState(""); // busca de tema no Treino
+        const [localTimeLeft, setLocalTimeLeft] = useState(15);
+        const [soloBest, setSoloBest] = useState(() => loadLocalJSON("quizverso_solo_best", {}));
+        const [challengeBest, setChallengeBest] = useState(() => loadLocalJSON("quizverso_challenge_best", {}));
+        const [profile, setProfile] = useState(() => normalizeProfile(loadLocalJSON(PROFILE_KEY, null))); // 🌱 jornada do jogador
+        const [profileNotice, setProfileNotice] = useState("");
+        const [profileShare, setProfileShare] = useState(null); // { kind: "nivel", level } | { kind: "conquista", achievement }
+        const [levelUpPopup, setLevelUpPopup] = useState(null); // { level, fromLevel } — popup de parabéns ao subir de nível (30/12/2026)
+        const levelUpDialogRef = useRef(null);
+        const levelUpReturnFocusRef = useRef(null);
+        const [albumFilter, setAlbumFilter] = useState("todos"); // todos | jogados | faltam
+        const profileRef = useRef(profile);
+        useEffect(() => { profileRef.current = profile; }, [profile]);
+        const [marathonNames, setMarathonNames] = useState(() => {
+          const saved = loadLocalJSON("quizverso_marathon_names", null);
+          return Array.isArray(saved) && saved.length >= 2 ? saved.slice(0, 8) : ["", ""];
+        });
+        const localStartedAtRef = useRef(0);
+        const [copied, setCopied] = useState(false);
+        const [errorMsg, setErrorMsg] = useState("");
+        const [busy, setBusy] = useState(false);
+
+        const [authUser, setAuthUser] = useState(null); // identidade Firebase (Google ou anônima de convidado)
+        const user = authUser && !authUser.isAnonymous ? authUser : null; // "user" = só conta Google (UI/recorde)
+        const [authReady, setAuthReady] = useState(false); // false = ainda verificando login
+        const [playerIdFallback] = useState(() => {
+          // id persistente p/ quem joga sem login: atualizar a página não cria jogador duplicado
+          try {
+            let id = localStorage.getItem("quizverso_pid");
+            if (!id) { id = Math.random().toString(36).slice(2, 10); localStorage.setItem("quizverso_pid", id); }
+            return id;
+          } catch (e) { return Math.random().toString(36).slice(2, 10); }
+        });
+        const [room, setRoom] = useState("");
+        const [players, setPlayers] = useState([]);
+        const [qid, setQid] = useState(0);
+        const [picked, setPicked] = useState(null);
+        const [started, setStarted] = useState(false);
+        const [joinCode, setJoinCode] = useState("");
+        const [isJoining, setIsJoining] = useState(false);
+        const [team, setTeam] = useState(() => { try { const t = JSON.parse(localStorage.getItem("quizverso_prefs") || "{}").team; return (t === "azul" || t === "verde") ? t : null; } catch (e) { return null; } }); // null | "azul" | "verde"
+        const [roomClosed, setRoomClosed] = useState(false); // anfitrião saiu e encerrou a sala
+        const [quitNotice, setQuitNotice] = useState(false); // anfitrião desistiu e encerrou a partida (sala continua)
+        const [hostGone, setHostGone] = useState(false); // anfitrião desconectou: aguardando reconexão (tolerância p/ atualizar a página)
+        const [confirmDialog, setConfirmDialog] = useState(null); // confirmação própria na página (sem diálogo nativo do navegador)
+        const [answeredCount, setAnsweredCount] = useState(0); // quantos já responderam (visão do anfitrião)
+        const [lastGain, setLastGain] = useState(null); // pontos ganhos na pergunta atual (feedback)
+        const [phase, setPhase] = useState("waiting"); // waiting | countdown | question | ranking | end
+        const [questionStartedAt, setQuestionStartedAt] = useState(0);
+        const [countdown, setCountdown] = useState(3);
+        const [prevPositions, setPrevPositions] = useState({});
+        const answersOffRef = useRef(null);
+        const quitAtRef = useRef(undefined); // último quitAt visto (undefined = ainda não observou)
+        const hostIdRef = useRef(null); // id do anfitrião segundo o estado da sala
+        const pidRef = useRef(null); // meu id atual na sala
+        const roomPlayersSeenRef = useRef(false); // já chegou a lista de jogadores desta sala
+        const roomStateSeenRef = useRef(false); // já chegou o estado desta sala
+        const hostGoneTimerRef = useRef(null); // tolerância antes de tirar o convidado da sala sem anfitrião
+        const roomExitHandledRef = useRef(false); // saída automática por sala encerrada/sem anfitrião já disparada
+        const streaksRef = useRef({});
+        const playersRef = useRef([]);
+        const phaseRef = useRef("waiting");
+        const hostTimerRef = useRef(null);
+        const winPlayedRef = useRef(false);
+        const lastQidRef = useRef(-1);
+        const arenaPrevStartedRef = useRef(undefined); // transição da partida p/ medir começar/terminar uma vez
+        const arenaCorrectRef = useRef(0); // acertos próprios na partida da Arena (só o número, sem identidade)
+        const roomRef = useRef("");
+        const isHostRef = useRef(true);
+        const screenRef = useRef("lobby");
+        const themeRef = useRef(null);
+        const qidRef = useRef(0);
+        const totalRef = useRef(0);
+        const listenOffRef = useRef(null);
+        const restoreTriedRef = useRef(false);
+        const authUserRef = useRef(null);
+        const prevPidRef = useRef(null);
+        const anonTriedRef = useRef(false);
+        const nameRef = useRef("");
+        useEffect(() => { authUserRef.current = authUser; }, [authUser]);
+        const googleUserRef = useRef(null);
+        useEffect(() => { googleUserRef.current = user; }, [user]);
+        useEffect(() => { nameRef.current = name; }, [name]);
+        useEffect(() => { playersRef.current = players; }, [players]);
+        useEffect(() => { phaseRef.current = phase; }, [phase]);
+        useEffect(() => { roomRef.current = room; }, [room]);
+        useEffect(() => { isHostRef.current = isHost; }, [isHost]);
+        useEffect(() => { screenRef.current = screen; }, [screen]);
+        useEffect(() => { themeRef.current = selectedQuizKey; }, [selectedQuizKey]);
+        useEffect(() => { qidRef.current = qid; }, [qid]);
+
+        // ✅ Confirmação própria dentro da página (modal no visual do jogo).
+        // Substitui o diálogo nativo do navegador: fecha no X, tocando fora e no Esc.
+        function askConfirm({ title, message, confirmLabel, cancelLabel, onConfirm }) {
+          setConfirmDialog({
+            title,
+            message,
+            confirmLabel: confirmLabel || "Confirmar",
+            cancelLabel: cancelLabel || "Cancelar",
+            onConfirm,
+          });
+        }
+        useEffect(() => {
+          if (!confirmDialog) return;
+          const onKey = (e) => { if (e.key === "Escape") setConfirmDialog(null); };
+          window.addEventListener("keydown", onKey);
+          return () => window.removeEventListener("keydown", onKey);
+        }, [confirmDialog]);
+        // 🎉 Popup de subida de nível (30/12/2026): foco entra no popup ao
+        // abrir e volta para onde estava ao fechar; Esc fecha e o Tab fica
+        // preso nos botões do popup enquanto ele estiver aberto.
+        useEffect(() => {
+          if (!levelUpPopup) return;
+          const dialog = levelUpDialogRef.current;
+          if (document.activeElement && !(dialog && dialog.contains(document.activeElement))) {
+            levelUpReturnFocusRef.current = document.activeElement;
+          }
+          const continueBtn = dialog ? dialog.querySelector("[data-levelup-continue]") : null;
+          if (continueBtn) continueBtn.focus();
+          else if (dialog) dialog.focus();
+          const onKey = (e) => {
+            if (e.key === "Escape") { setLevelUpPopup(null); return; }
+            if (e.key !== "Tab" || !dialog) return;
+            const focusables = Array.from(dialog.querySelectorAll("button:not([disabled])"));
+            if (!focusables.length) return;
+            const first = focusables[0], last = focusables[focusables.length - 1];
+            if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+          };
+          window.addEventListener("keydown", onKey);
+          return () => {
+            window.removeEventListener("keydown", onKey);
+            const back = levelUpReturnFocusRef.current;
+            if (back && document.contains(back) && typeof back.focus === "function") back.focus();
+          };
+        }, [levelUpPopup]);
+
+        // 💾 Lembra nome e time entre visitas
+        useEffect(() => {
+          try { localStorage.setItem("quizverso_prefs", JSON.stringify({ name, team })); } catch (e) {}
+        }, [name, team]);
+
+        // 🔗 Link direto ?sala=CODIGO (QR code / compartilhamento)
+        useEffect(() => {
+          try {
+            const code = new URLSearchParams(window.location.search).get("sala");
+            if (code) { setJoinCode(code.toUpperCase()); setIsJoining(true); setLobbyStep("room"); trackEvent("abrir_modo", { modo: "arena" }); }
+          } catch (e) {}
+        }, []);
+
+        // 3️⃣ Contagem regressiva antes da pergunta
+        useEffect(() => {
+          if (phase !== "countdown") return;
+          setCountdown(3); playSound("tick");
+          const iv = setInterval(() => setCountdown((c) => {
+            if (c <= 1) { clearInterval(iv); return 0; }
+            playSound("tick"); return c - 1;
+          }), 1000);
+          return () => clearInterval(iv);
+        }, [phase, qid]);
+
+        // 🏆 Som de vitória no pódio
+        useEffect(() => {
+          if (screen === "end" && !winPlayedRef.current) { winPlayedRef.current = true; playSound("win"); }
+          if (screen !== "end") winPlayedRef.current = false;
+        }, [screen]);
+        const [timeLeft, setTimeLeft] = useState(15); // 15 segundos por pergunta
+        const [streak, setStreak] = useState(0); // Combo de acertos seguidos
+
+        const [userBest, setUserBest] = useState({}); // 🏆 recordes por quiz do usuário
+        const savedOnceRef = useRef(false);
+
+        // identidade na sala: UID do Firebase (Google ou anônimo); id local só se o
+        // provedor anônimo ainda não estiver ativo no console (fallback gracioso)
+        const pid = authUser?.uid || playerIdFallback;
+        pidRef.current = pid;
+
+        // 🔐 Identidade: Google se logado; senão login ANÔNIMO do Firebase (convidado
+        // ganha UID de verdade no servidor, sem tela de login). Se o provedor anônimo
+        // ainda não estiver ativo no console, cai para o id local sem quebrar a entrada.
+        useEffect(() => {
+          let alive = true;
+          const readyTimer = setTimeout(() => { if (alive) setAuthReady(true); }, 6000);
+          const unsub = auth.onAuthStateChanged((u) => {
+            if (!alive) return;
+            if (u) {
+              const prevPid = prevPidRef.current;
+              setAuthUser(u);
+              setAuthReady(true);
+              clearTimeout(readyTimer);
+              if (!u.isAnonymous && !nameRef.current) {
+                setName(u.displayName || (u.email ? u.email.split("@")[0] : "Jogador"));
+              }
+              // identidade trocou no meio da sala (fallback→anônimo, anônimo→Google):
+              // migra o nó do jogador preservando nome, time e pontos
+              if (roomRef.current && prevPid && prevPid !== u.uid) {
+                migratePlayerNode(prevPid, u).catch(() => {});
+              }
+              prevPidRef.current = u.uid;
+            } else {
+              setAuthUser(null);
+              if (!anonTriedRef.current) {
+                anonTriedRef.current = true;
+                auth.signInAnonymously().catch(() => {
+                  // provedor anônimo desativado (auth/operation-not-allowed) ou sem rede:
+                  // segue como convidado com id local, igual a antes
+                  if (alive) setAuthReady(true);
+                });
+              } else {
+                setAuthReady(true);
+              }
+            }
+          });
+          // retorno do login/vínculo por redirect (popup bloqueado)
+          auth.getRedirectResult().catch((e) => {
+            if (e && (e.code === "auth/credential-already-in-use" || e.code === "auth/account-exists-with-different-credential")) {
+              migrateGoogleCredential(e).catch(() => {});
+            }
+          });
+          return () => { alive = false; clearTimeout(readyTimer); unsub(); };
+        }, []);
+
+        // Garante identidade antes de criar/entrar numa sala (evita nó com id local
+        // quando o provedor anônimo está ativo). Sem provedor, resolve null e o
+        // fluxo segue com o id local.
+        async function ensureIdentity() {
+          if (auth.currentUser) return auth.currentUser;
+          try {
+            const cred = await Promise.race([
+              auth.signInAnonymously(),
+              new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 4000)),
+            ]);
+            return cred.user;
+          } catch (e) { return null; }
+        }
+
+        // 🏆 Recordes: leitura ÚNICA em users/{uid}/bests (espelho dos leaderboards).
+        // Antes eram 75 leituras por login (69 temas + 6 desafios). Se o espelho ainda
+        // não existir (conta antiga, ou regras novas ainda não publicadas), faz a leitura
+        // legada uma vez, migra o espelho e sobe recordes locais maiores. Convidado
+        // anônimo não lê recorde do servidor: o recorde dele fica no aparelho e, ao
+        // vincular o Google (mesmo UID), entra na leitura acima.
+        useEffect(() => {
+          let alive = true;
+          async function fetchBests(u) {
+            if (!u) { setUserBest({}); return; }
+            const applyBests = (bests) => {
+              if (!alive) return;
+              const map = {};
+              Object.keys(QUIZZES).forEach((t) => { map[t] = bests[t] | 0; });
+              setUserBest(map);
+              setChallengeBest((prev) => {
+                const next = { ...prev };
+                Object.keys(bests).forEach((k) => { if (k.startsWith("desafio-")) { const id = k.slice(8); next[id] = Math.max(next[id] || 0, bests[k] | 0); } });
+                saveLocalJSON("quizverso_challenge_best", next);
+                return next;
+              });
+            };
+            let bests = null;
+            try {
+              const snap = await db.ref(`users/${u.uid}/bests`).once("value");
+              if (snap.exists()) bests = snap.val() || {};
+            } catch (e) {}
+            if (!bests) {
+              // migração única da leitura legada (75 leituras) para o espelho
+              try {
+                const themes = Object.keys(QUIZZES);
+                const snaps = await Promise.all(themes.map((t) => db.ref(`leaderboards/${t}/${u.uid}`).once("value")));
+                const cSnaps = await Promise.all(LEGACY_CHALLENGE_IDS.map((id) => db.ref(`leaderboards/desafio-${id}/${u.uid}`).once("value")));
+                bests = {};
+                themes.forEach((t, i) => { const v = snaps[i].val(); if (v?.points) bests[t] = v.points | 0; });
+                LEGACY_CHALLENGE_IDS.forEach((id, i) => { const v = cSnaps[i].val(); if (v?.points) bests["desafio-" + id] = v.points | 0; });
+              } catch (e) { bests = {}; }
+              // recordes só locais (jogados sem conta) maiores que os do servidor sobem agora
+              const localSolo = loadLocalJSON("quizverso_solo_best", {});
+              Object.entries(localSolo).forEach(([t, pts]) => {
+                if (QUIZZES[t] && (pts | 0) > (bests[t] | 0)) { bests[t] = pts | 0; saveRecordFirebase(t, pts | 0, u); }
+              });
+              const localCh = loadLocalJSON("quizverso_challenge_best", {});
+              Object.entries(localCh).forEach(([id, rawPts]) => {
+                const pts = rawPts | 0;
+                if (pts > (bests["desafio-" + id] | 0)) { bests["desafio-" + id] = pts; saveRecordFirebase("desafio-" + id, pts, u); }
+              });
+              // grava o espelho (com as regras atuais isso é negado em silêncio e a
+              // leitura legada se repete no próximo login; com as regras novas, passa
+              // a ser 1 leitura só). Nunca quebra o login.
+              if (Object.keys(bests).length) {
+                db.ref(`users/${u.uid}/bests`).set(bests).catch(() => {});
+              }
+            }
+            applyBests(bests);
+          }
+          fetchBests(user);
+          return () => { alive = false; };
+        }, [user?.uid]);
+
+        // 🌱 Jornada na conta: logado com Google, lê users/{uid}/profile uma vez,
+        // funde com o aparelho (nada se perde) e grava de volta. Sem conta, ou se
+        // as regras ainda não tiverem o nó profile, fica só no aparelho, em silêncio.
+        useEffect(() => {
+          if (!user?.uid) return;
+          let alive = true;
+          (async () => {
+            try {
+              const snap = await db.ref(`users/${user.uid}/profile`).once("value");
+              if (!alive) return;
+              const merged = mergeProfiles(profileRef.current, snap.exists() ? snap.val() : null);
+              profileRef.current = merged;
+              setProfile(merged);
+              saveLocalJSON(PROFILE_KEY, merged);
+              db.ref(`users/${user.uid}/profile`).set(profileForServer(merged)).catch(() => {});
+            } catch (e) {}
+          })();
+          return () => { alive = false; };
+        }, [user?.uid]);
+
+        // 💾 Sessão da sala: atualizar a página volta para onde estava (sala, papel, time, pontos)
+        useEffect(() => {
+          if (!room || screen === "lobby" || roomClosed) return;
+          try {
+            const mine = players.find((pl) => pl.id === pid);
+            let prevPoints = 0;
+            try { prevPoints = JSON.parse(localStorage.getItem("quizverso_session") || "{}").myPoints | 0; } catch (e) {}
+            localStorage.setItem("quizverso_session", JSON.stringify({
+              room, name, isHost, team, selectedQuizKey,
+              pid, myPoints: mine ? mine.points : prevPoints, savedAt: Date.now(),
+            }));
+            const url = new URL(window.location.href);
+            if (url.searchParams.get("sala") !== room) {
+              url.searchParams.set("sala", room);
+              window.history.replaceState(null, "", url.toString());
+            }
+          } catch (e) {}
+        }, [room, screen, name, isHost, team, selectedQuizKey, players, authUser, roomClosed]);
+
+        // 🔄 Restaura a sessão ao abrir/atualizar a página (uma vez, depois de saber o login)
+        useEffect(() => {
+          if (!authReady || restoreTriedRef.current) return;
+          restoreTriedRef.current = true;
+          (async () => {
+            let saved = null;
+            try { saved = JSON.parse(localStorage.getItem("quizverso_session") || "null"); } catch (e) {}
+            const urlCode = (() => { try { return new URLSearchParams(window.location.search).get("sala"); } catch (e) { return null; } })();
+            const clearSaved = () => { try { localStorage.removeItem("quizverso_session"); } catch (e) {} };
+            if (!saved || !saved.room || (Date.now() - (saved.savedAt || 0) > 12 * 60 * 60 * 1000)) {
+              if (saved) clearSaved();
+              setRestoring(false);
+              return;
+            }
+            if (urlCode && urlCode.toUpperCase() !== saved.room) { setRestoring(false); return; } // link de outra sala: fluxo normal
+            try {
+              const rid = saved.room;
+              const stateSnap = await db.ref(`rooms/${rid}/state`).once("value");
+              if (!stateSnap.exists()) {
+                clearSaved(); setRestoring(false);
+                setErrorMsg("A sala anterior não existe mais. Crie um jogo ou entre com um código novo.");
+                return;
+              }
+              const st = stateSnap.val() || {};
+              const effectivePid = authUser?.uid || playerIdFallback;
+              const playersDb = db.ref(`rooms/${rid}/players`);
+              const all = (await playersDb.once("value")).val() || {};
+              const myName = saved.name || name || user?.displayName || "Jogador";
+              const myTeam = saved.team || team || null;
+              let myPoints = saved.myPoints | 0;
+              if (all[effectivePid]) myPoints = all[effectivePid].points | 0;
+              else if (saved.pid && all[saved.pid]) myPoints = all[saved.pid].points | 0;
+              // remove nó antigo duplicado (ex.: entrou sem login e depois conectou o Google)
+              if (saved.pid && saved.pid !== effectivePid && all[saved.pid]) {
+                try { await playersDb.child(saved.pid).remove(); } catch (e) {}
+              }
+              await playersDb.child(effectivePid).update({ name: myName, team: myTeam, points: myPoints });
+              playersDb.child(effectivePid).onDisconnect().remove();
+              const host = st.host === effectivePid || st.host === saved.pid || (!!saved.isHost && !st.host);
+              if (host && st.host !== effectivePid) {
+                try { await db.ref(`rooms/${rid}/state`).update({ host: effectivePid }); } catch (e) {}
+              }
+              const phase0 = st.phase || (st.started ? "question" : (st.end ? "end" : "waiting"));
+              setName(myName); setTeam(myTeam); setIsHost(host);
+              setRoom(rid); setGameCode(rid); setJoinCode(rid);
+              if (st.theme) setSelectedQuizKey(st.theme);
+              else if (saved.selectedQuizKey) setSelectedQuizKey(saved.selectedQuizKey);
+              setRoomClosed(!!st.closed);
+              setPhase(phase0); setStarted(!!st.started);
+              setQid(st.qid | 0); lastQidRef.current = st.qid | 0;
+              if (st.questionStartedAt) {
+                setQuestionStartedAt(st.questionStartedAt);
+                const rem = Math.ceil(15 - (Date.now() - st.questionStartedAt) / 1000);
+                setTimeLeft(Math.max(0, Math.min(15, rem)));
+              }
+              // se já tinha respondido esta pergunta antes de atualizar, mantém a resposta marcada
+              if (phase0 === "question") {
+                let ans = await db.ref(`rooms/${rid}/answers/${st.qid | 0}/${effectivePid}`).once("value");
+                if (!ans.exists() && saved.pid && saved.pid !== effectivePid) {
+                  ans = await db.ref(`rooms/${rid}/answers/${st.qid | 0}/${saved.pid}`).once("value");
+                }
+                if (ans.exists()) setPicked(ans.val().choice);
+              }
+              setScreen(st.started ? "game" : (st.end ? "end" : "waiting"));
+              listenRoom(rid);
+              // anfitrião que atualizou no meio: retoma a contagem de respostas / contagem regressiva
+              if (host && st.started && phase0 === "question" && st.theme && QUIZZES[st.theme]) {
+                watchAnswers(rid, st.qid | 0, normalizeQuizData(QUIZZES[st.theme]), st.questionStartedAt || Date.now(), { skipExisting: true });
+              }
+              if (host && st.started && phase0 === "countdown") {
+                if (hostTimerRef.current) clearTimeout(hostTimerRef.current);
+                hostTimerRef.current = setTimeout(() => beginQuestion(st.qid | 0), 3000);
+              }
+            } catch (e) {
+              setErrorMsg("Não consegui reconectar à sala anterior. Verifique sua conexão.");
+            } finally {
+              setRestoring(false);
+            }
+          })();
+        }, [authReady]);
+
+   // ⏳ LÓGICA DO TIMER
+useEffect(() => {
+  if (screen !== "game" || phase !== "question" || picked !== null) return;
+
+  // Se o tempo acabar
+  if (timeLeft === 0) {
+    playSound("wrong");
+    setPicked(-1); // -1 indica que o tempo acabou
+    setLastGain(0);
+    setStreak(0); // Zera o combo
+    return;
+  }
+
+  // Toca som de "tick" nos últimos 5 segundos
+  if (timeLeft <= 5) playSound("tick");
+
+  const timerId = setTimeout(() => setTimeLeft(prev => prev - 1), 1000);
+  return () => clearTimeout(timerId);
+}, [timeLeft, screen, picked, phase]);
+
+// Reseta o timer quando muda a pergunta (monitorando qid)
+useEffect(() => {
+  setTimeLeft(15);
+}, [qid]);
+
+
+        // ⏳ Timer dos modos locais (Solo/Maratona/Desafios): timeout mostra feedback, nada avança sozinho
+        useEffect(() => {
+          if (!local || local.phase !== "question") return;
+          if (!local.seconds) return; // sem tempo: sem contagem regressiva e sem timeout
+          if (localTimeLeft <= 0) { answerLocal(-1); return; }
+          if (localTimeLeft <= 5) playSound("tick");
+          const t = setTimeout(() => setLocalTimeLeft((v) => v - 1), 1000);
+          return () => clearTimeout(t);
+        }, [local, localTimeLeft]);
+
+        // Normaliza o quiz selecionado
+        const quiz = normalizeQuizData(selectedQuizKey ? QUIZZES[selectedQuizKey] : null);
+        const total = quiz?.questions.length ?? 0;
+        const current = quiz?.questions[qid];
+        const pct = total ? Math.round(((qid + 1) / total) * 100) : 0;
+        useEffect(() => { totalRef.current = total; }, [total]);
+
+        async function copyCode(){ try{ await navigator.clipboard.writeText(room || gameCode); setCopied(true); setTimeout(()=>setCopied(false),1500);}catch{} }
+        async function signInGoogle(){
+          if (user) return; // já conectado com Google: não tenta entrar de novo
+          const current = auth.currentUser;
+          try {
+            if (current && current.isAnonymous) {
+              // VINCULA o Google à identidade anônima: mesmo UID, então nome, pontos
+              // da partida e recordes já salvos continuam sendo da mesma pessoa.
+              await current.linkWithPopup(googleProvider);
+            } else {
+              await auth.signInWithPopup(googleProvider);
+            }
+          } catch (e) {
+            const code = e && e.code ? e.code : "";
+            if (code === "auth/credential-already-in-use" || code === "auth/account-exists-with-different-credential") {
+              // essa conta Google já existe como outra identidade: entra nela migrando
+              // jogador/pontos da sala e recordes locais (ver migrateGoogleCredential)
+              try { await migrateGoogleCredential(e); }
+              catch (e2) { setErrorMsg("Não consegui entrar com o Google. Tente de novo."); }
+            } else if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
+              try {
+                if (current && current.isAnonymous) await current.linkWithRedirect(googleProvider);
+                else await auth.signInWithRedirect(googleProvider);
+              } catch (e2) {}
+            } else if (code !== "auth/popup-closed-by-user" && code !== "auth/cancelled-popup-request") {
+              setErrorMsg("Não consegui entrar com o Google. Tente de novo.");
+            }
+          }
+        }
+        function signOutGoogle(){
+          // sai do Google e volta a ser convidado anônimo (nova identidade de convidado)
+          anonTriedRef.current = false;
+          auth.signOut();
+        }
+
+        // Conta Google já existente: captura o jogador anônimo da sala, remove o nó
+        // anônimo (ainda dono dele), entra na conta Google e recria o jogador com o
+        // mesmo nome/time/pontos e a resposta da pergunta atual, se houver.
+        async function migrateGoogleCredential(e) {
+          const cred = e.credential || firebase.auth.GoogleAuthProvider.credentialFromError(e);
+          if (!cred) throw e;
+          const rid = roomRef.current;
+          const fromId = auth.currentUser ? auth.currentUser.uid : null;
+          let captured = null;
+          if (rid && fromId) {
+            try {
+              const snap = await db.ref(`rooms/${rid}/players/${fromId}`).once("value");
+              if (snap.exists()) {
+                captured = snap.val() || {};
+                const ansSnap = await db.ref(`rooms/${rid}/answers/${qidRef.current}/${fromId}`).once("value");
+                if (ansSnap.exists()) captured.answer = ansSnap.val();
+                captured.wasHost = isHostRef.current;
+                await db.ref(`rooms/${rid}/players/${fromId}`).remove();
+              }
+            } catch (err) {}
+          }
+          let result;
+          try {
+            result = await auth.signInWithCredential(cred);
+          } catch (err) {
+            // não entrou: devolve o jogador anônimo para a sala como estava
+            if (rid && fromId && captured && auth.currentUser && auth.currentUser.uid === fromId) {
+              try {
+                await db.ref(`rooms/${rid}/players/${fromId}`).set({
+                  name: captured.name || nameRef.current || "Jogador",
+                  points: captured.points | 0, team: captured.team || null,
+                });
+              } catch (err2) {}
+            }
+            throw err;
+          }
+          const u = result.user;
+          if (rid && captured) {
+            try {
+              await db.ref(`rooms/${rid}/players/${u.uid}`).set({
+                name: captured.name || u.displayName || nameRef.current || "Jogador",
+                points: captured.points | 0, team: captured.team || null,
+              });
+              db.ref(`rooms/${rid}/players/${u.uid}`).onDisconnect().remove();
+              if (captured.answer) {
+                await db.ref(`rooms/${rid}/answers/${qidRef.current}/${u.uid}`).set(captured.answer).catch(() => {});
+              }
+              if (captured.wasHost) {
+                await db.ref(`rooms/${rid}/state`).update({ host: u.uid }).catch(() => {});
+              }
+            } catch (err) {}
+          }
+          prevPidRef.current = u.uid;
+        }
+
+        // Migra o nó do jogador quando a identidade troca no meio da sala
+        // (id local → anônimo, ou anônimo → Google sem vínculo). Preserva
+        // nome, time, pontos e a resposta da pergunta atual.
+        async function migratePlayerNode(fromId, u) {
+          const rid = roomRef.current;
+          if (!rid || !fromId || fromId === u.uid) return;
+          const { players } = roomRefs(rid);
+          const snap = await players.once("value");
+          const old = snap.child(fromId).exists() ? (snap.child(fromId).val() || {}) : null;
+          if (!old && snap.child(u.uid).exists()) return;
+          const existing = snap.child(u.uid).exists() ? (snap.child(u.uid).val() || {}) : null;
+          await players.child(u.uid).set({
+            name: old?.name || existing?.name || u.displayName || nameRef.current || "Jogador",
+            points: Math.max(old?.points | 0, existing?.points | 0),
+            team: old?.team || existing?.team || null,
+          });
+          players.child(u.uid).onDisconnect().remove();
+          if (old) {
+            try {
+              const ansSnap = await db.ref(`rooms/${rid}/answers/${qidRef.current}/${fromId}`).once("value");
+              if (ansSnap.exists()) {
+                await db.ref(`rooms/${rid}/answers/${qidRef.current}/${u.uid}`).set(ansSnap.val()).catch(() => {});
+              }
+            } catch (e) {}
+            // remover o nó antigo pode ser negado pelas regras novas se ele era de
+            // outra identidade; nesse caso ele some no onDisconnect/limpeza da sala
+            try { await players.child(fromId).remove(); } catch (e) {}
+          }
+          if (isHostRef.current) {
+            try { await db.ref(`rooms/${rid}/state`).update({ host: u.uid }); } catch (e) {}
+          }
+        }
+
+        // 🧹 Limpeza oportunista de salas velhas, sem listar o banco (as regras nem
+        // permitem listar): lembra neste aparelho os códigos de sala já vistos e, ao
+        // criar uma sala, confere até 5 códigos vistos há mais de 24h. Só apaga sala
+        // com mais de 24h E vazia/encerrada — nunca uma sala velha ainda em uso.
+        // Limpeza completa de salas abandonadas de outros aparelhos pede função no
+        // servidor (Cloud Functions, plano Blaze) — passo futuro declarado no README.
+        function rememberRoom(code) {
+          try {
+            const list = loadLocalJSON("quizverso_known_rooms", []).filter((r) => r && r.code !== code);
+            list.push({ code, seenAt: Date.now() });
+            saveLocalJSON("quizverso_known_rooms", list.slice(-30));
+          } catch (e) {}
+        }
+        function cleanupOldRooms() {
+          try {
+            const now = Date.now();
+            const list = loadLocalJSON("quizverso_known_rooms", []);
+            const candidates = list.filter((r) => r && now - (r.seenAt || 0) > 24 * 60 * 60 * 1000).slice(0, 5);
+            if (!candidates.length) return;
+            const checked = new Set(candidates.map((r) => r.code));
+            saveLocalJSON("quizverso_known_rooms", list.filter((r) => !checked.has(r.code)));
+            candidates.forEach(async ({ code }) => {
+              try {
+                const stSnap = await db.ref(`rooms/${code}/state`).once("value");
+                if (!stSnap.exists()) return;
+                const st = stSnap.val() || {};
+                if (!st.createdAt || now - st.createdAt <= 24 * 60 * 60 * 1000) { rememberRoom(code); return; }
+                const plSnap = await db.ref(`rooms/${code}/players`).once("value");
+                if (st.closed || !plSnap.exists() || !plSnap.hasChildren()) {
+                  await db.ref(`rooms/${code}`).remove();
+                } else {
+                  rememberRoom(code); // sala velha mas em uso: confere de novo outro dia
+                }
+              } catch (e) {}
+            });
+          } catch (e) {}
+        }
+
+        const roomRefs = (rid) => ({
+          players: db.ref(`rooms/${rid}/players`),
+          state:   db.ref(`rooms/${rid}/state`),
+          answers: (q) => db.ref(`rooms/${rid}/answers/${q}`),
+        });
+
+        function listenRoom(rid){
+          if (listenOffRef.current) { listenOffRef.current(); listenOffRef.current = null; }
+          if (hostGoneTimerRef.current) { clearTimeout(hostGoneTimerRef.current); hostGoneTimerRef.current = null; }
+          hostIdRef.current = null;
+          roomPlayersSeenRef.current = false;
+          roomStateSeenRef.current = false;
+          roomExitHandledRef.current = false;
+          setHostGone(false);
+          const { players, state } = roomRefs(rid);
+          // 🚪 Anfitrião sumiu (fechou a aba, perdeu a conexão, saiu sem avisar):
+          // o onDisconnect só remove o nó dele de players, então é o convidado
+          // quem percebe a ausência. Dá uma tolerância curta para o anfitrião
+          // atualizar a página/voltar; se não voltar, avisa e devolve todo
+          // mundo ao início — ninguém fica esperando para sempre.
+          const checkHostPresence = ()=>{
+            if (!roomStateSeenRef.current || !roomPlayersSeenRef.current) return;
+            const hostId = hostIdRef.current;
+            if (!hostId) return;
+            if (hostId === pidRef.current) {
+              if (hostGoneTimerRef.current) { clearTimeout(hostGoneTimerRef.current); hostGoneTimerRef.current = null; }
+              setHostGone(false);
+              return;
+            }
+            if (playersRef.current.some((pl) => pl.id === hostId)) {
+              if (hostGoneTimerRef.current) { clearTimeout(hostGoneTimerRef.current); hostGoneTimerRef.current = null; }
+              setHostGone(false);
+              return;
+            }
+            setHostGone(true);
+            if (hostGoneTimerRef.current || roomExitHandledRef.current) return;
+            if (screenRef.current === "end") return; // no pódio, só avisa; sair é pelo botão
+            hostGoneTimerRef.current = setTimeout(async ()=>{
+              hostGoneTimerRef.current = null;
+              if (roomExitHandledRef.current) return;
+              if (hostIdRef.current === hostId && !playersRef.current.some((pl) => pl.id === hostId)) {
+                roomExitHandledRef.current = true;
+                setHostGone(false);
+                await leaveRoomDirect();
+                setErrorMsg("O anfitrião saiu da sala e a partida foi encerrada. Você voltou para o início — crie um jogo ou entre com um código novo.");
+              } else {
+                setHostGone(false);
+              }
+            }, 6000);
+          };
+          const onPlayers = (snap)=>{
+            const val = snap.val() || {};
+            const arr = Object.entries(val).map(([id,p])=>({ id, name:p.name, points:p.points|0, team:p.team || null }));
+            roomPlayersSeenRef.current = true;
+            playersRef.current = arr;
+            setPlayers(arr);
+            checkHostPresence();
+          };
+          const onState = (snap)=>{
+            const s = snap.val();
+            if (!s) {
+              // estado da sala sumiu (sala apagada): não deixa ninguém preso nela
+              if (roomStateSeenRef.current && !roomExitHandledRef.current && screenRef.current !== "lobby") {
+                roomExitHandledRef.current = true;
+                leaveRoomDirect().then(() => setErrorMsg("Esta sala foi encerrada. Você voltou para o início — crie um jogo ou entre com um código novo."));
+              }
+              return;
+            }
+            roomStateSeenRef.current = true;
+            hostIdRef.current = s.host || null;
+            if (s.theme) setSelectedQuizKey(s.theme);
+            const key = s.theme || themeRef.current;
+            const totalQ = key && QUIZZES[key] ? normalizeQuizData(QUIZZES[key]).questions.length : 0;
+            const newQid = s.qid|0;
+            const newPhase = s.phase || (s.started ? "question" : (s.end ? "end" : "waiting"));
+            const wasStarted = arenaPrevStartedRef.current;
+            if (s.started && (wasStarted === false || (wasStarted === undefined && newPhase === "countdown" && newQid === 0))) {
+              arenaCorrectRef.current = 0;
+              trackEvent("comecar_partida", { modo: "arena", tema: key || "sem_tema", perguntas: totalQ });
+            } else if (!s.started && wasStarted === true && (s.end === true || newPhase === "end")) {
+              trackEvent("terminar_partida", { modo: "arena", tema: key || "sem_tema", acertos: arenaCorrectRef.current, perguntas: totalQ });
+              const sortedArena = playersRef.current.slice().sort((a, b) => b.points - a.points);
+              const meArena = sortedArena.find((pl) => pl.id === pidRef.current);
+              registerProgress({ mode: "arena", themeKey: key || null, correct: arenaCorrectRef.current, total: (key && QUIZZES[key] && QUIZZES[key].questions) ? QUIZZES[key].questions.length : 0,
+                points: meArena ? meArena.points : 0,
+                arenaWin: !!(meArena && sortedArena[0] && meArena.points > 0 && meArena.points === sortedArena[0].points) });
+            }
+            arenaPrevStartedRef.current = !!s.started;
+            setStarted(!!s.started);
+            setPhase(newPhase);
+            if (s.questionStartedAt) setQuestionStartedAt(s.questionStartedAt);
+            if (newQid !== lastQidRef.current || newPhase === "countdown") {
+              lastQidRef.current = newQid;
+              setQid(newQid);
+              setPicked(null);
+              setLastGain(null);
+              setAnsweredCount(0);
+              // tempo restante pelo relógio da pergunta (quem atualizou a página não ganha tempo extra)
+              if (newPhase === "question" && s.questionStartedAt) {
+                const rem = Math.ceil(15 - (Date.now() - s.questionStartedAt) / 1000);
+                setTimeLeft(Math.max(0, Math.min(15, rem)));
+              } else {
+                setTimeLeft(15);
+              }
+            }
+            // 🏳️ anfitrião desistiu da partida: avisa os jogadores (não o próprio anfitrião)
+            if (s.quitAt && quitAtRef.current !== undefined && s.quitAt !== quitAtRef.current && !isHostRef.current) {
+              setQuitNotice(true);
+            }
+            quitAtRef.current = s.quitAt || null;
+            if (s.started) setQuitNotice(false);
+            if (s.closed) {
+              // anfitrião saiu e encerrou a sala: avisa, não restaura esta sala
+              // no próximo carregamento e devolve o jogador ao início (no pódio,
+              // mantém a tela e o botão de voltar, para não perder o resultado)
+              setRoomClosed(true);
+              setHostGone(false);
+              if (hostGoneTimerRef.current) { clearTimeout(hostGoneTimerRef.current); hostGoneTimerRef.current = null; }
+              try { localStorage.removeItem("quizverso_session"); } catch (e) {}
+              if (!roomExitHandledRef.current && screenRef.current !== "end" && screenRef.current !== "lobby") {
+                roomExitHandledRef.current = true;
+                leaveRoomDirect().then(() => setErrorMsg("O anfitrião saiu e encerrou esta sala. Você voltou para o início — crie um jogo ou entre com um código novo."));
+              }
+              return;
+            }
+            setRoomClosed(false);
+            checkHostPresence();
+            if (s.started) {
+              setScreen("game");
+              savedOnceRef.current = false;
+            } else if (s.end === true || (totalQ > 0 && newQid >= totalQ && newPhase === "end")) {
+              setScreen("end");
+              saveFinalScoreIfNeeded({ theme: key, totalQ, ended: true });
+            } else if (screenRef.current !== "lobby") {
+              setScreen("waiting"); // anfitrião voltou para a sala de espera (nova rodada)
+            }
+          };
+          players.on("value", onPlayers);
+          state.on("value", onState);
+          listenOffRef.current = () => { players.off("value", onPlayers); state.off("value", onState); };
+        }
+
+        function genCode(){ return Math.random().toString(36).slice(2,7).toUpperCase(); }
+
+        // Host: cria sala com codigo sem colisao
+        async function handleCreate(){
+          if (!name.trim()) { setErrorMsg("Digite seu nome para criar a sala."); return; }
+          setErrorMsg(""); setBusy(true);
+          try {
+            const identity = await ensureIdentity();
+            const myPid = identity ? identity.uid : pid;
+            cleanupOldRooms();
+            let rid = gameCode;
+            for (let tent = 0; tent < 10; tent++) {
+              const snap = await db.ref(`rooms/${rid}/state`).once("value");
+              if (!snap.exists()) break;
+              // código colidiu com sala velha e vazia/encerrada: limpa e reaproveita
+              const stOld = snap.val() || {};
+              let reused = false;
+              if (stOld.createdAt && Date.now() - stOld.createdAt > 24 * 60 * 60 * 1000) {
+                try {
+                  const plSnap = await db.ref(`rooms/${rid}/players`).once("value");
+                  if (stOld.closed || !plSnap.exists() || !plSnap.hasChildren()) {
+                    await db.ref(`rooms/${rid}`).remove();
+                    reused = true;
+                  }
+                } catch (e) {}
+              }
+              if (reused) break;
+              rid = genCode();
+            }
+            const { players, state } = roomRefs(rid);
+            await state.set({ started:false, qid:0, end:false, closed:false, phase:"waiting", theme:selectedQuizKey || null, host: myPid, createdAt: Date.now() });
+            await players.child(myPid).set({ name: user?.displayName || name, points:0, team: team || null });
+            players.child(myPid).onDisconnect().remove();
+            rememberRoom(rid);
+            setGameCode(rid); setRoomClosed(false);
+            setRoom(rid); setIsHost(true); setScreen("waiting");
+            trackEvent("criar_sala", { modo: "arena", tema: selectedQuizKey || "sem_tema" });
+            listenRoom(rid);
+          } catch (e) {
+            setErrorMsg("Não consegui criar a sala. Verifique sua conexão e tente de novo.");
+          } finally { setBusy(false); }
+        }
+
+        // Jogador: entra em sala (validando existencia e estado)
+        async function handleJoin(){
+          if (!name.trim()) { setErrorMsg("Digite seu nome para entrar na sala."); return; }
+          if (!joinCode.trim()) { setErrorMsg("Digite o código da sala."); return; }
+          setErrorMsg(""); setBusy(true);
+          try {
+            const identity = await ensureIdentity();
+            const myPid = identity ? identity.uid : pid;
+            const rid = joinCode.trim().toUpperCase();
+            const snap = await db.ref(`rooms/${rid}/state`).once("value");
+            if (!snap.exists()) { setErrorMsg(`Sala "${rid}" não encontrada. Confira o código com o anfitrião.`); return; }
+            const st = snap.val() || {};
+            if (st.closed) { setErrorMsg("Essa sala foi encerrada pelo anfitrião. Peça um código novo."); return; }
+            if (st.started) { setErrorMsg("Essa partida já começou. Peça para o anfitrião te chamar na próxima rodada."); return; }
+            const { players } = roomRefs(rid);
+            await players.child(myPid).set({ name: user?.displayName || name, points:0, team: team || null });
+            players.child(myPid).onDisconnect().remove();
+            rememberRoom(rid);
+            setRoomClosed(false);
+            setRoom(rid); setIsHost(false); setScreen("waiting");
+            trackEvent("entrar_sala", { modo: "arena" });
+            listenRoom(rid);
+          } catch (e) {
+            setErrorMsg("Não consegui entrar na sala. Verifique sua conexão e tente de novo.");
+          } finally { setBusy(false); }
+        }
+
+        // 👀 Host: observa respostas da pergunta atual (pontuação por velocidade + bônus de sequência)
+        async function watchAnswers(rid, qIndex, quizData, startedAt, opts = {}){
+          if (answersOffRef.current) { answersOffRef.current(); answersOffRef.current = null; }
+          const ref = db.ref(`rooms/${rid}/answers/${qIndex}`);
+          const { players } = roomRefs(rid);
+          let answered = 0;
+          setAnsweredCount(0);
+          if (opts.skipExisting) {
+            // anfitrião atualizou a página: respostas já existentes já foram pontuadas, só conta
+            try {
+              const snap = await ref.once("value");
+              const val = snap.val() || {};
+              answered = Object.keys(val).length;
+              setAnsweredCount(answered);
+              await Promise.all(Object.keys(val).map((k) => ref.child(k).child("scored").set(true).catch(() => {})));
+            } catch (e) {}
+          }
+          const handler = (snap) => {
+            const v = snap.val() || {};
+            const pidAns = snap.key;
+            if (!v.at || v.at < startedAt - 3000) return; // ignora resposta antiga/replay
+            if (!opts.skipExisting || !v.scored) { answered++; setAnsweredCount(answered); }
+            // marca como pontuada de forma atômica: atualizar a página não pontua de novo
+            ref.child(pidAns).child("scored").transaction(
+              (cur) => (cur ? undefined : true),
+              (err, committed) => {
+                if (!committed) return;
+                if (Number(v.choice) === Number(quizData.questions[qIndex].c)) {
+                  const elapsed = Math.min(QUESTION_MS, Math.max(0, v.at - startedAt));
+                  const base = Math.round(500 + 500 * (1 - elapsed / QUESTION_MS));
+                  const streakBefore = streaksRef.current[pidAns] || 0;
+                  const bonus = Math.min(streakBefore, 5) * 50;
+                  streaksRef.current[pidAns] = streakBefore + 1;
+                  players.child(pidAns).child("points").transaction(p => (p||0) + base + bonus);
+                } else {
+                  streaksRef.current[pidAns] = 0;
+                }
+              }
+            );
+            // Sem avanço automático: todo mundo lê o feedback/explicação com calma
+            // e o anfitrião clica em "Ver ranking parcial" quando estiver pronto.
+          };
+          ref.on("child_added", handler);
+          answersOffRef.current = () => ref.off("child_added", handler);
+        }
+
+        function beginQuestion(qIndex){
+          const rid = roomRef.current || room || gameCode;
+          const theme = themeRef.current || selectedQuizKey;
+          const quizData = theme && QUIZZES[theme] ? normalizeQuizData(QUIZZES[theme]) : quiz;
+          if (!quizData || !rid) return;
+          const startedAt = Date.now();
+          const { state } = roomRefs(rid);
+          setAnsweredCount(0);
+          state.update({ started:true, closed:false, phase:"question", qid:qIndex, theme, end:false, questionStartedAt: startedAt });
+          watchAnswers(rid, qIndex, quizData, startedAt);
+        }
+
+        function goCountdown(qIndex){
+          const rid = roomRef.current || room || gameCode;
+          const { state } = roomRefs(rid);
+          // guarda posições atuais para mostrar quem subiu no ranking parcial
+          const pos = {};
+          playersRef.current.slice().sort((a,b)=>b.points-a.points).forEach((p,i)=>{ pos[p.id] = i + 1; });
+          setPrevPositions(pos);
+          setAnsweredCount(0);
+          state.update({ started:true, closed:false, phase:"countdown", qid:qIndex, theme: themeRef.current || selectedQuizKey, end:false });
+          if (hostTimerRef.current) clearTimeout(hostTimerRef.current);
+          hostTimerRef.current = setTimeout(() => beginQuestion(qIndex), 3000);
+        }
+
+        function showRanking(){
+          const rid = roomRef.current || room || gameCode;
+          if (answersOffRef.current) { answersOffRef.current(); answersOffRef.current = null; }
+          // quem não respondeu perde a sequência
+          playersRef.current.forEach(p => { /* streak de quem respondeu já foi tratado no watcher */ });
+          roomRefs(rid).state.update({ phase:"ranking" });
+        }
+
+        function nextFromRanking(){
+          const rid = roomRef.current || room || gameCode;
+          const theme = themeRef.current || selectedQuizKey;
+          const totalQ = totalRef.current || total;
+          if (!rid || !theme) return;
+          const next = qidRef.current + 1;
+          if (next >= totalQ){
+            if (answersOffRef.current) { answersOffRef.current(); answersOffRef.current = null; }
+            roomRefs(rid).state.update({ started:false, phase:"end", qid: next, end:true, theme });
+            setScreen("end");
+            saveFinalScoreIfNeeded({ theme, totalQ, ended: true });
+            return;
+          }
+          goCountdown(next);
+        }
+
+        // 🔁 Host: inicia (limpa respostas antigas e zera pontos → pontuação POR QUIZ)
+        async function startGameHost(){
+          if (!selectedQuizKey || !quiz) return;
+          const rid = room || gameCode;
+          const { answers, players } = roomRefs(rid);
+          if (answersOffRef.current) { answersOffRef.current(); answersOffRef.current = null; }
+          await db.ref(`rooms/${rid}/answers`).remove();
+          const snap = await players.once("value");
+          const updates = {};
+          snap.forEach((child) => { updates[child.key + "/points"] = 0; });
+          if (Object.keys(updates).length) await players.update(updates);
+          streaksRef.current = {};
+          setStreak(0);
+          savedOnceRef.current = false;
+          setScreen("game");
+          goCountdown(0);
+        }
+
+        // Jogador: responde
+        function chooseAnswer(i){
+          if (picked !== null || phase !== "question") return;
+          setPicked(i);
+          const isCorrect = current && i === current.c;
+          playSound(isCorrect ? "correct" : "wrong");
+          if (isCorrect) {
+            const elapsed = questionStartedAt
+              ? Math.min(QUESTION_MS, Math.max(0, Date.now() - questionStartedAt))
+              : Math.min(QUESTION_MS, Math.max(0, (15 - timeLeft) * 1000));
+            const base = Math.round(500 + 500 * (1 - elapsed / QUESTION_MS));
+            setLastGain(base + Math.min(streak, 5) * 50);
+          } else {
+            setLastGain(0);
+          }
+          if (isCorrect) arenaCorrectRef.current += 1;
+          setStreak(prev => isCorrect ? prev + 1 : 0);
+          if (!room || !started) return;
+          db.ref(`rooms/${room}/answers/${qid}/${pid}`).set({ choice: i, at: Date.now() });
+        }
+
+        // 🔐 Salva histórico e atualiza leaderboard
+        async function saveFinalScoreIfNeeded({ theme, totalQ, ended }) {
+          if (!authUser || !room || !ended || savedOnceRef.current) return;
+          savedOnceRef.current = true;
+          // lê os pontos frescos do banco (o estado local pode estar atrasado)
+          let myPoints = 0;
+          try {
+            const snap = await db.ref(`rooms/${room}/players`).once("value");
+            const val = snap.val() || {};
+            myPoints = (val[pid]?.points ?? val[playerIdFallback]?.points ?? 0) | 0;
+          } catch (e) {
+            const entry = playersRef.current.find(p => p.id === pid) || playersRef.current.find(p => p.id === playerIdFallback);
+            myPoints = entry?.points ?? 0;
+          }
+          const payload = {
+            theme, points: myPoints, totalQuestions: totalQ, room, at: Date.now(),
+            displayName: user?.displayName || name || "Jogador", uid: authUser.uid
+          };
+          db.ref(`users/${authUser.uid}/results`).push(payload);
+          const lbRef = db.ref(`leaderboards/${theme}/${authUser.uid}`);
+          lbRef.transaction(curr => {
+            if (!curr || myPoints > (curr.points || 0)) {
+              return { points: myPoints, displayName: payload.displayName, photoURL: user?.photoURL || null, uid: authUser.uid, updatedAt: Date.now() };
+            }
+            return curr;
+          }, (err, committed, snap) => {
+            const best = snap?.val()?.points ?? myPoints;
+            setUserBest(prev => ({ ...prev, [theme]: Math.max(prev[theme] || 0, best) }));
+            mirrorBest(theme, best, authUser);
+          });
+        }
+
+        // 🚪 Sair da sala (espera, jogo ou pódio). Se for o anfitrião, encerra a sala para os demais.
+        // No meio da partida, pede confirmação no modal próprio; fora dela
+        // (espera, pódio, sala já encerrada), sai direto — nunca prende o jogador.
+        function leaveRoom(){
+          if (screenRef.current === "game" && !roomClosed) {
+            askConfirm({
+              title: isHostRef.current ? "Fechar a sala?" : "Abandonar o jogo?",
+              message: isHostRef.current
+                ? "Abandonar o jogo e fechar a sala? Isso encerra a partida para todo mundo e ninguém volta para a sala de espera. (Para só encerrar a partida e manter a sala aberta, use \"Desistir da partida\".)"
+                : "Abandonar o jogo agora? Você sai da sala e perde seu lugar nesta rodada. A partida continua para os outros jogadores.",
+              confirmLabel: isHostRef.current ? "Fechar a sala" : "Abandonar jogo",
+              cancelLabel: "Continuar jogando",
+              onConfirm: () => { trackEvent("abandonar_partida", { modo: "arena" }); leaveRoomDirect(); },
+            });
+            return;
+          }
+          leaveRoomDirect();
+        }
+        async function leaveRoomDirect(){
+          const rid = roomRef.current || room;
+          setConfirmDialog(null);
+          setHostGone(false);
+          if (hostGoneTimerRef.current) { clearTimeout(hostGoneTimerRef.current); hostGoneTimerRef.current = null; }
+          if (listenOffRef.current) { listenOffRef.current(); listenOffRef.current = null; }
+          if (answersOffRef.current) { answersOffRef.current(); answersOffRef.current = null; }
+          if (hostTimerRef.current) { clearTimeout(hostTimerRef.current); hostTimerRef.current = null; }
+          if (rid) {
+            const playersDb = db.ref(`rooms/${rid}/players`);
+            for (const id of Array.from(new Set([pid, playerIdFallback]))) {
+              try { playersDb.child(id).onDisconnect().cancel(); } catch (e) {}
+              try { await playersDb.child(id).remove(); } catch (e) {}
+            }
+            if (isHostRef.current) {
+              try {
+                const snap = await playersDb.once("value");
+                if (!snap.exists() || !snap.hasChildren()) {
+                  await db.ref(`rooms/${rid}`).remove(); // ninguém ficou: apaga a sala
+                } else {
+                  await db.ref(`rooms/${rid}/state`).update({ closed:true, started:false, phase:"waiting", hostLeftAt: Date.now() });
+                }
+              } catch (e) {}
+            }
+          }
+          try { localStorage.removeItem("quizverso_session"); } catch (e) {}
+          try {
+            const url = new URL(window.location.href);
+            url.searchParams.delete("sala");
+            window.history.replaceState(null, "", url.toString());
+          } catch (e) {}
+          streaksRef.current = {};
+          lastQidRef.current = -1;
+          setRoom(""); setPlayers([]); setScreen("lobby"); setLobbyStep("home"); setPhase("waiting");
+          setQid(0); setPicked(null); setStarted(false); setSelectedQuizKey(null);
+          setIsHost(true); setIsJoining(false); setJoinCode(""); setErrorMsg("");
+          setRoomClosed(false); setQuitNotice(false); setRestoring(false); setStreak(0); setAnsweredCount(0); setPrevPositions({});
+        }
+
+        // 🏳️ Anfitrião desiste da partida em andamento: encerra para todos e
+        // devolve todo mundo para a sala de espera (a sala continua aberta,
+        // diferente de "Sair da sala", que fecha a sala).
+        function quitMatchHost(){
+          if (!isHostRef.current) return;
+          askConfirm({
+            title: "Desistir da partida?",
+            message: "Desistir e encerrar a partida para todo mundo? Os pontos desta partida serão descartados e todos voltam para a sala de espera.",
+            confirmLabel: "Desistir da partida",
+            cancelLabel: "Continuar jogando",
+            onConfirm: () => quitMatchHostConfirmed(),
+          });
+        }
+        async function quitMatchHostConfirmed(){
+          if (!isHostRef.current) return;
+          trackEvent("abandonar_partida", { modo: "arena" });
+          const rid = roomRef.current || room;
+          if (answersOffRef.current) { answersOffRef.current(); answersOffRef.current = null; }
+          if (hostTimerRef.current) { clearTimeout(hostTimerRef.current); hostTimerRef.current = null; }
+          streaksRef.current = {};
+          lastQidRef.current = -1;
+          setQuitNotice(false);
+          setSelectedQuizKey(null); setQid(0); setPicked(null); setStarted(false);
+          setPhase("waiting"); setScreen("waiting"); setStreak(0);
+          setAnsweredCount(0); setPrevPositions({}); setLastGain(null);
+          if (!rid) return;
+          try { await db.ref(`rooms/${rid}/answers`).remove(); } catch (e) {}
+          try {
+            const snap = await db.ref(`rooms/${rid}/players`).once("value");
+            const updates = {};
+            snap.forEach((child) => { updates[child.key + "/points"] = 0; });
+            if (Object.keys(updates).length) await db.ref(`rooms/${rid}/players`).update(updates);
+          } catch (e) {}
+          try {
+            await roomRefs(rid).state.update({ started:false, end:false, closed:false, phase:"waiting", qid:0, theme:null, quitAt: Date.now() });
+          } catch (e) {}
+        }
+
+        // Voltar para a sala de espera (nova rodada); o anfitrião sincroniza todo mundo
+        function resetUI(){
+          if (screenRef.current === "end") trackEvent("jogar_de_novo", { modo: "arena" });
+          setSelectedQuizKey(null); setQid(0); setPicked(null); setPhase("waiting");
+          const rid = roomRef.current || room;
+          if (isHostRef.current && rid) {
+            roomRefs(rid).state.update({ started:false, end:false, closed:false, phase:"waiting", qid:0, theme:null });
+          }
+          setScreen("waiting");
+        }
+
+        // Monta o texto de compartilhamento (dinâmico)
+function buildShareText() {
+  const themeName =
+    (selectedQuizKey && (QUIZZES[selectedQuizKey]?.name || normalizeQuizData(QUIZZES[selectedQuizKey])?.name)) ||
+    quiz?.name || "Quiz";
+
+  const norm = selectedQuizKey ? normalizeQuizData(QUIZZES[selectedQuizKey]) : quiz;
+  const totalQ = norm?.questions?.length || 0;
+
+  const sorted = players.slice().sort((a, b) => b.points - a.points);
+  const me =
+    sorted.find((p) => p.id === (authUser?.uid || playerIdFallback)) ||
+    sorted.find((p) => p.name?.toLowerCase() === (name || "").toLowerCase()) ||
+    { name: name || "Jogador", points: 0 };
+
+  const myRank = Math.max(1, sorted.findIndex((p) => p.id === me.id) + 1);
+  const percent = totalQ ? Math.min(100, Math.round((me.points / (totalQ * 1000)) * 100)) : 0;
+
+  // Texto curto, direto e “convidativo”
+  return `Acabei de marcar ${me.points} pontos (${percent}% do máximo) no quiz “${themeName}” no QuizVerso! `
+       + `Fiquei em ${myRank}º 🏆. Bora me superar?`;
+}
+
+// Aciona o compartilhamento com fallback
+async function shareResult() {
+  const text = buildShareText();
+  const url = window.location.origin + window.location.pathname; // link do seu site
+  const shareData = { title: "QuizVerso", text, url };
+
+  // 1) Web Share API (mobile/desktop modernos)
+  if (navigator.share) {
+    try {
+      await navigator.share(shareData);
+      trackEvent("compartilhar", { modo: "arena" });
+      return;
+    } catch (e) {
+      // usuário cancelou ou não deu; cai pro fallback
+    }
+  }
+
+  // 2) Clipboard (desktop)
+  try {
+    await navigator.clipboard.writeText(`${text}\n${url}`);
+    trackEvent("compartilhar", { modo: "arena" });
+    setErrorMsg("Mensagem copiada! Cole no WhatsApp/Instagram e desafie seus amigos 😉");
+    return;
+  } catch (e) {
+    // sem permissão de clipboard
+  }
+
+  // 3) WhatsApp direto (super-fallback)
+  const wa = `https://wa.me/?text=${encodeURIComponent(text + " " + url)}`;
+  trackEvent("compartilhar", { modo: "arena" });
+  window.open(wa, "_blank");
+}
+        
+
+        // ===== 🎯 MODOS LOCAIS: Solo, Maratona pass-and-play e Desafios =====
+        function soloRecordOf(key) { return Math.max(soloBest[key] || 0, userBest[key] || 0); }
+        // Espelho do recorde em users/{uid}/bests/{tema}: é o que permite ler todos
+        // os recordes numa leitura só. Com as regras atuais a escrita é negada em
+        // silêncio; com as regras novas (proposta versionada) ela passa.
+        function mirrorBest(boardKey, points, u) {
+          const who = u || authUserRef.current;
+          if (!who || !(points > 0)) return;
+          db.ref(`users/${who.uid}/bests/${boardKey}`)
+            .transaction((curr) => Math.max(curr | 0, points | 0))
+            .catch(() => {});
+        }
+        function saveRecordFirebase(boardKey, points, u) {
+          const who = u || authUserRef.current;
+          if (!who) return;
+          const ref = db.ref(`leaderboards/${boardKey}/${who.uid}`);
+          ref.transaction((curr) => {
+            if (!curr || points > (curr.points || 0)) {
+              return { points, displayName: who.displayName || nameRef.current || "Jogador", photoURL: who.photoURL || null, uid: who.uid, updatedAt: Date.now() };
+            }
+            return curr;
+          }).then(() => mirrorBest(boardKey, points, who)).catch(() => {});
+        }
+        function persistProfile(next) {
+          profileRef.current = next;
+          setProfile(next);
+          saveLocalJSON(PROFILE_KEY, next);
+          const who = googleUserRef.current;
+          if (who?.uid) db.ref(`users/${who.uid}/profile`).set(profileForServer(next)).catch(() => {});
+        }
+        function recordThemesCount(extraKey, extraPoints) {
+          const keys = new Set();
+          Object.entries(soloBest).forEach(([k, v]) => { if ((v | 0) > 0) keys.add(k); });
+          Object.entries(userBest).forEach(([k, v]) => { if ((v | 0) > 0) keys.add(k); });
+          if (extraKey && extraPoints > 0) keys.add(extraKey);
+          return keys.size;
+        }
+        // 🔗 Compartilhar conquista/nível (29/12/2026): card vertical
+        // 1080×1350 gerado no aparelho do jogador via canvas, na identidade
+        // Horizonte Calmo (cachorros no horizonte, azul-marinho,
+        // constelação fina), sem servidor. Compartilhamento nativo com
+        // imagem + texto com o link oficial quando o aparelho aceita;
+        // reserva: baixar a imagem e copiar o texto. Instagram recebe pela
+        // folha de compartilhamento do aparelho ou pela imagem salva — o
+        // site não posta direto no Instagram. GA4 só com o tipo (e o id da
+        // conquista), sem dado pessoal.
+        const GAME_URL = "https://thiagoogestor.github.io/QUIZ4.0/";
+        function wrapCanvasText(ctx, text, maxWidth) {
+          const words = String(text || "").split(/\s+/).filter(Boolean);
+          const lines = [];
+          let line = "";
+          words.forEach((w) => {
+            const test = line ? line + " " + w : w;
+            if (ctx.measureText(test).width > maxWidth && line) { lines.push(line); line = w; }
+            else line = test;
+          });
+          if (line) lines.push(line);
+          return lines;
+        }
+        async function makeShareCardImage({ emoji, kicker, title, subtitle }) {
+          const W = 1080, H = 1350;
+          const canvas = document.createElement("canvas");
+          canvas.width = W; canvas.height = H;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return null;
+          const bg = ctx.createLinearGradient(0, 0, 0, H);
+          bg.addColorStop(0, "#0a1030"); bg.addColorStop(0.55, "#050814"); bg.addColorStop(1, "#050814");
+          ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+          // Arte do horizonte com os cachorros, recortada no topo do card.
+          try {
+            const img = new Image();
+            img.src = "assets/hero-horizonte.svg";
+            await img.decode();
+            const scale = Math.max(W / img.naturalWidth, 640 / img.naturalHeight);
+            const dw = img.naturalWidth * scale, dh = img.naturalHeight * scale;
+            ctx.drawImage(img, (W - dw) / 2, 0, dw, dh);
+            const fade = ctx.createLinearGradient(0, 300, 0, 700);
+            fade.addColorStop(0, "rgba(5,8,20,0)"); fade.addColorStop(1, "rgba(5,8,20,1)");
+            ctx.fillStyle = fade; ctx.fillRect(0, 300, W, 400);
+          } catch (e) { /* sem a arte, o card segue só com fundo e texto */ }
+          // Constelação fina, assinatura da identidade.
+          const stars = [[120,760],[260,700],[420,780],[590,690],[760,770],[920,710],[180,900],[880,920],[540,860]];
+          ctx.strokeStyle = "rgba(165,243,252,0.35)"; ctx.lineWidth = 2;
+          ctx.beginPath();
+          stars.forEach(([x, y], i) => { if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+          ctx.stroke();
+          stars.forEach(([x, y]) => { ctx.fillStyle = "rgba(255,255,255,0.9)"; ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill(); });
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#67e8f9";
+          ctx.font = "800 34px system-ui, sans-serif";
+          ctx.fillText(kicker.toUpperCase(), W / 2, 720);
+          ctx.font = "120px system-ui, sans-serif";
+          ctx.fillText(emoji, W / 2, 860);
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "900 84px system-ui, sans-serif";
+          let y = 960;
+          wrapCanvasText(ctx, title, W - 180).slice(0, 2).forEach((line) => { ctx.fillText(line, W / 2, y); y += 96; });
+          ctx.fillStyle = "rgba(255,255,255,0.78)";
+          ctx.font = "500 40px system-ui, sans-serif";
+          wrapCanvasText(ctx, subtitle, W - 220).slice(0, 3).forEach((line) => { ctx.fillText(line, W / 2, y + 16); y += 54; });
+          ctx.fillStyle = "#a78bfa";
+          ctx.font = "800 38px system-ui, sans-serif";
+          ctx.fillText("QuizVerso", W / 2, H - 130);
+          ctx.fillStyle = "rgba(255,255,255,0.85)";
+          ctx.font = "600 34px system-ui, sans-serif";
+          ctx.fillText("thiagoogestor.github.io/QUIZ4.0", W / 2, H - 72);
+          return await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+        }
+        async function shareJourneyCard({ emoji, kicker, title, subtitle, text, params, filename }) {
+          let blob = null;
+          try { blob = await makeShareCardImage({ emoji, kicker, title, subtitle }); } catch (e) {}
+          if (blob && navigator.share && navigator.canShare) {
+            const file = new File([blob], filename, { type: "image/png" });
+            if (navigator.canShare({ files: [file] })) {
+              try {
+                await navigator.share({ title: "QuizVerso", text, url: GAME_URL, files: [file] });
+                trackEvent("compartilhar", { ...params, formato: "imagem" });
+                return;
+              } catch (e) {
+                if (e && e.name === "AbortError") return; // cancelou: não baixa por cima
+              }
+            }
+          }
+          if (!blob && navigator.share) {
+            try {
+              await navigator.share({ title: "QuizVerso", text, url: GAME_URL });
+              trackEvent("compartilhar", { ...params, formato: "texto" });
+              return;
+            } catch (e) {
+              if (e && e.name === "AbortError") return;
+            }
+          }
+          // Reserva: baixa a imagem (se gerou) e copia o texto com o link.
+          let copied = false;
+          try { await navigator.clipboard.writeText(text + "\n" + GAME_URL); copied = true; } catch (e) {}
+          if (blob) {
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = filename;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+            trackEvent("compartilhar", { ...params, formato: "imagem-baixada" });
+            setProfileNotice(copied
+              ? "Imagem baixada e texto copiado! Poste a imagem onde quiser e cole o texto com o link."
+              : "Imagem baixada! Poste onde quiser — o endereço do jogo vai no próprio card.");
+            return;
+          }
+          if (copied) {
+            trackEvent("compartilhar", { ...params, formato: "texto" });
+            setProfileNotice("Texto copiado! Cole no WhatsApp ou nas redes e chame a família para jogar.");
+            return;
+          }
+          trackEvent("compartilhar", { ...params, formato: "texto" });
+          window.open("https://wa.me/?text=" + encodeURIComponent(text + " " + GAME_URL), "_blank");
+        }
+        function shareAchievement(a) {
+          shareJourneyCard({
+            emoji: a.emoji, kicker: a.tier === "lendaria" ? "Conquista lendária desbloqueada" : "Conquista desbloqueada", title: a.title, subtitle: a.desc,
+            text: a.emoji + " Conquista desbloqueada no QuizVerso: " + a.title + "! " + a.desc +
+              " Bora jogar comigo e desbloquear a sua também?",
+            params: { tipo: "conquista", conquista: a.id },
+            filename: "quizverso-conquista-" + a.id + ".png",
+          });
+        }
+        function shareLevel(level) {
+          shareJourneyCard({
+            emoji: "🌱", kicker: "Novo nível alcançado", title: "Nível " + level,
+            subtitle: "Cada nível pede mais XP que o anterior — e eu sigo subindo.",
+            text: "🌱 Subi para o nível " + level + " no QuizVerso! Cada nível pede mais XP que o anterior — e eu sigo subindo. " +
+              "Bora jogar comigo e ver até onde você chega?",
+            params: { tipo: "nivel" },
+            filename: "quizverso-nivel-" + level + ".png",
+          });
+        }
+        // 🎉 Popup de parabéns ao subir de nível (30/12/2026, pedido do
+        // Thiago): aparece uma vez por subida, só no momento natural de fim
+        // de partida ou resgate de missão — nunca no meio da partida e sem
+        // repetir ao recarregar, porque só nasce deste evento de XP. Se
+        // subir mais de um nível de uma vez, mostra o nível final.
+        function announceLevelUp(before, after) {
+          if (after <= before) return;
+          setLevelUpPopup({ level: after, fromLevel: before });
+          trackEvent("subiu_nivel", { nivel: after });
+        }
+        // 🌱 Registra a partida concluída na jornada: XP, missões, conquistas,
+        // álbum e sequência. Só é chamado no fim de partida, uma vez por partida.
+        function registerProgress(match) {
+          try {
+            const before = levelInfo(profileRef.current.xp, profileRef.current.levelFloor).level;
+            const result = applyMatchToProfile(profileRef.current, match, recordThemesCount(match.themeKey, match.points || 0));
+            persistProfile(result.profile);
+            const after = levelInfo(result.profile.xp, result.profile.levelFloor).level;
+            const bits = [`+${result.xpGain} XP`];
+            result.unlocked.forEach((a) => {
+              bits.push(`${a.emoji} Conquista: ${a.title}`);
+              trackEvent("conquista_desbloqueada", { conquista: a.id, modo: match.mode });
+            });
+            if (after > before) {
+              bits.push(`🎉 Nível ${after}!`);
+              announceLevelUp(before, after);
+              // O compartilhar do nível mora no popup; a faixa guarda o da
+              // conquista, se alguma também desbloqueou nesta partida.
+              setProfileShare(result.unlocked.length ? { kind: "conquista", achievement: result.unlocked[0] } : null);
+            } else if (result.unlocked.length) {
+              setProfileShare({ kind: "conquista", achievement: result.unlocked[0] });
+            } else {
+              setProfileShare(null);
+            }
+            setProfileNotice(bits.join(" • ") + " — veja em Sua jornada.");
+          } catch (e) {}
+        }
+        function claimMission(mission) {
+          const before = levelInfo(profileRef.current.xp, profileRef.current.levelFloor).level;
+          const result = claimMissionInProfile(profileRef.current, mission);
+          if (!result.xpGain) return;
+          persistProfile(result.profile);
+          trackEvent("missao_concluida", { missao: mission.id, periodo: mission.period });
+          const after = levelInfo(result.profile.xp, result.profile.levelFloor).level;
+          if (after > before) {
+            announceLevelUp(before, after);
+            setProfileShare(null);
+            setProfileNotice(`Missão resgatada: +${result.xpGain} XP • 🎉 Nível ${after}!`);
+          } else {
+            setProfileShare(null);
+            setProfileNotice(`Missão resgatada: +${result.xpGain} XP.`);
+          }
+        }
+        function openProfile() {
+          setLocal(null); setErrorMsg("");
+          trackEvent("abrir_jornada", {});
+          setScreen("profile");
+        }
+        // 📰 Aba Novidades: feed cronológico e matéria em página própria.
+        // openNews() abre o feed; openNews(id) abre direto a matéria.
+        function scrollToTopNow() { try { window.scrollTo({ top: 0, behavior: "auto" }); } catch (e) {} }
+        function openNews(articleId) {
+          setLocal(null); setErrorMsg("");
+          setNewsArticleId(articleId || null);
+          if (articleId) trackEvent("abrir_materia", { materia: articleId });
+          else trackEvent("abrir_novidades", {});
+          setScreen("news");
+          scrollToTopNow();
+        }
+        // Botão principal da matéria: leva ao destino anunciado dentro do jogo.
+        function openNewsDestination(post) {
+          if (!post || !post.destination) return;
+          trackEvent("novidade_destino", { materia: post.id, destino: post.destination.type });
+          if (post.destination.type === "jornada") { openProfile(); scrollToTopNow(); return; }
+          if (post.destination.type === "desafios") { openLocalMode("challenges"); scrollToTopNow(); return; }
+          if (post.destination.type === "treino") {
+            setLocalAgeFilter("todos"); setLocalSearch(""); setLocalSelected(null);
+            openLocalMode("solo"); scrollToTopNow(); return;
+          }
+          // home: página inicial no topo, onde mora a identidade nova
+          setLocal(null); setErrorMsg(""); setScreen("lobby"); setLobbyStep("home"); scrollToTopNow();
+        }
+        function startLocalQuestion(base) {
+          localStartedAtRef.current = Date.now();
+          setLocalTimeLeft(base.seconds || 0);
+          setLocal({ ...base, phase: "question", picked: null, gain: 0, advance: 0 });
+        }
+        function startSolo(key) {
+          const data = normalizeQuizData(QUIZZES[key]);
+          if (!data) return;
+          setErrorMsg("");
+          trackEvent("comecar_partida", { modo: "treino", tema: key, perguntas: data.questions.length });
+          startLocalQuestion({
+            kind: "solo", themeKey: key, title: data.name, seconds: 15,
+            questions: shuffleCopy(data.questions), index: 0,
+            points: 0, correctCount: 0, streak: 0, prevBest: soloRecordOf(key), newRecord: false,
+          });
+          setScreen("solo");
+        }
+        function startChallenge(ch) {
+          const data = normalizeQuizData(QUIZZES[ch.theme]);
+          if (!data) return;
+          setSelectedChallenge(null);
+          setErrorMsg("");
+          trackEvent("comecar_partida", { modo: "desafios", tema: ch.id, perguntas: ch.count });
+          startLocalQuestion({
+            kind: "challenge", challengeId: ch.id, themeKey: ch.theme,
+            title: ch.title, seconds: ch.seconds,
+            questions: shuffleCopy(data.questions).slice(0, ch.count), index: 0,
+            points: 0, correctCount: 0, streak: 0, prevBest: challengeBest[ch.id] || 0, newRecord: false,
+          });
+          setScreen("challenges");
+        }
+        function startMarathon(categoryArg, secondsArg) {
+          const names = marathonNames.map((n) => n.trim()).filter(Boolean).slice(0, 8);
+          if (names.length < 2) { setErrorMsg("Escreva o nome de pelo menos 2 jogadores para a Maratona."); return; }
+          const category = categoryArg || marathonCategory;
+          const cat = MARATHON_CATEGORIES.find((c) => c.id === category) || MARATHON_CATEGORIES[0];
+          const pool = marathonPool(cat.id);
+          if (!pool.questions.length) { setErrorMsg("Não há perguntas nessa categoria."); return; }
+          const seconds = secondsArg === undefined ? marathonSeconds : secondsArg;
+          setErrorMsg("");
+          trackEvent("comecar_partida", { modo: "maratona", tema: cat.id, jogadores: names.length });
+          setMarathonCategory(cat.id);
+          setMarathonSeconds(seconds);
+          saveLocalJSON("quizverso_marathon_names", names);
+          saveLocalJSON("quizverso_marathon_seconds", seconds);
+          startLocalQuestion({
+            kind: "marathon", category: cat.id, categoryLabel: cat.label,
+            title: `Maratona ${cat.label}`, seconds,
+            poolThemes: pool.themes, poolQuestions: pool.questions.length,
+            questions: shuffleCopy(pool.questions), index: 0, turn: 0,
+            players: names.map((n, i) => ({ name: n, color: MARATHON_COLORS[i % MARATHON_COLORS.length], pos: 0, correctCount: 0, points: 0, streak: 0 })),
+            winner: null, finishedByBoard: false,
+          });
+          setScreen("marathon");
+        }
+        function answerLocal(i) {
+          if (!local || local.phase !== "question" || local.picked !== null) return;
+          const q = local.questions[local.index];
+          if (!q) return;
+          const timeout = i === -1;
+          const correct = !timeout && i === q.c;
+          const elapsed = local.seconds ? Math.min(local.seconds * 1000, Math.max(0, Date.now() - localStartedAtRef.current)) : Math.max(0, Date.now() - localStartedAtRef.current);
+          playSound(correct ? "correct" : "wrong");
+          if (local.kind === "marathon") {
+            const players = local.players.map((pl) => ({ ...pl }));
+            const me = players[local.turn];
+            let gain = 0, advance = 0;
+            if (correct) {
+              if (local.seconds) {
+                gain = Math.round(500 + 500 * (1 - elapsed / (local.seconds * 1000))) + Math.min(me.streak, 5) * 50;
+                advance = elapsed <= 5000 ? 3 : 2; // acerto = 2 casas; rápido (até 5s) = 3 casas
+              } else {
+                gain = 750 + Math.min(me.streak, 5) * 50; // sem tempo: pontos fixos + bônus de sequência, sem bônus de rapidez
+                advance = 2;
+              }
+              me.pos = Math.min(20, me.pos + advance);
+              me.correctCount += 1; me.points += gain; me.streak += 1;
+            } else { me.streak = 0; }
+            setLocal({ ...local, players, phase: "feedback", picked: i, gain, advance });
+          } else {
+            let gain = 0;
+            if (correct) gain = Math.round(500 + 500 * (1 - elapsed / (local.seconds * 1000))) + Math.min(local.streak, 5) * 50;
+            setLocal({
+              ...local, phase: "feedback", picked: i, gain,
+              points: local.points + gain,
+              correctCount: local.correctCount + (correct ? 1 : 0),
+              streak: correct ? local.streak + 1 : 0,
+            });
+          }
+        }
+        function finishLocal(base) {
+          let newRecord = false;
+          if (base.kind === "solo") {
+            newRecord = base.points > base.prevBest;
+            if (newRecord) {
+              const next = { ...soloBest, [base.themeKey]: base.points };
+              setSoloBest(next); saveLocalJSON("quizverso_solo_best", next);
+              setUserBest((prev) => ({ ...prev, [base.themeKey]: Math.max(prev[base.themeKey] || 0, base.points) }));
+              saveRecordFirebase(base.themeKey, base.points);
+            }
+          } else if (base.kind === "challenge") {
+            newRecord = base.points > base.prevBest;
+            if (newRecord) {
+              const next = { ...challengeBest, [base.challengeId]: base.points };
+              setChallengeBest(next); saveLocalJSON("quizverso_challenge_best", next);
+              saveRecordFirebase(`desafio-${base.challengeId}`, base.points);
+            }
+          }
+          playSound("win");
+          trackEvent("terminar_partida", { modo: analyticsMode(base.kind), tema: base.kind === "challenge" ? base.challengeId : base.themeKey, acertos: base.correctCount, perguntas: base.questions.length });
+          registerProgress({ mode: analyticsMode(base.kind), themeKey: base.themeKey, correct: base.correctCount, total: base.questions ? base.questions.length : 0, points: base.points });
+          setLocal({ ...base, phase: "end", newRecord });
+        }
+        function nextLocal() {
+          if (!local || local.phase !== "feedback") return;
+          if (local.kind === "marathon") {
+            const me = local.players[local.turn];
+            if (me.pos >= 20) { playSound("win"); trackEvent("terminar_partida", { modo: "maratona", tema: local.category, acertos: local.players.reduce((acc, pl) => acc + pl.correctCount, 0), jogadores: local.players.length }); registerProgress({ mode: "maratona", themeKey: null, correct: local.players.reduce((acc, pl) => acc + pl.correctCount, 0) }); setLocal({ ...local, phase: "end", winner: me.name, finishedByBoard: true }); return; }
+            let questions = local.questions, index = local.index + 1;
+            if (index >= questions.length) {
+              // Bolo da categoria acabou: reembaralha tudo, evitando repetir a última pergunta
+              const lastQ = questions[questions.length - 1];
+              questions = shuffleCopy(marathonPool(local.category).questions);
+              if (questions.length > 1 && lastQ && questions[0].themeKey === lastQ.themeKey && questions[0].q === lastQ.q) { const t = questions[0]; questions[0] = questions[1]; questions[1] = t; }
+              index = 0;
+            }
+            startLocalQuestion({ ...local, questions, index, turn: (local.turn + 1) % local.players.length });
+            return;
+          }
+          const next = local.index + 1;
+          if (next >= local.questions.length) { finishLocal(local); return; }
+          startLocalQuestion({ ...local, index: next });
+        }
+        function endMarathonEarly() {
+          if (!local || local.kind !== "marathon") return;
+          askConfirm({
+            title: "Encerrar a Maratona?",
+            message: "Encerrar a Maratona agora e ver o resultado?",
+            confirmLabel: "Ver o resultado",
+            cancelLabel: "Continuar jogando",
+            onConfirm: () => endMarathonEarlyConfirmed(),
+          });
+        }
+        function endMarathonEarlyConfirmed() {
+          if (!local || local.kind !== "marathon") return;
+          const sorted = local.players.slice().sort((a, b) => b.pos - a.pos || b.correctCount - a.correctCount || b.points - a.points);
+          const top = sorted[0], second = sorted[1];
+          const tied = second && top.pos === second.pos && top.correctCount === second.correctCount && top.points === second.points;
+          playSound("win");
+          trackEvent("terminar_partida", { modo: "maratona", tema: local.category, acertos: local.players.reduce((acc, pl) => acc + pl.correctCount, 0), jogadores: local.players.length });
+          registerProgress({ mode: "maratona", themeKey: null, correct: local.players.reduce((acc, pl) => acc + pl.correctCount, 0) });
+          setLocal({ ...local, phase: "end", winner: tied ? null : top.name, finishedByBoard: false });
+        }
+        function exitLocal() {
+          if (local && local.phase !== "end") {
+            askConfirm({
+              title: "Sair desta partida?",
+              message: "Sair desta partida? O progresso atual será perdido.",
+              confirmLabel: "Sair da partida",
+              cancelLabel: "Continuar jogando",
+              onConfirm: () => exitLocalConfirmed(),
+            });
+            return;
+          }
+          exitLocalConfirmed();
+        }
+        function exitLocalConfirmed() {
+          if (local && local.phase !== "end") trackEvent("abandonar_partida", { modo: analyticsMode(local.kind) });
+          setLocal(null); setErrorMsg(""); setScreen("lobby"); setLobbyStep("home");
+        }
+        // 🏳️ Abandonar jogo nos modos locais: confirma, descarta o progresso
+        // (sem gravar recorde parcial) e volta para a seleção/vitrine/início.
+        // O timer local depende de `local`, então limpar a partida desliga a contagem.
+        function abandonLocal() {
+          if (!local || local.phase === "end") return;
+          const msg = local.kind === "challenge"
+            ? "Abandonar o desafio? O progresso será perdido e nenhum recorde parcial será gravado. Você volta para a vitrine de Desafios."
+            : local.kind === "marathon"
+              ? "Abandonar a Maratona? A partida inteira será descartada, sem resultado. Você volta para o início."
+              : "Abandonar o jogo Solo? O progresso será perdido e nenhum recorde parcial será gravado. Você volta para a escolha de tema.";
+          askConfirm({
+            title: "Abandonar o jogo?",
+            message: msg,
+            confirmLabel: "Abandonar jogo",
+            cancelLabel: "Continuar jogando",
+            onConfirm: () => abandonLocalConfirmed(),
+          });
+        }
+        function abandonLocalConfirmed() {
+          if (!local || local.phase === "end") return;
+          trackEvent("abandonar_partida", { modo: analyticsMode(local.kind) });
+          setLocal(null); setLocalTimeLeft(0); setErrorMsg("");
+          if (local.kind === "marathon") { setScreen("lobby"); setLobbyStep("home"); }
+          // Solo volta para a seleção de tema e Desafio para a vitrine:
+          // basta limpar `local`, a tela atual já mostra seleção/vitrine.
+        }
+        function openRoom(joining) {
+          setErrorMsg(""); setIsJoining(!!joining); setLobbyStep("room");
+          trackEvent("abrir_modo", { modo: "arena" });
+        }
+        function openLocalMode(mode) {
+          setErrorMsg(""); setLocal(null);
+          trackEvent("abrir_modo", { modo: analyticsMode(mode === "challenges" ? "challenge" : mode) });
+          if (mode === "marathon" && name.trim() && !marathonNames[0].trim()) {
+            setMarathonNames((prev) => [name.trim(), ...prev.slice(1)]);
+          }
+          setScreen(mode);
+        }
+
+        // Campo de busca de tema: nome, categoria ou número (sem acento)
+        function renderThemeSearch(value, setValue, selectedKey, clearSelected, inputId) {
+          return (
+            <div className="relative mb-4">
+              <label htmlFor={inputId} className="sr-only">Pesquisar quiz por nome, categoria ou número</label>
+              <input id={inputId} type="search" value={value} autoComplete="off"
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setValue(next);
+                  if (selectedKey && QUIZZES[selectedKey] && !themeMatchesSearch(selectedKey, QUIZZES[selectedKey], next)) clearSelected();
+                }}
+                placeholder="Pesquisar por nome, categoria ou nº (ex.: história, música, 23)"
+                className="input-ghost w-full rounded-xl py-3.5 pl-4 pr-14 text-base text-white placeholder:text-white/40" />
+              {value && (
+                <button type="button" aria-label="Limpar busca" onClick={() => setValue("")}
+                  className="absolute right-1 top-1/2 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full text-base font-extrabold text-white/80 transition hover:bg-white/10 active:scale-[.97]">✕</button>
+              )}
+            </div>
+          );
+        }
+
+        // Seletor de tema dos modos locais: filtro por idade + busca, temas
+        // agrupados por categoria e botão abaixo do selecionado
+        function renderThemePicker(onStart, startLabel, showRecord) {
+          const visibleEntries = Object.entries(QUIZZES).filter(([key, q]) =>
+            (localAgeFilter === "todos" ? true : localAgeFilter === "geral" ? !q.age : q.age === localAgeFilter)
+            && themeMatchesSearch(key, q, localSearch));
+          const groups = groupThemesByCategory(visibleEntries);
+          return (
+            <div>
+              <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label="Filtrar temas por idade">
+                {[
+                  { id: "todos", label: "Todos" },
+                  { id: "8-12", label: "8 a 12 anos" },
+                  { id: "10-14", label: "10 a 14 anos" },
+                  { id: "geral", label: "Geral" },
+                ].map((f) => {
+                  const count = Object.values(QUIZZES).filter((q) => f.id === "todos" ? true : f.id === "geral" ? !q.age : q.age === f.id).length;
+                  return (
+                    <button key={f.id} type="button" aria-pressed={localAgeFilter === f.id}
+                      onClick={() => {
+                        setLocalAgeFilter(f.id);
+                        if (localSelected) {
+                          const selAge = QUIZZES[localSelected]?.age || "geral";
+                          if (f.id !== "todos" && f.id !== selAge) setLocalSelected(null);
+                        }
+                      }}
+                      className={`qv-chip ${localAgeFilter === f.id ? "qv-chip-on" : ""}`}>
+                      {f.label} <span className="opacity-75 font-normal">({count})</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {renderThemeSearch(localSearch, setLocalSearch, localSelected, () => setLocalSelected(null), "busca-tema-treino")}
+              {groups.length === 0 && (
+                <div className="qv-empty">
+                  <p className="qv-headline-sm">Nenhum quiz encontrado</p>
+                  <p className="mt-1 text-sm text-white/60">Confira o nome, a categoria ou o número — ou limpe a busca para ver todos os temas.</p>
+                  <button type="button" onClick={() => { setLocalSearch(""); setLocalAgeFilter("todos"); }}
+                    className="qv-btn qv-btn-secondary qv-btn-sm mt-4">Limpar busca e filtro</button>
+                </div>
+              )}
+              {groups.map((group) => (
+                <section key={group.label} className="mt-6 first:mt-0" aria-label={`Categoria ${group.label}`}>
+                  <h3 className="mb-3 flex flex-wrap items-baseline gap-x-2 text-lg font-extrabold text-[#fdf3e3]">
+                    {group.label}
+                    <span className="text-sm font-semibold text-white/50">{group.items.length} {group.items.length === 1 ? "quiz" : "quizzes"}</span>
+                  </h3>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {group.items.map(([key, q]) => {
+                  const totalQ = normalizeQuizData(q).questions.length;
+                  const best = showRecord ? soloRecordOf(key) : 0;
+                  const cover = themeCover(key);
+                  const selected = localSelected === key;
+                  return (
+                    <React.Fragment key={key}>
+                      <button type="button" onClick={() => setLocalSelected(key)} aria-pressed={selected}
+                        className={`group relative overflow-hidden rounded-2xl border text-left transition active:scale-[.99] ${selected ? "border-[#f2c078]/80 ring-2 ring-[#f2c078]/50 shadow-2xl" : "border-white/10 ring-1 ring-white/5 hover:border-white/30"}`}>
+                        <span className={`absolute inset-0 bg-gradient-to-br ${cover.gradient}`} aria-hidden="true" />
+                        <img src={cover.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover opacity-70 transition duration-300 group-hover:scale-105" />
+                        <span className="absolute inset-0 bg-gradient-to-r from-[#050814]/95 via-[#050814]/70 to-[#050814]/25" aria-hidden="true" />
+                        <span className="relative flex min-h-[104px] flex-col justify-end p-4">
+                          <span className="flex flex-wrap items-center gap-2">
+                            <span className="qv-badge bg-black/55 text-[#f2c078] ring-1 ring-white/25">{themeNumberLabel(key)}</span>
+                            <span className={`inline-block rounded px-2 py-0.5 text-[11px] font-extrabold ${!q.age ? "bg-red-600 text-white" : q.age === "8-12" ? "bg-emerald-500 text-white" : "bg-amber-400 text-black"}`}>{!q.age ? "Geral" : q.age === "8-12" ? "8 a 12 anos" : "10 a 14 anos"}</span>
+                            {selected && <span className="text-[11px] font-extrabold uppercase tracking-widest text-[#f2c078]">Selecionado</span>}
+                          </span>
+                          <span className="mt-1.5 block text-lg font-extrabold leading-snug drop-shadow">{q.name.replace(/\s*\((8 a 12|10 a 14) anos\)\s*$/, "")}</span>
+                          <span className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[13px] font-medium text-white/75">
+                            <span>{totalQ} perguntas</span>
+                            {showRecord && (best > 0
+                              ? <span className="qv-record">Recorde: {best} pts</span>
+                              : <span className="text-white/50">Sem recorde ainda</span>)}
+                          </span>
+                        </span>
+                      </button>
+                      {selected && (
+                        <Button onClick={() => onStart(key)} className="text-lg sm:col-span-2">{startLabel}: {q.name}</Button>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+                  </div>
+                </section>
+              ))}
+              {groups.length > 0 && !localSelected && <p className="mt-3 text-center text-sm text-white/60">Toque em um tema para selecionar — o botão de começar aparece logo abaixo dele.</p>}
+            </div>
+          );
+        }
+
+        // Escolha de categoria da Maratona: mostra o tamanho do bolo de cada faixa
+        function renderMarathonCategoryPicker() {
+          return (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              {MARATHON_CATEGORIES.map((cat) => {
+                const pool = marathonPool(cat.id);
+                const selected = marathonCategory === cat.id;
+                return (
+                  <React.Fragment key={cat.id}>
+                    <button type="button" aria-pressed={selected} onClick={() => setMarathonCategory(cat.id)}
+                      className={`qv-panel relative overflow-hidden p-5 text-left transition active:scale-[.99] ${selected ? "border-[#f2c078]/80 ring-2 ring-[#f2c078]/40" : "hover:border-white/30"}`}>
+                      <span className="text-2xl" aria-hidden="true">{cat.emoji}</span>
+                      <span className="mt-2 block text-xl font-extrabold text-[#fdf3e3]">{cat.label}</span>
+                      <span className="qv-num mt-1 block text-sm font-semibold text-[#f2c078]">{pool.themes} jogos • {pool.questions.length.toLocaleString("pt-BR")} perguntas</span>
+                      <span className="mt-1.5 block text-sm leading-relaxed text-white/65">{cat.desc}</span>
+                      {selected && <span className="mt-3 block text-[11px] font-extrabold uppercase tracking-widest text-[#f2c078]">Categoria selecionada</span>}
+                    </button>
+                    {selected && (
+                      <Button onClick={() => startMarathon(cat.id)} className="text-lg md:col-span-3">Começar a Maratona {cat.label}</Button>
+                    )}
+                  </React.Fragment>
+                );
+              })}
+              <p className="mt-1 text-center text-sm text-white/60 md:col-span-3">As perguntas são sorteadas de todos os jogos da categoria, sem repetir na mesma partida enquanto houver pergunta nova no bolo.</p>
+            </div>
+          );
+        }
+
+        // Tabuleiro da Maratona: 20 casas compactas, sem rolagem excessiva
+        function renderMarathonBoard() {
+          if (!local || local.kind !== "marathon") return null;
+          return (
+            <div className="mb-4">
+              <div className="grid grid-cols-5 gap-1.5" aria-label="Tabuleiro de 20 casas">
+                {Array.from({ length: 20 }, (_, i) => i + 1).map((casa) => {
+                  const here = local.players.map((pl, idx) => ({ pl, idx })).filter(({ pl }) => pl.pos === casa);
+                  const isGoal = casa === 20;
+                  return (
+                    <div key={casa} className={`qv-board-cell ${isGoal ? "qv-board-goal" : ""}`}>
+                      <div className={`qv-num text-[11px] font-bold ${isGoal ? "text-[#f2c078]" : "text-white/50"}`}>{isGoal ? "Meta 20" : casa}</div>
+                      <div className="flex flex-wrap justify-center gap-0.5 mt-0.5">
+                        {here.map(({ pl, idx }) => (
+                          <span key={idx} title={pl.name} className={`w-5 h-5 rounded-full ${pl.color} text-white text-[10px] font-extrabold grid place-items-center border border-white/40`}>{pl.name.slice(0, 1).toUpperCase()}</span>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <ul className="mt-3 space-y-1.5">
+                {local.players.slice().sort((a, b) => b.pos - a.pos || b.points - a.points).map((pl, i) => (
+                  <li key={pl.name + i} className="qv-rank-row text-sm">
+                    <span className="font-medium inline-flex items-center gap-2">
+                      <span className={`w-5 h-5 rounded-full ${pl.color} text-white text-[10px] font-extrabold grid place-items-center`}>{pl.name.slice(0, 1).toUpperCase()}</span>
+                      {pl.name}{local.phase !== "end" && local.players[local.turn] === pl ? <span className="text-[#f2c078] text-xs font-bold">• vez dele(a)</span> : null}
+                    </span>
+                    <span className="qv-num text-white/70">casa {pl.pos}/20 • {pl.correctCount} acertos • {pl.points} pts</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        }
+
+        // Pergunta + feedback dos modos locais (avança só no botão, no ritmo de quem joga)
+        function renderLocalQuestion() {
+          const q = local.questions[local.index];
+          if (!q) return null;
+          const totalLocal = local.questions.length;
+          const isMarathon = local.kind === "marathon";
+          const turnName = isMarathon ? local.players[local.turn].name : null;
+          const nextLabel = isMarathon
+            ? (local.players[local.turn].pos >= 20 ? "Ver o resultado" : `Passar para ${local.players[(local.turn + 1) % local.players.length].name}`)
+            : (local.index + 1 >= totalLocal ? "Ver meu resultado" : "Próxima pergunta");
+          return (
+            <div>
+              <div className="mb-4 flex justify-end">
+                <button type="button" onClick={abandonLocal} className="qv-btn qv-btn-tertiary shrink-0 text-rose-200">
+                  Abandonar jogo
+                </button>
+              </div>
+              {isMarathon && (
+                <div className="qv-ed-row mb-6 border-b border-white/10 py-4">
+                  <p className="qv-ed-eyebrow">Passa e joga</p>
+                  <span className="qv-headline-sm mt-2 block">Vez de {turnName}</span>
+                  <span className="mt-2 block text-sm leading-relaxed text-white/70">Passe o aparelho para {turnName} responder. {local.seconds ? "Acerto = avança 2 casas (3 se responder em até 5 segundos)." : "Sem tempo: responda com calma — acerto vale 750 pts (+ bônus de sequência) e avança 2 casas."}</span>
+                </div>
+              )}
+              {isMarathon && renderMarathonBoard()}
+              <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <span className="text-[13px] font-extrabold uppercase tracking-[.18em] text-white/70">{isMarathon ? <>{local.title}{q.themeName && <span className="normal-case tracking-normal text-white/60"> • tema: {q.themeName}</span>}</> : `Pergunta ${local.index + 1} de ${totalLocal}`}</span>
+                {!isMarathon && <span className="qv-num text-sm font-semibold text-white/75">{local.correctCount} acertos • <strong style={{ color: "var(--qv-warm)" }}>{local.points} pts</strong>{local.streak >= 2 ? ` • sequência x${local.streak}` : ""}</span>}
+              </div>
+              {local.seconds ? (
+                <div className="mb-6">
+                  <div className="qv-timer" role="timer" aria-label={`Tempo restante: ${localTimeLeft} segundos`}>
+                    <div className={`qv-timer-fill ${localTimeLeft <= 5 ? "qv-timer-low" : ""}`} style={{ width: `${(localTimeLeft / local.seconds) * 100}%` }} />
+                  </div>
+                  <p className={`qv-num mt-2 text-right text-sm font-bold ${localTimeLeft <= 5 ? "text-amber-300" : "text-white/60"}`}>{localTimeLeft}s</p>
+                </div>
+              ) : (
+                <div className="mb-6"><span className="qv-badge border border-cyan-300/40 text-cyan-100">Sem tempo — responda com calma</span></div>
+              )}
+              <h2 className="qv-question mb-6">{q.q}</h2>
+              {q.imageUrl && <img src={q.imageUrl} alt="Imagem da pergunta" className="mb-6 max-h-64 w-auto mx-auto rounded-xl border border-white/10" />}
+              <div className="qv-alts grid grid-cols-1 md:grid-cols-2 gap-x-8">
+                {q.a.map((alt, i) => {
+                  const isPicked = local.picked === i;
+                  const isCorrect = local.picked !== null && i === q.c;
+                  const shape = SHAPES[i % SHAPES.length];
+                  const state = local.picked === null ? ""
+                    : isCorrect ? "qv-alt-correct"
+                    : isPicked ? "qv-alt-wrong" : "qv-alt-dim";
+                  const motion = isCorrect ? "pop-anim" : isPicked && !isCorrect ? "shake-anim" : "";
+                  return (
+                    <button key={i} type="button" disabled={local.picked !== null} onClick={() => answerLocal(i)} aria-label={`${shape.label}: ${alt}`}
+                      className={`qv-alt ${state} ${motion}`}>
+                      <div className="flex items-center gap-3">
+                        <span className={`shrink-0 w-10 h-10 grid place-items-center rounded-md text-xl font-bold text-white ${shape.chip}`}>{shape.icon}</span>
+                        <span className="flex-1">{alt}</span>
+                        {local.picked !== null && (isCorrect || isPicked) && <span className={`shrink-0 text-sm font-extrabold ${isCorrect ? "text-emerald-300" : "text-rose-300"}`}>{isCorrect ? "✓ Certa" : "✕ Sua resposta"}</span>}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+              {local.picked !== null && (
+                <div role="status" className={`qv-feedback mt-8 ${local.picked === q.c ? "qv-feedback-ok" : "qv-feedback-bad"}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="qv-headline-sm">
+                      {local.picked === -1 ? "O tempo acabou" : local.picked === q.c ? `✓ ${isMarathon ? turnName + " acertou!" : "Você acertou!"}` : `✕ ${isMarathon ? "Não foi dessa vez, " + turnName + "." : "Não foi dessa vez."}`}
+                    </span>
+                    <span className={`qv-num text-2xl font-extrabold ${local.gain > 0 ? "text-emerald-300" : "text-white/60"}`}>{local.gain > 0 ? `+${local.gain} pts` : "+0 pts"}</span>
+                  </div>
+                  {isMarathon && local.advance > 0 && <p className="mt-2 font-semibold text-[#f2c078]">{turnName} avança {local.advance} casas e chega à casa {local.players[local.turn].pos} de 20.</p>}
+                  <p className="mt-2 leading-relaxed text-white/85">
+                    Resposta certa: <strong className="text-emerald-300">{SHAPES[q.c]?.icon} {q.a[q.c]}</strong>
+                    {local.picked >= 0 && local.picked !== q.c && <> — foi marcado <span className="text-rose-200">{SHAPES[local.picked]?.icon} {q.a[local.picked]}</span>.</>}
+                  </p>
+                  {q.why && <p className="mt-3 leading-relaxed text-white/75">{q.why}</p>}
+                  <p className="mt-3 text-sm text-white/60">Leia com calma — só avança quando tocar no botão.</p>
+                  <Button onClick={nextLocal} className="mt-6">{nextLabel}</Button>
+                </div>
+              )}
+            </div>
+          );
+        }
+
+        const localBackButton = (
+          <button type="button" onClick={exitLocal} className="qv-btn qv-btn-secondary qv-btn-sm shrink-0">
+            ← Início
+          </button>
+        );
+
+        const quitButton = isHost && screen === "game" ? (
+          <button type="button" onClick={quitMatchHost} className="qv-btn qv-btn-tertiary shrink-0 text-amber-200">
+            Desistir da partida
+          </button>
+        ) : null;
+
+        const leaveButton = (
+          <button type="button" onClick={leaveRoom} className="qv-btn qv-btn-tertiary shrink-0 text-rose-200">
+            Sair da sala
+          </button>
+        );
+
+        // 🏳️ Abandonar jogo (multiplayer em andamento): jogador comum sai da
+        // sala e a partida continua para os outros; anfitrião fecha a sala
+        // (diferente de "Desistir da partida", que volta todos à espera).
+        const abandonButton = (
+          <button type="button" onClick={leaveRoom} className="qv-btn qv-btn-tertiary shrink-0 text-rose-200">
+            Abandonar jogo
+          </button>
+        );
+
+        return (
+          <div className={isCatalog ? "relative min-h-[100svh] w-full bg-[#050814]" : "min-h-[100svh] p-4 md:p-6 flex items-center justify-center"}>
+             {!isCatalog && <BackdropFX />}
+            <div className={isCatalog ? "w-full" : "w-full max-w-5xl"}>
+              {/* Header (só dentro da sala/jogo; a tela inicial é limpa) */}
+              {screen !== "lobby" && screen !== "profile" && screen !== "news" && !isModePage && (
+                <div className={isChallengesCatalog ? "absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-3 bg-gradient-to-b from-black/70 via-black/35 to-transparent px-5 pb-8 pt-4 text-white/85 sm:px-10 lg:px-16" : "flex items-center justify-between mb-4 text-white/80"}>
+                  <div className="flex items-center gap-3 text-xs">{isChallengesCatalog && localBackButton}{screen === "solo" ? "Treino" : screen === "marathon" ? "Maratona" : screen === "challenges" ? <span className="hidden sm:inline">🏆 Desafios</span> : <>Sala: <span className="font-mono font-bold tracking-widest">{room || "—"}</span></>}</div>
+                  {authReady && user ? (
+                    <div className="flex items-center gap-2">
+                      {user.photoURL && <img src={user.photoURL} alt="" className="w-6 h-6 rounded-full" />}
+                      <span className="text-xs max-w-[140px] truncate">{user.displayName || "Você"}</span>
+                      <button onClick={signOutGoogle} className="qv-btn qv-btn-tertiary qv-btn-sm">Sair da conta</button>
+                    </div>
+                  ) : authReady ? (
+                    <button onClick={signInGoogle} className="qv-btn qv-btn-tertiary qv-btn-sm">Entrar com Google</button>
+                  ) : (
+                    <span className="text-xs text-white/40">Verificando login…</span>
+                  )}
+                </div>
+              )}
+
+{restoring && screen === "lobby" && (
+  <section className="qv-card w-full max-w-md mx-auto p-8 text-white text-center" aria-live="polite">
+    <img src="assets/logo-quizverso.svg" alt="QuizVerso" className="mx-auto w-full max-w-xs" />
+    <p className="qv-ed-eyebrow mt-6 justify-center">Reconectando</p>
+    <p className="qv-headline-sm mt-3">Voltando à sua sala…</p>
+    <p className="mt-1 text-sm text-white/45">Você volta para onde estava, sem perder os pontos.</p>
+  </section>
+)}
+
+{roomClosed && screen !== "lobby" && (
+  <div role="alert" className="qv-alert mb-4">
+    <span className="font-semibold">O anfitrião saiu e encerrou esta sala.</span>
+    <button type="button" onClick={leaveRoom} className="qv-btn qv-btn-primary qv-btn-sm">Voltar ao início</button>
+  </div>
+)}
+
+{hostGone && screen !== "lobby" && (
+  <div role="alert" className="qv-alert mb-4">
+    <span className="font-semibold">O anfitrião desconectou. Aguardando ele voltar por alguns segundos… Se não voltar, você retorna ao início automaticamente.</span>
+    <button type="button" onClick={() => leaveRoomDirect()} className="qv-btn qv-btn-primary qv-btn-sm">Sair agora</button>
+  </div>
+)}
+
+{quitNotice && screen !== "lobby" && (
+  <div role="alert" className="qv-alert mb-4">
+    <span className="font-semibold">O anfitrião desistiu e encerrou a partida. Vocês estão de volta à sala de espera.</span>
+    <button type="button" onClick={() => setQuitNotice(false)} className="qv-btn qv-btn-primary qv-btn-sm">Entendi</button>
+  </div>
+)}
+
+{profileNotice && (
+  <div role="status" className="qv-alert qv-alert-info mx-auto mb-4 w-full max-w-3xl">
+    <span className="font-semibold">{profileNotice}</span>
+    <span className="flex flex-wrap gap-2">
+      {profileShare && (
+        <button type="button" onClick={() => profileShare.kind === "nivel" ? shareLevel(profileShare.level) : shareAchievement(profileShare.achievement)} className="qv-btn qv-btn-primary qv-btn-sm">Compartilhar</button>
+      )}
+      {screen !== "profile" && (
+        <button type="button" onClick={() => { setProfileNotice(""); setProfileShare(null); openProfile(); }} className="qv-btn qv-btn-secondary qv-btn-sm">Ver jornada</button>
+      )}
+      <button type="button" onClick={() => { setProfileNotice(""); setProfileShare(null); }} aria-label="Fechar aviso" className="qv-close">✕</button>
+    </span>
+  </div>
+)}
+
+{screen === "profile" && (() => {
+  const info = levelInfo(profile.xp, profile.levelFloor);
+  const missions = missionDefs(profile);
+  const achievements = achievementDefs(profile, recordThemesCount());
+  const unlockedCount = achievements.filter((a) => a.done || profile.achievements[a.id]).length;
+  const playedCount = Object.keys(profile.playedThemes).length;
+  const today = profileDayKey();
+  const streakText = profile.lastPlayedDay === today
+    ? profile.streakDays + (profile.streakDays === 1 ? " dia de jogo" : " dias seguidos de jogo")
+    : profile.lastPlayedDay === profileShiftDay(today, -1)
+      ? profile.streakDays + " dias seguidos — hoje é um bom dia para continuar, sem obrigação"
+      : profile.bestStreakDays > 0
+        ? "melhor sequência: " + profile.bestStreakDays + " dias — volte quando quiser, nada se perde"
+        : "jogue a primeira partida para começar";
+  const renderMission = (m) => {
+    const claimed = !!profile.claimed[m.claimId];
+    const ready = !claimed && m.progress >= m.goal;
+    const pct = Math.min(100, Math.round((Math.min(m.progress, m.goal) / m.goal) * 100));
+    return (
+      <div key={m.claimId} className="qv-row">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h3 className="font-extrabold text-[#fdf3e3]">{m.title}</h3>
+            <p className="mt-0.5 text-sm text-white/65">{m.desc}</p>
+          </div>
+          <span className="qv-xp-badge">+{m.xp} XP</span>
+        </div>
+        <div className="qv-progress mt-3" aria-hidden="true">
+          <div className="qv-progress-fill" style={{ width: pct + "%" }} />
+        </div>
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span className="qv-num font-bold text-white/70">{Math.min(m.progress, m.goal)} de {m.goal}</span>
+          {claimed
+            ? <span className="font-extrabold text-emerald-300">✓ Resgatada</span>
+            : ready
+              ? <button type="button" onClick={() => claimMission(m)} className="qv-btn qv-btn-primary qv-btn-sm">Resgatar +{m.xp} XP</button>
+              : <span className="text-white/50">Em andamento, no seu ritmo</span>}
+        </div>
+      </div>
+    );
+  };
+  const albumEntries = Object.entries(QUIZZES).filter(([key]) => {
+    const played = !!profile.playedThemes[key];
+    return albumFilter === "todos" || (albumFilter === "jogados" ? played : !played);
+  });
+  return (
+    <div className="bg-[#050814] text-white">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#050814]/90 backdrop-blur">
+        <div className="flex items-center justify-between gap-3 px-5 py-3 sm:px-10 lg:px-16">
+          <button type="button" onClick={() => { setScreen("lobby"); setLobbyStep("home"); }} className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 text-sm font-semibold hover:bg-white/20 active:scale-[.98] transition">← Início</button>
+          <span className="text-sm font-extrabold uppercase tracking-widest text-[#fdf3e3]">Sua jornada</span>
+          <img src="assets/emblema-quizverso.svg" alt="" className="h-10 w-10" />
+        </div>
+      </header>
+      <section className="relative overflow-hidden px-5 py-10 sm:px-10 lg:px-16">
+        <img src="assets/hero-horizonte.svg" alt="" className="absolute inset-0 h-full w-full object-cover opacity-50" loading="lazy" decoding="async" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#050814]/70 via-[#050814]/60 to-[#050814]" aria-hidden="true" />
+        <div className="relative mx-auto max-w-4xl">
+          <p className="qv-ed-eyebrow">Progressão leve, sem obrigação</p>
+          <h1 className="qv-headline mt-4">Nível {info.level}</h1>
+          <p className="mt-3 max-w-2xl leading-relaxed text-white/80">
+            Concluir uma partida vale <strong className="text-white">50 XP + 5 XP por acerto</strong> (até 100 XP de acertos).
+            Cada nível pede mais que o anterior: do nível 1 para o 2 são <strong className="text-white">150 XP</strong>, e cada
+            nível seguinte pede <strong className="text-white">100 XP a mais</strong> (250, 350, 450...).{" "}
+            {info.floored
+              ? <>Seu nível {info.level} foi mantido na troca da regra — ninguém desce de nível — e o próximo patamar fica a <strong className="text-white">{info.toNext.toLocaleString("pt-BR")} XP</strong>.</>
+              : <>Do seu nível {info.level} para o {info.level + 1} são <strong className="text-white">{info.levelCost.toLocaleString("pt-BR")} XP</strong>.</>}
+            {" "}Missão diária resgatada vale 30 XP e semanal, 80 XP.
+            Faltar um dia não tira nada: a jornada espera por você.
+          </p>
+          <div className="mt-8 border-t-2 border-white/20 pt-6">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <span className="qv-num text-3xl font-extrabold text-[#fdf3e3]">{profile.xp.toLocaleString("pt-BR")} XP</span>
+              <span className="text-sm font-bold text-white/70">faltam {info.toNext.toLocaleString("pt-BR")} XP para o nível {info.level + 1}</span>
+            </div>
+            <div className="qv-progress mt-3" role="progressbar" aria-valuenow={info.pct} aria-valuemin="0" aria-valuemax="100" aria-label="Progresso do nível">
+              <div className="qv-progress-fill" style={{ width: info.pct + "%" }} />
+            </div>
+            <div className="qv-stat-grid mt-6">
+              <span className="qv-stat"><strong>{profile.matches}</strong><span>partidas concluídas</span></span>
+              <span className="qv-stat"><strong>{playedCount}/69</strong><span>temas no álbum</span></span>
+              <span className="qv-stat"><strong>{unlockedCount}/{achievements.length}</strong><span>conquistas</span></span>
+              <span className="qv-stat"><strong>{profile.streakDays}</strong><span>{streakText}</span></span>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-white/60">{user ? "Jornada salva neste aparelho e na sua conta Google." : "Jornada salva neste aparelho. Entrar com Google guarda a jornada na sua conta também."}</p>
+              <button type="button" onClick={() => shareLevel(info.level)} className="qv-btn qv-btn-primary qv-btn-sm shrink-0">Compartilhar nível {info.level}</button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section className="mx-auto max-w-4xl px-5 pb-4 sm:px-10">
+        <p className="qv-ed-eyebrow">Para hoje</p>
+        <h2 className="qv-headline-sm mt-3">Missões de hoje</h2>
+        <p className="mt-1 text-white/65">Gentis, para dar um motivo para voltar — nunca uma cobrança. Todas dá para cumprir sozinho, a qualquer hora.</p>
+        <MissionCountdown kind="dia" />
+        <div className="mt-2 border-b border-white/10">{missions.daily.map(renderMission)}</div>
+        <p className="qv-ed-eyebrow mt-12">Para a semana</p>
+        <h2 className="qv-headline-sm mt-3">Missões da semana</h2>
+        <MissionCountdown kind="semana" />
+        <div className="mt-2 border-b border-white/10">{missions.weekly.map(renderMission)}</div>
+      </section>
+      <section className="mx-auto max-w-4xl px-5 py-10 sm:px-10">
+        <p className="qv-ed-eyebrow">Marcos do seu jogo</p>
+        <h2 className="qv-headline-sm mt-3">Conquistas</h2>
+        <p className="mt-1 text-white/65">Marcos reais do seu jogo, sem sorte e sem pagar para ganhar. As de selo <strong className="text-violet-200">✦ Lendária</strong> são raras, de longo prazo — praticamente impossíveis no curto prazo, para grandes jogadores terem esse diferencial. Nenhuma bloqueia missões nem o caminho normal.</p>
+        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {achievements.map((a) => {
+            const got = a.done || !!profile.achievements[a.id];
+            const legendary = a.tier === "lendaria";
+            return (
+              <div key={a.id} className={`qv-achieve ${legendary ? "qv-achieve-legendary" : ""} ${got ? "qv-achieve-got" : "opacity-75"}`}>
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-3xl" aria-hidden="true">{a.emoji}</p>
+                  {legendary && <span className="rounded-full border border-violet-300/50 bg-violet-500/20 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-widest text-violet-100">✦ Lendária</span>}
+                </div>
+                <h3 className="mt-2 font-extrabold text-[#fdf3e3]">{a.title}</h3>
+                <p className="mt-0.5 text-sm text-white/65">{a.desc}</p>
+                <p className={`qv-num mt-2 text-sm font-extrabold ${got ? (legendary ? "text-violet-100" : "text-[#f2c078]") : "text-white/50"}`}>{got ? (legendary ? "✦ Lendária conquistada" : "✓ Conquistada") : a.progress}</p>
+                {got && (
+                  <button type="button" onClick={() => shareAchievement(a)} className="qv-btn qv-btn-secondary qv-btn-sm mt-3">Compartilhar conquista</button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+      <section className="mx-auto max-w-4xl px-5 pb-16 sm:px-10">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="qv-ed-eyebrow">Coleção</p>
+            <h2 className="qv-headline-sm mt-3">Álbum de temas</h2>
+            <p className="mt-1 text-white/65">{playedCount} de 69 temas jogados. O recorde salvo aparece à direita de cada tema.</p>
+          </div>
+          <div className="flex gap-2" role="group" aria-label="Filtrar álbum">
+            {[["todos", "Todos"], ["jogados", "Jogados"], ["faltam", "Faltam"]].map(([id, label]) => (
+              <button key={id} type="button" onClick={() => setAlbumFilter(id)} aria-pressed={albumFilter === id}
+                className={`qv-chip ${albumFilter === id ? "qv-chip-on" : ""}`}>{label}</button>
+            ))}
+          </div>
+        </div>
+        {albumEntries.length === 0 && <div className="qv-empty mt-6"><p className="qv-headline-sm">Nenhum tema aqui ainda</p><p className="mt-2 text-white/65">Jogue uma partida e o álbum começa a encher.</p></div>}
+        {groupThemesByCategory(albumEntries).map((group) => (
+          <div key={group.label} className="mt-8">
+            <h3 className="qv-ed-label">{group.label} • {group.items.length}</h3>
+            <div className="mt-3 grid grid-cols-1 gap-x-10 border-b border-white/10 sm:grid-cols-2">
+              {group.items.map(([key, q]) => {
+                const played = profile.playedThemes[key] || 0;
+                const best = soloRecordOf(key);
+                return (
+                  <button key={key} type="button" onClick={() => { setLocalAgeFilter("todos"); setLocalSearch(themeNumberLabel(key)); openLocalMode("solo"); }}
+                    className="qv-album-row">
+                    <span className="min-w-0">
+                      <span className="qv-badge mr-2 bg-black/40 text-[#f2c078] ring-1 ring-white/20 align-middle">{themeNumberLabel(key)}</span>
+                      <span className={`font-bold ${played ? "text-[#fdf3e3]" : ""}`}>{q.name}</span>
+                      <span className="mt-0.5 block text-xs font-semibold text-white/55">{played ? "✓ Jogado " + played + (played === 1 ? " vez" : " vezes") : "○ Ainda não jogado"}</span>
+                    </span>
+                    {best > 0 && <span className="qv-num qv-record shrink-0 text-sm">{best.toLocaleString("pt-BR")} pts</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+})()}
+
+{screen === "news" && (() => {
+  const posts = sortedNewsPosts();
+  const article = newsArticleId ? posts.find((post) => post.id === newsArticleId) || null : null;
+  const related = article ? posts.filter((post) => post.id !== article.id).slice(0, 3) : [];
+  const metaLine = (post) => (
+    <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs font-bold text-white/60">
+      <span className="font-extrabold uppercase tracking-widest text-[#f2c078]">{post.category}</span>
+      <span>{newsRelativeLabel(post.date)}</span>
+      <span aria-hidden="true">•</span>
+      <time dateTime={post.date}>{newsDateLabel(post.date)}</time>
+      <span aria-hidden="true">•</span>
+      <span>Equipe QuizVerso</span>
+    </p>
+  );
+  const destinationButton = (post, extraClass) => (
+    <button type="button" onClick={() => openNewsDestination(post)}
+      aria-label={`${post.destination.label} — destino da matéria: ${post.title}`}
+      className={`qv-btn qv-btn-primary ${extraClass || ""}`}>
+      <span aria-hidden="true">▶</span> {post.destination.label}
+    </button>
+  );
+  return (
+    <div className="bg-[#050814] text-white">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#050814]/90 backdrop-blur">
+        <div className="flex items-center justify-between gap-3 px-5 py-3 sm:px-10 lg:px-16">
+          {article ? (
+            <button type="button" onClick={() => openNews()} className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 text-sm font-semibold hover:bg-white/20 active:scale-[.98] transition">← Novidades</button>
+          ) : (
+            <button type="button" onClick={() => { setScreen("lobby"); setLobbyStep("home"); scrollToTopNow(); }} className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 text-sm font-semibold hover:bg-white/20 active:scale-[.98] transition">← Início</button>
+          )}
+          <span className="text-sm font-extrabold uppercase tracking-widest text-[#fdf3e3]">Novidades</span>
+          <img src="assets/emblema-quizverso.svg" alt="" className="h-10 w-10" />
+        </div>
+      </header>
+
+      {!article && (
+        <main>
+          {/* Jornal oficial do jogo: feed cronológico, sem reações/comentários/seguidores */}
+          <section className="relative overflow-hidden">
+            <img src="assets/hero-horizonte.svg" alt="" className="absolute inset-0 h-full w-full object-cover opacity-45" loading="eager" />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#050814]/70 via-[#050814]/55 to-[#050814]" aria-hidden="true" />
+            <div className="relative mx-auto max-w-3xl px-5 pb-10 pt-12 text-center sm:pt-16">
+              <p className="qv-ed-eyebrow justify-center">Jornal do QuizVerso</p>
+              <h1 className="qv-headline mt-4 drop-shadow-lg">Novidades</h1>
+              <p className="mx-auto mt-3 max-w-xl leading-relaxed text-white/80">
+                Atualizações do jogo, da mais recente para a mais antiga. Cada matéria anuncia algo real
+                e leva direto ao lugar anunciado, dentro do jogo.
+              </p>
+            </div>
+          </section>
+
+          <ConstellationDivider />
+
+          <section className="mx-auto w-full max-w-3xl px-5 pb-16 pt-4 sm:px-8" aria-label="Matérias de novidades, da mais recente para a mais antiga">
+            <div className="grid gap-12">
+              {posts.map((post) => (
+                <article key={post.id} className="qv-news-card">
+                  <button type="button" onClick={() => openNews(post.id)} aria-label={`Ler a matéria: ${post.title}`}
+                    className={`group relative block aspect-video w-full overflow-hidden rounded-xl bg-gradient-to-br ${post.gradient} text-left`}>
+                    <img src={post.img} alt={post.imgAlt} loading="lazy" decoding="async"
+                      className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+                    <span className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" aria-hidden="true" />
+                    <span className="absolute bottom-4 left-4 rounded bg-black/60 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-widest text-white ring-1 ring-white/25">{post.category}</span>
+                  </button>
+                  <div className="pt-5">
+                    {metaLine(post)}
+                    <h2 className="qv-headline-sm mt-3">
+                      <button type="button" onClick={() => openNews(post.id)} className="text-left transition hover:text-white">{post.title}</button>
+                    </h2>
+                    <p className="mt-2.5 leading-relaxed text-white/75">{post.summary}</p>
+                    <div className="mt-5 flex flex-wrap items-center gap-3">
+                      {destinationButton(post)}
+                      <button type="button" onClick={() => openNews(post.id)}
+                        className="qv-btn qv-btn-secondary">
+                        Ler matéria
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+            <p className="mt-10 text-center text-sm text-white/50">
+              Matéria nova entra aqui quando algo novo chegar ao jogo. Enquanto isso, bora jogar?
+            </p>
+            <div className="mt-4 text-center">
+              <button type="button" onClick={() => openRoom(false)}
+                className="qv-btn qv-btn-primary">
+                Jogar agora
+              </button>
+            </div>
+          </section>
+        </main>
+      )}
+
+      {article && (
+        <main className="mx-auto w-full max-w-3xl px-5 pb-16 pt-8 sm:px-8 sm:pt-12">
+          <article>
+            {metaLine(article)}
+            <h1 className="qv-headline mt-4">{article.title}</h1>
+            <p className="mt-4 text-lg leading-relaxed text-white/80">{article.summary}</p>
+            <figure className={`relative mt-7 aspect-video overflow-hidden rounded-xl bg-gradient-to-br ${article.gradient} ring-1 ring-white/10`}>
+              <img src={article.img} alt={article.imgAlt} className="absolute inset-0 h-full w-full object-cover" loading="eager" />
+              <span className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" aria-hidden="true" />
+            </figure>
+            <div className="mt-7">{destinationButton(article)}</div>
+            {article.body.map((section) => (
+              <section key={section.heading} className="mt-9">
+                <h2 className="qv-headline-sm">{section.heading}</h2>
+                {section.paragraphs.map((paragraph, i) => (
+                  <p key={i} className="mt-3.5 leading-[1.75] text-white/85">{paragraph}</p>
+                ))}
+              </section>
+            ))}
+            <div className="qv-news-card mt-10 text-center">
+              <p className="font-extrabold">Quer ver de perto?</p>
+              <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-white/70">O botão abaixo leva direto ao destino anunciado nesta matéria, dentro do jogo.</p>
+              <div className="mt-4">{destinationButton(article)}</div>
+            </div>
+          </article>
+
+          <ConstellationDivider />
+
+          <section aria-label="Matérias relacionadas">
+            <p className="qv-ed-eyebrow">Relacionadas</p>
+            <h2 className="qv-headline-sm mt-3">Continue lendo</h2>
+            <div className="mt-5 grid gap-4 sm:grid-cols-3">
+              {related.map((post) => (
+                <article key={post.id} className="qv-news-card">
+                  <button type="button" onClick={() => openNews(post.id)} aria-label={`Ler a matéria relacionada: ${post.title}`}
+                    className={`group relative block aspect-video w-full overflow-hidden rounded-xl bg-gradient-to-br ${post.gradient} text-left`}>
+                    <img src={post.img} alt={post.imgAlt} loading="lazy" decoding="async"
+                      className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+                    <span className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" aria-hidden="true" />
+                  </button>
+                  <div className="pt-4">
+                    <p className="text-[11px] font-extrabold uppercase tracking-widest text-[#f2c078]">{post.category} • {newsRelativeLabel(post.date)}</p>
+                    <h3 className="mt-1.5 font-extrabold leading-snug">
+                      <button type="button" onClick={() => openNews(post.id)} className="text-left text-[#fdf3e3] transition hover:text-white">{post.title}</button>
+                    </h3>
+                    <p className="mt-1 text-xs font-semibold text-white/50"><time dateTime={post.date}>{newsDateLabel(post.date)}</time></p>
+                  </div>
+                </article>
+              ))}
+            </div>
+            <div className="mt-8 text-center">
+              <button type="button" onClick={() => openNews()}
+                className="qv-btn qv-btn-secondary">
+                ← Todas as novidades
+              </button>
+            </div>
+          </section>
+        </main>
+      )}
+    </div>
+  );
+})()}
+
+{screen === "lobby" && !restoring && lobbyStep === "home" && (() => {
+  const featured = featuredChallengeOfDay();
+  const featuredBest = featured ? (challengeBest[featured.id] || 0) : 0;
+  const entries = Object.entries(QUIZZES);
+  const dayOffset = Math.floor(Date.now() / 86400000);
+  const rotate = (arr, n) => { const k = arr.length ? dayOffset % arr.length : 0; return arr.slice(k).concat(arr.slice(0, k)).slice(0, n); };
+  const ageBadgeHome = (q) => !q.age ? "bg-red-600 text-white" : q.age === "8-12" ? "bg-emerald-500 text-white" : "bg-amber-400 text-black";
+  const ageLabelHome = (q) => !q.age ? "Geral" : q.age === "8-12" ? "8 a 12 anos" : "10 a 14 anos";
+  const cleanName = (q) => q.name.replace(/\s*\((8 a 12|10 a 14) anos\)\s*$/, "");
+  const themeRows = [
+    { label: "Em alta esta semana", items: rotate(entries, 12) },
+    { label: "Para 8 a 12 anos", items: entries.filter(([, q]) => q.age === "8-12") },
+    { label: "Para 10 a 14 anos", items: entries.filter(([, q]) => q.age === "10-14") },
+    { label: "Para toda a família", items: rotate(entries.filter(([, q]) => !q.age), 18) },
+  ];
+  const openMode = (id) => { if (id === "sala") openRoom(false); else openLocalMode(id); };
+  const selTheme = selectedTheme && QUIZZES[selectedTheme] ? { key: selectedTheme, quiz: QUIZZES[selectedTheme] } : null;
+  // 🎥 Demonstração visual dos modos (mockups leves, sem vídeo pesado)
+  const demoModes = [
+    { id: "sala", title: "Arena", text: "O anfitrião cria a sala e mostra o QR code. Cada pessoa entra pelo próprio celular, escolhe nome e time, e todo mundo responde junto, com ranking ao vivo." },
+    { id: "solo", title: "Treino", text: "Treine sozinho no seu ritmo: 20 perguntas do tema, explicação a cada resposta e recorde pessoal para bater na próxima." },
+    { id: "marathon", title: "Maratona", text: "Um aparelho só, de 2 a 8 jogadores por nome. Acerte, avance no tabuleiro de 20 casas e passe o celular para o próximo." },
+    { id: "challenges", title: "Desafios", text: "A vitrine está sendo preparada para uma nova geração de desafios: lançamentos exclusivos, por tempo limitado, com ranking de recorde. Novos desafios em breve." },
+  ];
+  const renderDemoMock = (id) => {
+    if (id === "sala") return (
+      <div className="text-center">
+        <p className="text-[13px] font-extrabold uppercase tracking-widest text-white/55">Código da sala</p>
+        <p className="mt-1 font-mono text-4xl font-extrabold tracking-[.3em]">4829</p>
+        <div className="mx-auto mt-4 grid w-36 grid-cols-7 gap-1 rounded-xl bg-white p-3" aria-hidden="true">
+          {[1,1,1,0,1,1,1, 1,0,1,0,1,0,1, 1,1,1,0,0,1,0, 0,0,1,1,0,1,1, 1,0,0,1,1,0,1, 1,0,1,0,1,1,0, 1,1,1,0,1,0,1].map((v, i) => (
+            <span key={i} className={`aspect-square rounded-[2px] ${v ? "bg-slate-900" : "bg-white"}`} />
+          ))}
+        </div>
+        <div className="mt-4 flex flex-wrap justify-center gap-2 text-[13px] font-bold">
+          <span className="rounded-full bg-sky-500/20 px-3 py-1.5 text-sky-200">● Ana entrou</span>
+          <span className="rounded-full bg-emerald-500/20 px-3 py-1.5 text-emerald-200">● Pedro entrou</span>
+          <span className="rounded-full bg-white/10 px-3 py-1.5 text-white/70">Vovó entrou</span>
+        </div>
+        <p className="mt-4 rounded-xl bg-white/5 px-4 py-3 text-sm text-white/75">Ranking ao vivo a cada pergunta — quem responde rápido soma mais.</p>
+      </div>
+    );
+    if (id === "solo") return (
+      <div>
+        <p className="flex items-center justify-between text-[13px] font-bold text-white/60"><span>Pergunta 3 de 20</span><span>⏱ 15s</span></p>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full w-1/4 rounded-full bg-emerald-400" /></div>
+        <p className="mt-4 text-lg font-extrabold leading-snug">Qual é o maior planeta do Sistema Solar?</p>
+        <div className="mt-4 grid gap-2 text-sm font-bold">
+          <span className="rounded-xl bg-rose-500/85 px-4 py-3">▲ Marte</span>
+          <span className="rounded-xl bg-emerald-500 px-4 py-3 ring-2 ring-white">● Júpiter ✓</span>
+          <span className="rounded-xl bg-sky-500/85 px-4 py-3">◆ Saturno</span>
+          <span className="rounded-xl bg-amber-500/85 px-4 py-3">■ Terra</span>
+        </div>
+        <p className="mt-4 rounded-xl border border-emerald-300/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-100">Júpiter é tão grande que caberiam mais de 1.300 Terras dentro dele.</p>
+      </div>
+    );
+    if (id === "marathon") return (
+      <div>
+        <p className="qv-card-sm px-4 py-3 text-center font-extrabold text-violet-100">Vez de Ana — passe o aparelho</p>
+        <div className="mt-4 grid grid-cols-5 gap-1.5" aria-hidden="true">
+          {Array.from({ length: 20 }, (_, i) => (
+            <span key={i} className={`grid aspect-square place-items-center rounded-lg text-[13px] font-extrabold ${i === 6 ? "bg-rose-500 text-white" : i === 11 ? "bg-sky-500 text-white" : i === 19 ? "bg-amber-400 text-black" : "bg-white/10 text-white/45"}`}>
+              {i === 6 ? "A" : i === 11 ? "P" : i === 19 ? "20" : i + 1}
+            </span>
+          ))}
+        </div>
+        <div className="mt-4 grid gap-2 text-sm font-bold">
+          <span className="flex justify-between rounded-xl bg-white/5 px-4 py-2.5"><span>Ana</span><span>casa 7 • 2.450 pts</span></span>
+          <span className="flex justify-between rounded-xl bg-white/5 px-4 py-2.5"><span>Pedro</span><span>casa 12 • 3.100 pts</span></span>
+        </div>
+        <p className="mt-3 text-center text-[13px] text-white/60">Acerto avança 2 casas — rápido, avança 3.</p>
+      </div>
+    );
+    return (
+      <div>
+        <div className="relative overflow-hidden rounded-xl bg-[#0b1020] border border-white/10">
+          <img src="assets/hero-horizonte.svg" alt="" loading="lazy" decoding="async" className="h-40 w-full object-cover" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/90 to-transparent" aria-hidden="true" />
+          <div className="absolute inset-x-0 bottom-0 p-4">
+            <span className="rounded bg-red-600 px-2 py-0.5 text-[13px] font-extrabold uppercase tracking-wide text-white">Em breve</span>
+            <p className="mt-1.5 text-xl font-extrabold drop-shadow">Novos desafios em breve</p>
+          </div>
+        </div>
+        <div className="mt-4 grid grid-cols-3 gap-2 text-center text-sm">
+          <span className="rounded-xl bg-white/5 px-2 py-3"><strong className="block text-lg">1 mês</strong>lançamento exclusivo</span>
+          <span className="rounded-xl bg-white/5 px-2 py-3"><strong className="block text-lg">⏳</strong>janela de 1 mês</span>
+          <span className="rounded-xl bg-white/5 px-2 py-3"><strong className="block text-lg text-amber-200">⭐</strong>ranking de recorde</span>
+        </div>
+        <p className="mt-4 rounded-xl border border-white/20 bg-white/5 px-4 py-3 text-center font-extrabold uppercase tracking-wide text-white/85">Vitrine em preparação</p>
+      </div>
+    );
+  };
+  const featureItems = [
+    { title: "Diversão casual", text: "Fácil de aprender para crianças e avós, com profundidade para quem quer bater o recorde.", img: HOME_MODES[0].img, gradient: HOME_MODES[0].gradient },
+    { title: "Grátis e sem conta", text: "Entre pelo QR code ou pelo código da sala. Conta com Google é opcional, só para salvar recordes.", img: HOME_MODES[1].img, gradient: HOME_MODES[1].gradient },
+    { title: "Entre na ação", text: "Sala pronta em segundos, perguntas rápidas e até 1.000 pontos por acerto veloz.", img: COVER("photo-1451187580459-43490279c0fa"), gradient: "from-sky-600 via-blue-800 to-slate-950" },
+    { title: "Em qualquer tela", text: "Celular, tablet ou computador — e na Maratona, um aparelho só para todo mundo.", img: HOME_MODES[2].img, gradient: HOME_MODES[2].gradient },
+  ];
+  const modeDetails = {
+    sala: "Crie a sala, mostre o QR code e jogue com ranking ao vivo, times Azul e Verde e pódio no final.",
+    solo: "20 perguntas do tema escolhido, explicação a cada resposta e recorde pessoal salvo no aparelho ou na conta.",
+    marathon: "De 2 a 8 jogadores por nome, perguntas de toda a categoria e tabuleiro de 20 casas até a chegada.",
+    challenges: "Vitrine em preparação para lançamentos exclusivos: janela de 1 mês com ranking de recorde e, depois, o quiz entra no modo sala.",
+  };
+  const otherGames = [
+    { title: "História de Cantores", type: "Site • Música brasileira", text: "Vinicius, Chico, Caetano e Toquinho: fases, discografias e vídeos.", url: "https://thiagoogestor.github.io/historiadecantores/", img: COVER("photo-1470225620780-dba8ba36b745"), gradient: "from-purple-600 via-violet-800 to-slate-950" },
+  ];
+  return (
+    <div className="bg-[#050814] text-white">
+      {errorMsg && <div role="alert" className="m-4 rounded-xl border border-rose-400/50 bg-rose-500/15 px-4 py-3 text-sm text-rose-100">{errorMsg}</div>}
+
+      {/* 🧭 Topo fino de página oficial: destinos + conta + Jogar agora */}
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#050814]/90 backdrop-blur">
+        <div className="flex items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+          <a href="#inicio" className="flex shrink-0 items-center gap-2.5" aria-label="QuizVerso — voltar ao topo">
+            <img src="assets/logo-quizverso.svg" alt="QuizVerso" className="h-10 w-auto sm:h-11" />
+          </a>
+          <nav className="hidden items-center gap-2 text-sm font-semibold text-white/80 md:flex" aria-label="Seções da página">
+            <a href="#modos" className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Modos</a>
+            <a href="#temas" className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Temas</a>
+            <button type="button" onClick={() => openLocalMode("challenges")} className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Desafios</button>
+            <a href="#como-jogar" className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Como jogar</a>
+            <button type="button" onClick={() => openNews()} className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Novidades</button>
+            <button type="button" onClick={openProfile} className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Jornada</button>
+          </nav>
+          <div className="flex shrink-0 items-center gap-3">
+            {authReady && user ? (
+              <div className="flex items-center gap-2 text-white/85">
+                {user.photoURL && <img src={user.photoURL} alt="" className="h-7 w-7 rounded-full" />}
+                <span className="hidden max-w-[140px] truncate text-sm font-semibold lg:inline">{user.displayName || "Você"}</span>
+                <button type="button" onClick={signOutGoogle} className="hidden text-[13px] underline hover:opacity-80 sm:inline">Sair da conta</button>
+              </div>
+            ) : authReady ? (
+              <button type="button" onClick={signInGoogle} className="qv-btn qv-btn-secondary qv-btn-sm hidden sm:inline-flex">Entrar com Google</button>
+            ) : (
+              <span className="hidden qv-meta sm:inline">Verificando login…</span>
+            )}
+            <button type="button" onClick={() => openRoom(false)} className="qv-btn qv-btn-primary qv-btn-sm">Jogar agora</button>
+          </div>
+        </div>
+        <nav className="flex items-center gap-5 overflow-x-auto px-4 pb-3 sm:px-6 text-sm font-semibold text-white/80 md:hidden" aria-label="Seções da página" style={{ scrollbarWidth: "none" }}>
+          <a href="#modos" className="inline-flex min-h-[48px] shrink-0 items-center">Modos</a>
+          <a href="#temas" className="inline-flex min-h-[48px] shrink-0 items-center">Temas</a>
+          <button type="button" onClick={() => openLocalMode("challenges")} className="inline-flex min-h-[48px] shrink-0 items-center">Desafios</button>
+          <a href="#como-jogar" className="inline-flex min-h-[48px] shrink-0 items-center">Como jogar</a>
+          <button type="button" onClick={() => openNews()} className="inline-flex min-h-[48px] shrink-0 items-center">Novidades</button>
+          <button type="button" onClick={openProfile} className="inline-flex min-h-[48px] shrink-0 items-center">Jornada</button>
+        </nav>
+      </header>
+
+      {/* 🎬 Hero principal: nome + mensagem curta, sobre a arte oficial do QuizVerso (Horizonte Calmo) */}
+      <section id="inicio" className="relative w-full scroll-mt-24 overflow-hidden bg-[#050814]" style={{ minHeight: "min(82svh, 720px)" }}>
+        <img src="assets/hero-horizonte.svg" alt="" className="absolute inset-0 h-full w-full object-cover object-center" loading="eager" fetchpriority="high" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#050814]/60 via-[#050814]/35 to-[#050814]" aria-hidden="true" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(5,8,20,.55)_0%,rgba(5,8,20,.25)_55%,transparent_80%)]" aria-hidden="true" />
+        <div className="relative z-[1] mx-auto flex w-full max-w-6xl flex-col items-start px-4 pb-20 pt-16 sm:px-6 lg:px-8 sm:pt-24">
+          <img src="assets/logo-quizverso.svg" alt="QuizVerso — os dois cachorros mascotes olhando para as perguntas" className="w-full max-w-sm drop-shadow-2xl sm:max-w-md" />
+          <p className="qv-ed-eyebrow mt-10">Capítulo zero — comece aqui</p>
+          <h1 className="qv-headline mt-4 drop-shadow-lg">Perguntas rápidas.<br />Família inteira jogando.</h1>
+          <p className="mt-4 text-base font-semibold text-white/90 drop-shadow">Quiz multiplayer • Grátis para jogar • Sem conta para entrar</p>
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <button type="button" onClick={() => openRoom(false)} aria-label="Jogar agora criando uma sala" className="qv-btn qv-btn-primary px-10 text-lg">
+              Jogar agora
+            </button>
+            <button type="button" onClick={() => openRoom(true)} className="qv-btn qv-btn-secondary bg-black/40 backdrop-blur">
+              Entrar com código
+            </button>
+          </div>
+          {featured ? (
+            <p className="mt-6 text-sm text-white/75">
+              <span className="qv-badge mr-2 bg-red-600 text-white">Quiz em Destaque</span>
+              Hoje: <strong className="text-white">{featured.title.replace(/^Desafio /, "")}</strong> • {featured.count} perguntas • {featured.ageLabel}
+              {featuredBest > 0 && <span className="font-bold text-amber-200"> • Recorde: {featuredBest} pts</span>}{" "}
+              <button type="button" onClick={() => { openLocalMode("challenges"); setSelectedChallenge(featured); }} className="font-bold text-white underline hover:opacity-80">Ver o desafio</button>
+            </p>
+          ) : (
+            <p className="mt-6 text-sm text-white/75">
+              <span className="qv-badge mr-2 bg-red-600 text-white">Em breve</span>
+              Novos desafios estão a caminho, com ranking de recorde.{" "}
+              <button type="button" onClick={() => openLocalMode("challenges")} className="font-bold text-white underline hover:opacity-80">Ver a vitrine</button>
+            </p>
+          )}
+          <p className="qv-meta qv-num mt-3">{entries.length} temas • {entries.reduce((s, [, q]) => s + q.questions.length, 0).toLocaleString("pt-BR")} perguntas • acertar rápido vale até 1.000 pts</p>
+        </div>
+      </section>
+
+      {/* 🌱 Sua jornada: nível, missões e álbum (Bancada Mestra, passo 2) */}
+      <section id="jornada" className="scroll-mt-24 qv-section">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 border-y border-white/10 py-8 sm:flex-row sm:items-center">
+          <div className="min-w-0 flex-1">
+            <p className="qv-ed-eyebrow">Sua jornada</p>
+            <h2 className="qv-headline-sm mt-3 qv-num">Nível {levelInfo(profile.xp, profile.levelFloor).level} • {profile.xp.toLocaleString("pt-BR")} XP</h2>
+            <div className="qv-timer mt-4 max-w-md" aria-hidden="true">
+              <div className="qv-timer-fill" style={{ width: levelInfo(profile.xp, profile.levelFloor).pct + "%" }} />
+            </div>
+            <p className="mt-3 text-sm leading-relaxed text-white/75">
+              {profile.matches === 0
+                ? "Conclua a primeira partida e comece a encher o álbum de temas, sem obrigação diária."
+                : profile.matches + (profile.matches === 1 ? " partida concluída" : " partidas concluídas") + " • " + Object.keys(profile.playedThemes).length + " de 69 temas no álbum • faltam " + levelInfo(profile.xp, profile.levelFloor).toNext.toLocaleString("pt-BR") + " XP para o nível " + (levelInfo(profile.xp, profile.levelFloor).level + 1) + " • missões gentis esperando resgate."}
+            </p>
+          </div>
+          <button type="button" onClick={openProfile} className="qv-btn qv-btn-primary shrink-0">
+            Ver missões e álbum
+          </button>
+        </div>
+      </section>
+
+      <ConstellationDivider />
+      {/* 🎥 Veja como funciona: demonstração visual dos modos (sem vídeo pesado) */}
+      <section id="como-jogar" className="scroll-mt-24 qv-section">
+        <div className="grid items-center gap-8 lg:grid-cols-2">
+          <div>
+            <p className="qv-ed-eyebrow">Veja como funciona</p>
+            <h2 className="qv-headline-sm mt-3">Entre na sala!</h2>
+            <p className="mt-3 max-w-xl leading-relaxed text-white/75">
+              Crie uma sala, chame todo mundo pelo QR code e responda rápido para somar até 1.000 pontos por pergunta.
+              Sem celular para todo mundo? Passe um aparelho de mão em mão na Maratona. Sozinho, entre no Treino e bata seu recorde tema a tema.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="Demonstração dos modos de jogo">
+              {demoModes.map((d, i) => (
+                <button key={d.id} type="button" role="tab" aria-selected={homeDemo === i} onClick={() => setHomeDemo(i)}
+                  className={`qv-btn qv-btn-sm ${homeDemo === i ? "qv-btn-primary" : "qv-btn-secondary"}`}>
+                  {String(i + 1).padStart(2, "0")} · {d.title}
+                </button>
+              ))}
+            </div>
+            <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/75" aria-live="polite">{demoModes[homeDemo].text}</p>
+            <button type="button" onClick={() => openMode(demoModes[homeDemo].id)} className="qv-btn qv-btn-primary mt-6">
+              Jogar {demoModes[homeDemo].title}
+            </button>
+            <div className="mt-5 flex gap-1.5" aria-hidden="true">
+              {demoModes.map((d, i) => (
+                <span key={d.id} className={`h-1.5 rounded-full transition-all ${homeDemo === i ? "w-8 bg-white" : "w-3 bg-white/25"}`} />
+              ))}
+            </div>
+          </div>
+          <div className="relative mx-auto w-full max-w-md">
+            <div className="overflow-hidden rounded-[20px] border border-white/15 bg-[#0b1020] ring-1 ring-white/10">
+              <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 text-sm font-bold text-white/75">
+                <span>QuizVerso</span><span>{demoModes[homeDemo].title}</span>
+              </div>
+              <div key={demoModes[homeDemo].id} className="home-demo-fade p-4">
+                {renderDemoMock(demoModes[homeDemo].id)}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 📰 Novidades: prévia do jornal do jogo — a aba Novidades tem o feed completo */}
+      <section id="novidades" className="scroll-mt-24 qv-section">
+        <p className="qv-ed-eyebrow">Jornal do QuizVerso</p>
+        <h2 className="qv-headline-sm mt-3">Novidades</h2>
+        <p className="mt-3 max-w-2xl leading-relaxed text-white/75">
+          O que entrou de verdade no jogo, da matéria mais recente para a mais antiga.
+          Toque numa matéria para ler — ou abra a aba Novidades para ver o feed completo.
+        </p>
+        <div className="mt-10 grid grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-2">
+          {sortedNewsPosts().slice(0, 4).map((post) => (
+            <article key={post.id} className="qv-ed-row pt-6">
+              <button type="button" onClick={() => openNews(post.id)} aria-label={`Ler a matéria: ${post.title}`}
+                className={`group relative block aspect-video w-full overflow-hidden rounded-xl bg-[#0b1020] text-left`}>
+                <img src={post.img} alt={post.imgAlt} loading="lazy" decoding="async"
+                  className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+                <span className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" aria-hidden="true" />
+                <span className="qv-badge absolute bottom-3 left-3 bg-black/60 text-white ring-1 ring-white/25">{post.category}</span>
+              </button>
+              <div className="pt-4">
+                <p className="qv-meta font-bold">
+                  {newsRelativeLabel(post.date)} • <time dateTime={post.date}>{newsDateLabel(post.date)}</time>
+                </p>
+                <h3 className="mt-2 text-lg font-extrabold leading-snug">
+                  <button type="button" onClick={() => openNews(post.id)} className="text-left text-[#fdf3e3] transition hover:text-white">{post.title}</button>
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-white/75">{post.summary}</p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button type="button" onClick={() => openNewsDestination(post)}
+                    aria-label={`${post.destination.label} — destino da matéria: ${post.title}`}
+                    className="qv-btn qv-btn-primary qv-btn-sm">
+                    {post.destination.label}
+                  </button>
+                  <button type="button" onClick={() => openNews(post.id)}
+                    className="qv-btn qv-btn-tertiary">
+                    Ler matéria
+                  </button>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+        <div className="mt-10">
+          <button type="button" onClick={() => openNews()}
+            className="qv-btn qv-btn-primary">
+            Abrir a aba Novidades
+          </button>
+        </div>
+      </section>
+
+      {/* ✨ Funcionalidades de jogo */}
+      <section className="qv-section">
+        <p className="qv-ed-eyebrow">Por que jogar</p>
+        <h2 className="qv-headline-sm mt-3">Funcionalidades de jogo</h2>
+        <p className="mt-3 max-w-2xl leading-relaxed text-white/75">
+          Quer disputar com a família inteira ou treinar sozinho no seu ritmo, o QuizVerso foi feito para você.
+        </p>
+        <div className="mt-10 grid grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+          {featureItems.map((f, fi) => (
+            <div key={f.title} className="qv-ed-row pt-6">
+              <p className="qv-num text-sm font-extrabold tracking-widest" style={{ color: "var(--qv-warm)" }} aria-hidden="true">{String(fi + 1).padStart(2, "0")}</p>
+              <div className={`relative mt-4 aspect-video overflow-hidden rounded-xl bg-[#0b1020]`}>
+                <img src={f.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+                <span className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" aria-hidden="true" />
+              </div>
+              <div className="pt-4">
+                <h3 className="text-lg font-extrabold">{f.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-white/75">{f.text}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <ConstellationDivider />
+      {/* 🌍 Modos de jogo */}
+      <section id="modos" className="scroll-mt-24 qv-section">
+        <p className="qv-ed-eyebrow">Formas de jogar</p>
+        <h2 className="qv-headline-sm mt-3">Modos de jogo</h2>
+        <p className="mt-3 max-w-2xl leading-relaxed text-white/75">
+          Da sala com todo mundo no celular ao treino sozinho: tem um modo para cada momento da família.
+        </p>
+        <div className="mt-10">
+          {HOME_MODES.map((m, mi) => (
+            <article key={m.id} className="qv-chapter grid grid-cols-1 gap-6 py-8 md:grid-cols-12 md:items-center">
+              <div className="flex items-baseline gap-4 md:col-span-2 md:block">
+                <span className="qv-chapter-num" aria-hidden="true">{String(mi + 1).padStart(2, "0")}</span>
+                <span className="qv-meta font-extrabold uppercase tracking-widest md:mt-3 md:block">{m.badge}</span>
+              </div>
+              <div className="md:col-span-6">
+                <h3 className="qv-headline-sm">{m.title}</h3>
+                <p className="mt-2 font-semibold text-white/90">{m.promise}</p>
+                <p className="mt-2 max-w-md leading-relaxed text-white/75">{modeDetails[m.id]}</p>
+                <button type="button" onClick={() => openMode(m.id)} aria-label={`Entrar no modo ${m.title}`}
+                  className="qv-btn qv-btn-secondary mt-5">
+                  Entrar no modo <span aria-hidden="true">→</span>
+                </button>
+              </div>
+              <div className="relative aspect-video overflow-hidden rounded-xl bg-[#0b1020] md:col-span-4">
+                <img src={m.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+                <span className="absolute inset-0 bg-gradient-to-t from-black/45 to-transparent" aria-hidden="true" />
+              </div>
+            </article>
+          ))}
+        </div>
+        <p className="mt-4 text-sm text-white/65">
+          Já tem um código?{" "}
+          <button type="button" onClick={() => openRoom(true)} className="font-semibold text-white underline hover:opacity-80">Entrar em uma sala</button>
+        </p>
+      </section>
+
+      {/* 🗂️ Atalhos por categoria: abrem o Treino já filtrado pela busca */}
+      <section className="px-4 pt-12 sm:px-6 lg:px-8" aria-label="Explorar temas por categoria">
+        <p className="qv-ed-eyebrow">Catálogo</p>
+        <h2 className="qv-headline-sm mt-3">Explorar por categoria</h2>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {THEME_CATEGORY_ORDER.map((label) => {
+            const count = entries.filter(([key]) => themeCategory(key) === label).length;
+            return (
+              <button key={label} type="button"
+                onClick={() => { setLocalAgeFilter("todos"); setLocalSearch(label); setLocalSelected(null); openLocalMode("solo"); }}
+                className="qv-btn qv-btn-secondary qv-btn-sm">
+                {label} <span className="font-normal opacity-75">({count})</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 🎞️ Fileiras de temas */}
+      <div id="temas" className="scroll-mt-24 pb-4">
+        {themeRows.map((row, ri) => (
+          <div key={row.label} className="mt-2 pt-8">
+            <h2 className="flex items-baseline gap-3 px-4 qv-headline-sm sm:px-6 lg:px-8"><span className="qv-num text-base font-extrabold tracking-widest" style={{ color: "var(--qv-warm)" }} aria-hidden="true">{String(ri + 1).padStart(2, "0")}</span>{row.label}</h2>
+            <div className="mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:px-6 lg:px-8" style={{ scrollbarWidth: "none" }}>
+              {row.items.map(([key, q]) => {
+                const cover = themeCover(key);
+                const best = soloRecordOf(key);
+                return (
+                  <button key={key} type="button" onClick={() => setSelectedTheme(key)} aria-label={`Ver informações do tema ${cleanName(q)}`}
+                    className={`group relative aspect-video w-[78vw] max-w-[340px] shrink-0 snap-start overflow-hidden rounded-xl bg-[#0b1020] text-left ring-1 ring-white/10 transition active:scale-[.98] sm:w-[320px] hover:ring-2 hover:ring-cyan-200/70`}>
+                    <img src={cover.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                    <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-transparent" aria-hidden="true" />
+                    <span className="absolute inset-x-0 bottom-0 p-4">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="qv-badge bg-black/55 text-cyan-200 ring-1 ring-white/25">{themeNumberLabel(key)}</span>
+                        <span className={`qv-badge ${ageBadgeHome(q)}`}>{ageLabelHome(q)}</span>
+                      </span>
+                      <span className="mt-2 block text-lg font-extrabold leading-snug drop-shadow">{cleanName(q)}</span>
+                      <span className="qv-num mt-1 flex flex-wrap items-center gap-x-3 text-[13px] font-semibold text-white/80">
+                        <span>{q.questions.length} perguntas</span>
+                        {best > 0 && <span className="font-bold text-amber-200">Recorde {best} pts</span>}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <ConstellationDivider />
+      {/* 📣 Mais uma chamada */}
+      <section className="relative mt-8 overflow-hidden">
+        <img src="assets/hero-horizonte.svg" alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#050814] via-[#050814]/55 to-[#050814]/85" aria-hidden="true" />
+        <div className="relative mx-auto w-full max-w-6xl px-4 py-20 sm:px-6 lg:px-8 sm:py-24">
+          <p className="qv-ed-eyebrow">Última chamada</p>
+          <h2 className="qv-headline mt-4 drop-shadow-lg">Vem todo mundo pra cá!</h2>
+          <p className="mt-4 max-w-xl leading-relaxed text-white/85 drop-shadow">
+            Crie uma sala, mande o QR code no grupo da família e descubra quem responde mais rápido.
+            É fácil de aprender e a diversão começa na primeira pergunta.
+          </p>
+          <button type="button" onClick={() => openRoom(false)}
+            className="qv-btn qv-btn-primary mt-8 px-10 text-lg">
+            Jogar agora
+          </button>
+        </div>
+      </section>
+
+      {/* 🎮 Outros projetos */}
+      <section className="qv-section">
+        <p className="qv-ed-eyebrow">Do mesmo criador</p>
+        <h2 className="qv-headline-sm mt-3">Você também pode gostar</h2>
+        <div className="mt-10 grid max-w-sm grid-cols-1 gap-4">
+          {otherGames.map((g) => (
+            <a key={g.title} href={g.url} target="_blank" rel="noreferrer" aria-label={`${g.title} — abrir em nova aba`}
+              className={`group relative aspect-[3/4] overflow-hidden rounded-xl bg-[#0b1020] ring-1 ring-white/10 transition active:scale-[.99] hover:ring-2 hover:ring-cyan-200/70`}>
+              <img src={g.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+              <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-transparent" aria-hidden="true" />
+              <span className="absolute inset-x-0 bottom-0 p-4">
+                <span className="block text-xl font-extrabold leading-tight drop-shadow">{g.title}</span>
+                <span className="mt-1 block text-[13px] font-extrabold uppercase tracking-wide text-white/70">{g.type}</span>
+                <span className="mt-2 block text-[13px] leading-snug text-white/80">{g.text}</span>
+              </span>
+            </a>
+          ))}
+        </div>
+      </section>
+
+      {/* 🦶 Rodapé */}
+      <footer className="border-t border-white/10 bg-black/40 px-4 pb-12 pt-12 sm:px-6 lg:px-8">
+        <div className="text-center">
+          <h2 className="qv-h2">Fique conectado</h2>
+          <a href="https://www.instagram.com/thiago.haddad/" target="_blank" rel="noreferrer"
+            className="qv-btn qv-btn-secondary mt-4"
+            aria-label="Instagram do criador, @thiago.haddad — abrir em nova aba">
+            @thiago.haddad no Instagram
+          </a>
+        </div>
+        <nav className="mt-8 flex flex-wrap items-center justify-center gap-x-2 gap-y-2 text-sm font-semibold text-white/75" aria-label="Links úteis">
+          <a href="#como-jogar" className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Como jogar</a>
+          <a href="#modos" className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Modos</a>
+          <a href="#temas" className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Temas</a>
+          <button type="button" onClick={() => openLocalMode("challenges")} className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Desafios</button>
+          <button type="button" onClick={() => openNews()} className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Novidades</button>
+        </nav>
+        <div className="mt-8 flex flex-col items-center justify-between gap-5 border-t border-white/10 pt-7 sm:flex-row">
+          <div className="flex items-center gap-3">
+            <img src="assets/emblema-quizverso.svg" alt="" className="h-12 w-12" aria-hidden="true" />
+            <div className="text-left">
+              <p className="font-extrabold leading-tight">QuizVerso</p>
+              <p className="qv-meta">Quiz multiplayer para jogar com a família • {entries.length} temas</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3" aria-label="Classificação indicativa livre, jogo para toda a família">
+            <span className="grid h-11 w-11 place-items-center rounded-md bg-emerald-500 text-2xl font-extrabold text-white" aria-hidden="true">L</span>
+            <span className="qv-meta text-left leading-tight">Livre<br />para toda a família</span>
+          </div>
+        </div>
+        <p className="qv-meta mt-6 text-center">Feito para reunir a família em volta das perguntas. Treino, Maratona e Desafios sem precisar de sala.</p>
+        <p className="qv-meta mx-auto mt-3 max-w-xl text-center leading-relaxed">Privacidade: usamos medição de uso agregada (Google Analytics) para entender visitas e melhorar o jogo. Não coletamos nome, e-mail nem outros dados pessoais nessa medição.</p>
+      </footer>
+
+      {/* 🎬 Card de informações do tema (antes de jogar) */}
+      {selTheme && (() => {
+        const q = selTheme.quiz;
+        const cover = themeCover(selTheme.key);
+        const best = soloRecordOf(selTheme.key);
+        return (
+          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={`Informações do tema ${cleanName(q)}`}
+            onClick={() => setSelectedTheme(null)}>
+            <div className="relative max-h-[92svh] w-full max-w-lg overflow-y-auto rounded-[20px] bg-[#0b1020] text-white ring-1 ring-white/15"
+              onClick={(e) => e.stopPropagation()}>
+              <div className={`relative h-48 overflow-hidden bg-[#0b1020] sm:h-56`}>
+                <img src={cover.img} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0b1020] via-black/25 to-transparent" aria-hidden="true" />
+                <button type="button" onClick={() => setSelectedTheme(null)} aria-label="Fechar informações do tema"
+                  className="absolute right-3 top-3 grid h-12 w-12 place-items-center rounded-full bg-black/60 text-lg font-extrabold text-white ring-1 ring-white/25 transition hover:bg-black/85 active:scale-[.97]">✕</button>
+                <div className="absolute inset-x-0 bottom-0 p-4 sm:p-6">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="qv-badge bg-black/55 text-cyan-200 ring-1 ring-white/25">{themeNumberLabel(selTheme.key)}</span>
+                    <span className={`qv-badge ${ageBadgeHome(q)}`}>{ageLabelHome(q)}</span>
+                    <span className="qv-badge bg-white/15 text-white ring-1 ring-white/25">{themeCategory(selTheme.key)}</span>
+                  </span>
+                  <h3 className="qv-headline-sm mt-2 drop-shadow">{cleanName(q)}</h3>
+                </div>
+              </div>
+              <div className="p-4 sm:p-6">
+                <p className="qv-num flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-semibold text-white/75">
+                  <span>{q.questions.length} perguntas</span>
+                  <span>15s por pergunta</span>
+                  <span>{ageLabelHome(q)}</span>
+                </p>
+                <p className="mt-3 leading-relaxed text-white/85">
+                  {q.age ? `Tema pensado para ${ageLabelHome(q).toLowerCase()}, com explicação a cada resposta no Treino.` : "Tema para toda a família: jogue sozinho para treinar ou crie uma sala e dispute com todo mundo."}
+                </p>
+                <div className="qv-stat-grid mt-4" style={{ gridTemplateColumns: "repeat(3,1fr)" }}>
+                  <span className="qv-stat"><strong>{q.questions.length}</strong><span>Perguntas</span></span>
+                  <span className="qv-stat"><strong>~5min</strong><span>Duração estimada</span></span>
+                  <span className="qv-stat"><strong className="text-[#f2c078]">{best > 0 ? best : "—"}</strong><span>{best > 0 ? "Seu recorde (pts)" : "Sem recorde ainda"}</span></span>
+                </div>
+                <button type="button" onClick={() => { setSelectedTheme(null); trackEvent("abrir_modo", { modo: "treino" }); startSolo(selTheme.key); }}
+                  className="qv-btn qv-btn-primary qv-btn-block mt-6">
+                  Jogar solo
+                </button>
+                <button type="button" onClick={() => { setSelectedQuizKey(selTheme.key); setAgeFilter(q.age || "geral"); setSelectedTheme(null); openRoom(false); }}
+                  className="qv-btn qv-btn-secondary qv-btn-block mt-2">
+                  Criar sala com este tema
+                </button>
+                <button type="button" onClick={() => setSelectedTheme(null)}
+                  className="qv-btn qv-btn-tertiary qv-btn-block mt-2">
+                  Agora não, voltar para a home
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+    </div>
+  );
+})()}
+
+
+{screen === "lobby" && !restoring && lobbyStep === "room" && (
+  <div className="bg-[#050814] text-white">
+    <ModeHero
+      art="assets/arena-horizonte.svg"
+      eyebrow="Multiplayer • PIN + QR"
+      title="Arena"
+      promise={isJoining ? "Entre na sala e prepare-se para responder rápido — cada um no seu celular, todo mundo na mesma partida." : "Crie uma sala, chame todo mundo pelo QR code e dispute com ranking ao vivo, times e pódio."}
+      back={<button type="button" onClick={() => { setLobbyStep("home"); setErrorMsg(""); }} className="qv-btn qv-btn-secondary qv-btn-sm backdrop-blur">← Início</button>}
+    />
+    <section className="relative z-[1] mx-auto -mt-16 w-full max-w-xl px-5 pb-16 sm:px-0">
+    <div className="qv-card p-6 sm:p-8">
+    <div className="space-y-5">
+      {/* Nome */}
+      <div>
+        <label htmlFor="player-name" className="qv-ed-label mb-2">Seu nome</label>
+        <input
+          id="player-name"
+          className="input-ghost w-full px-4 py-3.5 rounded-xl text-base text-white placeholder:text-white/40"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Como vão te chamar no ranking?"
+          autoComplete="nickname"
+          maxLength={30}
+        />
+      </div>
+
+      {/* Conta Google: botão some quando já está conectado */}
+      {!authReady ? (
+        <div className="qv-row text-center text-sm text-white/60" aria-live="polite">
+          Verificando login…
+        </div>
+      ) : user ? (
+        <div className="flex items-center gap-3 border-y border-white/10 px-1 py-4">
+          {user.photoURL ? (
+            <img src={user.photoURL} alt="" className="w-10 h-10 rounded-full shrink-0" />
+          ) : (
+            <span className="w-10 h-10 rounded-full bg-emerald-500/30 grid place-items-center font-bold shrink-0" aria-hidden="true">{(user.displayName || "V").slice(0, 1).toUpperCase()}</span>
+          )}
+          <div className="flex-1 min-w-0 text-left">
+            <div className="font-semibold truncate">{user.displayName || "Conta conectada"}</div>
+            <div className="text-xs text-white/60 truncate">{user.email || "Conectado com Google — recordes salvos"}</div>
+          </div>
+          <button type="button" onClick={signOutGoogle} className="qv-btn qv-btn-tertiary qv-btn-sm shrink-0">Sair da conta</button>
+        </div>
+      ) : (
+        <div>
+          <button
+            type="button"
+            onClick={signInGoogle}
+            className="qv-btn qv-btn-secondary qv-btn-block"
+          >
+            <img src="https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg" alt="" className="w-5 h-5" />
+            Entrar com o Google
+          </button>
+          <p className="mt-2 text-center text-xs text-white/45">Opcional — serve para salvar seus recordes por tema.</p>
+        </div>
+      )}
+
+      {/* Time (opcional) */}
+      <fieldset>
+        <legend className="qv-ed-label mb-2">Jogar em time? <span className="normal-case tracking-normal text-white/40">(opcional)</span></legend>
+        <div className="grid grid-cols-3 gap-2" role="group" aria-label="Escolha do time">
+          <button type="button" onClick={() => setTeam(null)} aria-pressed={team === null} className={`qv-chip ${team === null ? "qv-chip-on" : ""}`}>Sem time</button>
+          <button type="button" onClick={() => setTeam("azul")} aria-pressed={team === "azul"} className={`qv-chip ${team === "azul" ? "qv-chip-on" : ""}`}><span className="w-2.5 h-2.5 rounded-full bg-sky-400 shrink-0" />Azul</button>
+          <button type="button" onClick={() => setTeam("verde")} aria-pressed={team === "verde"} className={`qv-chip ${team === "verde" ? "qv-chip-on" : ""}`}><span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0" />Verde</button>
+        </div>
+      </fieldset>
+
+      {/* Código da sala (ao entrar) */}
+      {isJoining && (
+        <div>
+          <label htmlFor="room-code" className="qv-ed-label mb-2">Código da sala</label>
+          <input
+            id="room-code"
+            className="input-ghost w-full px-4 py-3.5 rounded-xl text-center font-mono text-2xl font-bold tracking-[0.35em] uppercase text-[#fdf3e3] placeholder:text-white/30 placeholder:text-base placeholder:tracking-normal"
+            value={joinCode}
+            onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5))}
+            placeholder="Ex.: ABC12"
+            autoComplete="off"
+            autoCapitalize="characters"
+            maxLength={5}
+          />
+        </div>
+      )}
+
+      {!isJoining && selectedQuizKey && QUIZZES[selectedQuizKey] && (
+        <div className="qv-alert qv-alert-info text-sm">
+          <span>Tema pré-selecionado: <strong>{QUIZZES[selectedQuizKey].name}</strong></span>
+          <button type="button" onClick={() => setSelectedQuizKey(null)} className="shrink-0 underline text-white/75 hover:text-white">limpar</button>
+        </div>
+      )}
+
+      {/* Ação principal */}
+      <button
+        type="button"
+        onClick={isJoining ? handleJoin : handleCreate}
+        disabled={busy}
+        className="qv-btn qv-btn-primary qv-btn-block text-lg disabled:opacity-60 disabled:cursor-wait"
+      >
+        {busy ? "Aguarde…" : isJoining ? "Entrar na Arena" : "Criar sala na Arena"}
+      </button>
+
+      {errorMsg && (
+        <div role="alert" className="qv-alert qv-alert-bad text-sm">{errorMsg}</div>
+      )}
+
+      {/* Alternar criar / entrar */}
+      <div className="text-center text-sm text-white/75">
+        {isJoining ? (
+          <button type="button" onClick={() => { setIsJoining(false); setErrorMsg(""); }} className="qv-btn qv-btn-tertiary qv-btn-sm">Prefere criar uma nova sala?</button>
+        ) : (
+          <button type="button" onClick={() => { setIsJoining(true); setErrorMsg(""); }} className="qv-btn qv-btn-tertiary qv-btn-sm">Já tem um código? Entrar em uma sala</button>
+        )}
+      </div>
+    </div>
+
+
+    <p className="qv-num mt-6 text-center text-sm text-white/50">{Object.keys(QUIZZES).length} temas • acertar rápido vale até 1.000 pts por pergunta</p>
+    </div>
+    </section>
+    <ConstellationDivider />
+    <p className="px-5 pb-10 pt-4 text-center text-sm text-white/55">Sem conta para entrar. O Google é opcional, só para salvar seus recordes.</p>
+  </div>
+)}
+
+
+              
+{screen === "solo" && (!local || local.kind !== "solo" ? (
+                <div className="bg-[#050814] text-white">
+                  <ModeHero
+                    art="assets/treino-horizonte.svg"
+                    eyebrow="Solo • sem sala"
+                    title="Treino"
+                    promise="No seu ritmo, sem sala e sem login. Escolha um tema: 20 perguntas, 15 segundos cada, explicação a cada resposta e recorde pessoal para bater."
+                    back={localBackButton}
+                  />
+                  <section className="relative z-[1] mx-auto -mt-16 w-full max-w-6xl px-5 pb-16 sm:px-10 lg:px-16">
+                    <div className="qv-card p-5 sm:p-8">
+                      {errorMsg && <div role="alert" className="qv-alert qv-alert-bad mb-4 text-sm">{errorMsg}</div>}
+                      {renderThemePicker((key) => startSolo(key), "Começar o Treino", true)}
+                    </div>
+                    <div className="pt-8"><ConstellationDivider /></div>
+                    <p className="pt-4 text-center text-sm text-white/55">Recorde salvo neste aparelho — entrando com o Google, ele acompanha você.</p>
+                  </section>
+                </div>
+              ) : (
+                <Card>
+                  <div className="flex items-start justify-between gap-3 mb-2">
+                    <div>
+                      <p className="qv-ed-eyebrow">Solo • sem sala</p>
+                      <h2 className="qv-headline-sm mt-2">Treino</h2>
+                    </div>
+                    {localBackButton}
+                  </div>
+                  {local.phase === "end" ? (
+                    <div className="text-center">
+                      <Confetti count={80} />
+                      <p className="qv-ed-eyebrow justify-center">Resultado do Treino</p>
+                      <h3 className="qv-headline-sm mt-3">{local.title}</h3>
+                      <p className="qv-num mt-3 text-lg">Você acertou <strong>{local.correctCount}</strong> de {local.questions.length} perguntas</p>
+                      <p className="qv-points mt-3">{local.points} pts</p>
+                      {local.newRecord ? (
+                        <p className="qv-record mt-3">Novo recorde pessoal{local.prevBest > 0 ? ` (antes: ${local.prevBest} pts)` : ""}!</p>
+                      ) : (
+                        <p className="mt-3 text-white/65">Seu recorde neste tema: <strong className="text-white">{Math.max(local.prevBest, local.points)} pts</strong></p>
+                      )}
+                      {!user && <p className="mt-2 text-xs text-white/45">Recorde salvo neste aparelho. Entrando com o Google, ele acompanha você.</p>}
+                      <div className="mt-6 grid gap-3 max-w-sm mx-auto">
+                        <Button onClick={() => { trackEvent("jogar_de_novo", { modo: "treino" }); startSolo(local.themeKey); }}>Jogar de novo</Button>
+                        <button type="button" onClick={() => setLocal(null)} className="qv-btn qv-btn-secondary qv-btn-block">Trocar de tema</button>
+                        <button type="button" onClick={exitLocal} className="qv-btn qv-btn-tertiary qv-btn-block">Voltar ao início</button>
+                      </div>
+                    </div>
+                  ) : renderLocalQuestion()}
+                </Card>
+              ))}
+
+              {screen === "marathon" && (!local || local.kind !== "marathon" ? (
+                <div className="bg-[#050814] text-white">
+                  <ModeHero
+                    art="assets/maratona-horizonte.svg"
+                    eyebrow="Passa e joga • tabuleiro de 20 casas"
+                    title="Maratona"
+                    promise="Todo mundo no mesmo aparelho, passando de mão em mão. Acertou, avança 2 casas — rápido, avança 3. Quem chegar à casa 20 primeiro vence."
+                    back={localBackButton}
+                  >
+                    <div className="mt-6 flex max-w-md items-center gap-1.5" aria-hidden="true">
+                      {Array.from({ length: 20 }, (_, i) => (
+                        <span key={i} className={`h-2 flex-1 rounded-full ${i === 19 ? "bg-amber-300" : i % 5 === 4 ? "bg-cyan-300/70" : "bg-white/25"}`} />
+                      ))}
+                    </div>
+                    <p className="qv-num mt-2 text-sm font-semibold text-white/60">Casa 1 → casa 20 • 2 a 8 jogadores • sem conta e sem código</p>
+                  </ModeHero>
+                  <section className="relative z-[1] mx-auto -mt-16 w-full max-w-6xl px-5 pb-16 sm:px-10 lg:px-16">
+                  <div className="qv-card p-5 sm:p-8">
+                    <div>
+                      {errorMsg && <div role="alert" className="qv-alert qv-alert-bad mb-4 text-sm">{errorMsg}</div>}
+                      <div className="grid gap-6 lg:grid-cols-2">
+                      <div className="qv-panel p-5">
+                      <div className="mb-3 flex items-baseline gap-3"><span className="qv-step-num" aria-hidden="true">01</span><h3 className="text-lg font-extrabold text-[#fdf3e3]">Jogadores</h3></div>
+                      <div className="space-y-2 mb-3">
+                        {marathonNames.map((n, i) => (
+                          <div key={i} className="flex items-center gap-2">
+                            <span className={`w-8 h-8 shrink-0 rounded-full ${MARATHON_COLORS[i % MARATHON_COLORS.length]} text-white font-extrabold grid place-items-center`} aria-hidden="true">{(n.trim().slice(0, 1) || (i + 1)).toString().toUpperCase()}</span>
+                            <input
+                              className="input-ghost flex-1 px-4 py-3 rounded-xl text-base text-white placeholder:text-white/40"
+                              value={n}
+                              onChange={(e) => setMarathonNames((prev) => prev.map((v, j) => j === i ? e.target.value : v))}
+                              placeholder={`Nome do jogador ${i + 1}`}
+                              aria-label={`Nome do jogador ${i + 1}`}
+                              autoComplete="off"
+                              maxLength={20}
+                            />
+                            {marathonNames.length > 2 && (
+                              <button type="button" aria-label={`Remover jogador ${i + 1}`} onClick={() => setMarathonNames((prev) => prev.filter((_, j) => j !== i))}
+                                className="qv-close shrink-0" style={{ width: "3rem", height: "3rem" }}>✕</button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                      {marathonNames.length < 8 && (
+                        <button type="button" onClick={() => setMarathonNames((prev) => [...prev, ""])} className="qv-btn qv-btn-tertiary qv-btn-sm">+ Adicionar jogador (até 8)</button>
+                      )}
+                      </div>
+                      <div className="qv-panel p-5">
+                      <div className="mb-3 flex items-baseline gap-3"><span className="qv-step-num" aria-hidden="true">02</span><h3 className="text-lg font-extrabold text-[#fdf3e3]">Tempo por pergunta</h3></div>
+                      <div className="flex flex-wrap gap-2 mb-2" role="group" aria-label="Tempo por pergunta da Maratona">
+                        {[
+                          { value: 15, label: "15 segundos" },
+                          { value: 30, label: "30 segundos" },
+                          { value: 0, label: "Sem tempo" },
+                        ].map((opt) => (
+                          <button key={opt.value} type="button" aria-pressed={marathonSeconds === opt.value}
+                            onClick={() => { setMarathonSeconds(opt.value); saveLocalJSON("quizverso_marathon_seconds", opt.value); }}
+                            className={`qv-chip ${marathonSeconds === opt.value ? "qv-chip-on" : ""}`}>
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                      <p className="text-sm leading-relaxed text-white/60">{marathonSeconds ? `Com tempo: acerto vale de 500 a 1.000 pts conforme a rapidez (+ bônus de sequência) e avança 2 casas, ou 3 se responder em até 5 segundos.` : "Sem tempo: sem contagem regressiva e sem timeout — as alternativas ficam habilitadas até responder. Acerto vale 750 pts fixos (+ bônus de sequência) e avança 2 casas."}</p>
+                      </div>
+                      </div>
+                      <div className="mb-3 mt-8 flex items-baseline gap-3"><span className="qv-step-num" aria-hidden="true">03</span><h3 className="text-lg font-extrabold text-[#fdf3e3]">Categoria da Maratona</h3></div>
+                      {renderMarathonCategoryPicker()}
+                    </div>
+                  </div>
+                  <div className="pt-8"><ConstellationDivider /></div>
+                  </section>
+                </div>
+              ) : (
+                <Card>
+                  <div className="flex items-start justify-between gap-3 mb-2">
+                    <div>
+                      <p className="qv-ed-eyebrow">Passa e joga</p>
+                      <h2 className="qv-headline-sm mt-2">Maratona</h2>
+                    </div>
+                    {localBackButton}
+                  </div>
+                  {local.phase === "end" ? (
+                    <div className="text-center">
+                      <Confetti count={100} />
+                      <p className="qv-ed-eyebrow justify-center">Resultado da Maratona</p>
+                      {local.winner ? (
+                        <h3 className="qv-headline mt-3">{local.winner} venceu!</h3>
+                      ) : (
+                        <h3 className="qv-headline mt-3">Empate na Maratona!</h3>
+                      )}
+                      <p className="mt-2 text-white/65">Categoria {local.categoryLabel} • {local.seconds ? `${local.seconds}s por pergunta` : "sem tempo"} • perguntas sorteadas de {local.poolThemes} jogos ({local.poolQuestions.toLocaleString("pt-BR")} no bolo). {local.finishedByBoard ? "Chegou à casa 20 do tabuleiro." : "Resultado ao encerrar: vence quem está mais longe no tabuleiro; desempate por acertos e depois por pontos."}</p>
+                      <div className="mt-5 text-left">{renderMarathonBoard()}</div>
+                      <div className="mt-6 grid gap-3 max-w-sm mx-auto">
+                        <Button onClick={() => { trackEvent("jogar_de_novo", { modo: "maratona" }); startMarathon(local.category, local.seconds); }}>Jogar de novo (mesmos jogadores, categoria e tempo)</Button>
+                        <button type="button" onClick={() => setLocal(null)} className="qv-btn qv-btn-secondary qv-btn-block">Nova Maratona (trocar jogadores/categoria)</button>
+                        <button type="button" onClick={exitLocal} className="qv-btn qv-btn-tertiary qv-btn-block">Voltar ao início</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div>
+                      {renderLocalQuestion()}
+                      <div className="mt-5 text-center">
+                        <button type="button" onClick={endMarathonEarly} className="qv-btn qv-btn-tertiary qv-btn-sm">Encerrar a Maratona e ver o resultado</button>
+                      </div>
+                    </div>
+                  )}
+                </Card>
+              ))}
+
+              {screen === "challenges" && (
+                <Card className={!local || local.kind !== "challenge" ? "overflow-hidden !rounded-none !border-0 !p-0 !bg-[#050814] !shadow-none" : ""}>
+                  {!local || local.kind !== "challenge" ? (
+                    <div className="bg-[#050814] text-white">
+                      {errorMsg && <div role="alert" className="m-4 rounded-xl border border-rose-400/50 bg-rose-500/15 px-4 py-3 text-sm text-rose-100">{errorMsg}</div>}
+                      {(() => {
+                        if (!CHALLENGES.length) {
+                          return (
+                            <div>
+                              {/* 🎬 Hero cinematográfico: vitrine em preparação */}
+                              <section className="relative w-full overflow-hidden bg-gradient-to-br from-rose-600 via-red-800 to-slate-950" style={{ height: "min(68svh, 600px)", minHeight: 430 }}>
+                                <img src="assets/hero-horizonte.svg" alt="" className="absolute inset-0 h-full w-full object-cover" loading="eager" />
+                                <div className="absolute inset-0 bg-gradient-to-r from-[#050814]/95 via-[#050814]/55 to-transparent" aria-hidden="true" />
+                                <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#050814] to-transparent" aria-hidden="true" />
+                                <div className="relative z-[1] flex h-full max-w-2xl flex-col justify-end px-5 pb-10 pt-20 sm:px-10 sm:pb-14 lg:px-16">
+                                  <span className="inline-flex w-fit items-center rounded bg-red-600 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-widest text-white shadow-lg">Em breve</span>
+                                  <h2 className="mt-4 text-4xl font-extrabold leading-[1.05] drop-shadow-lg sm:text-6xl">Novos desafios em breve</h2>
+                                  <p className="mt-3 max-w-xl text-base leading-relaxed text-white/85 drop-shadow sm:text-lg">Estamos preparando uma nova geração de desafios: lançamentos exclusivos nesta vitrine, com janela de 1 mês para pontuar no ranking de recorde — depois, o quiz entra também no modo sala.</p>
+                                  <div className="mt-6 flex flex-wrap gap-3">
+                                    <button type="button" onClick={() => openLocalMode("solo")} aria-label="Jogar agora no Treino"
+                                      className="inline-flex items-center gap-2.5 rounded-md bg-white px-8 py-3.5 text-base font-extrabold uppercase tracking-wide text-black shadow-2xl transition hover:bg-white/85 active:scale-[.98]">
+                                      <span aria-hidden="true">▶</span> Jogar no Treino
+                                    </button>
+                                    <button type="button" onClick={() => openRoom(false)} aria-label="Criar uma sala na Arena"
+                                      className="inline-flex items-center gap-2.5 rounded-md border border-white/40 bg-black/40 px-7 py-3.5 text-base font-extrabold uppercase tracking-wide text-white backdrop-blur transition hover:bg-black/60 active:scale-[.98]">
+                                      Criar sala na Arena
+                                    </button>
+                                  </div>
+                                </div>
+                              </section>
+                              <section className="px-5 pb-10 pt-6 sm:px-10 lg:px-16" aria-label="Como vão funcionar os novos desafios">
+                                <h3 className="text-xl font-extrabold sm:text-2xl">Como vai funcionar</h3>
+                                <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                                  <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
+                                    <p className="text-2xl" aria-hidden="true">🏆</p>
+                                    <h4 className="mt-2 font-extrabold">Lançamento exclusivo</h4>
+                                    <p className="mt-1.5 text-sm leading-relaxed text-white/70">Cada desafio novo nasce só aqui na vitrine, com capa, tempo definido e recorde para bater.</p>
+                                  </div>
+                                  <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
+                                    <p className="text-2xl" aria-hidden="true">⏳</p>
+                                    <h4 className="mt-2 font-extrabold">Janela de 1 mês</h4>
+                                    <p className="mt-1.5 text-sm leading-relaxed text-white/70">Durante o primeiro mês, vale o ranking de recorde do desafio. Quem chega cedo, pontua cedo.</p>
+                                  </div>
+                                  <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
+                                    <p className="text-2xl" aria-hidden="true">📱</p>
+                                    <h4 className="mt-2 font-extrabold">Depois, no modo sala</h4>
+                                    <p className="mt-1.5 text-sm leading-relaxed text-white/70">Encerrada a janela, o quiz entra na Arena para jogar em grupo, cada um no seu celular.</p>
+                                  </div>
+                                </div>
+                                <p className="mt-5 text-sm leading-relaxed text-white/55">Enquanto os novos desafios não chegam, nenhum tema saiu do jogo: os 69 temas e as 1.380 perguntas seguem jogáveis na Arena, no Treino e na Maratona. Os recordes já salvos dos desafios antigos ficam guardados na sua conta e neste aparelho.</p>
+                              </section>
+                            </div>
+                          );
+                        }
+                        const featured = featuredChallengeOfDay();
+                        const featuredBest = challengeBest[featured.id] || 0;
+                        const rows = [
+                          { label: "Para 8 a 12 anos", items: CHALLENGES.filter((c) => c.ageLabel === "8 a 12 anos") },
+                          { label: "Para 10 a 14 anos", items: CHALLENGES.filter((c) => c.ageLabel === "10 a 14 anos") },
+                          { label: "Para toda a família", items: CHALLENGES.filter((c) => c.ageLabel === "Geral") },
+                        ];
+                        const ageBadge = (ch) => ch.ageLabel === "8 a 12 anos" ? "bg-emerald-500 text-white" : ch.ageLabel === "10 a 14 anos" ? "bg-amber-400 text-black" : "bg-red-600 text-white";
+                        const displayTitle = (ch) => ch.title.replace(/^Desafio /, "");
+                        return (
+                          <div>
+                            {/* 🎬 Hero cinematográfico: desafio em destaque do dia */}
+                            <section className={`relative w-full overflow-hidden bg-gradient-to-br ${featured.gradient}`} style={{ height: "min(68svh, 600px)", minHeight: 430 }}>
+                              <img src={featured.img} alt="" className="absolute inset-0 h-full w-full object-cover" loading="eager" />
+                              <div className="absolute inset-0 bg-gradient-to-r from-[#050814]/95 via-[#050814]/55 to-transparent" aria-hidden="true" />
+                              <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#050814] to-transparent" aria-hidden="true" />
+                              <div className="relative z-[1] flex h-full max-w-2xl flex-col justify-end px-5 pb-10 pt-20 sm:px-10 sm:pb-14 lg:px-16">
+                                <span className="inline-flex w-fit items-center rounded bg-red-600 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-widest text-white shadow-lg">Quiz em Destaque</span>
+                                <h2 className="mt-4 text-4xl font-extrabold leading-[1.05] drop-shadow-lg sm:text-6xl">{displayTitle(featured)}</h2>
+                                <p className="mt-3 max-w-xl text-base leading-relaxed text-white/85 drop-shadow sm:text-lg">{featured.desc}</p>
+                                <p className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm font-medium text-white/75">
+                                  <span>◷ {featured.count} perguntas</span>
+                                  <span>⏱ {featured.seconds}s por pergunta</span>
+                                  <span className={`rounded px-2 py-0.5 text-xs font-extrabold ${ageBadge(featured)}`}>{featured.ageLabel}</span>
+                                  {featuredBest > 0 && <span className="font-bold text-amber-200">🏆 Recorde: {featuredBest} pts</span>}
+                                </p>
+                                <div className="mt-6">
+                                  <button type="button" onClick={() => setSelectedChallenge(featured)} aria-label={`Jogar desafio em destaque: ${featured.title}`}
+                                    className="inline-flex items-center gap-2.5 rounded-md bg-white px-8 py-3.5 text-base font-extrabold uppercase tracking-wide text-black shadow-2xl transition hover:bg-white/85 active:scale-[.98]">
+                                    <span aria-hidden="true">▶</span> Jogar agora
+                                  </button>
+                                </div>
+                              </div>
+                            </section>
+
+                            {/* 🎞️ Fileiras de catálogo por faixa etária */}
+                            <div className="pb-8">
+                              {rows.map((row) => (
+                                <div key={row.label} className="mt-2 pt-5">
+                                  <h3 className="px-5 text-xl font-extrabold sm:px-10 sm:text-2xl lg:px-16">{row.label}</h3>
+                                  <div className="mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 sm:px-10 lg:px-16" style={{ scrollbarWidth: "none" }}>
+                                    {row.items.map((ch) => {
+                                      const best = challengeBest[ch.id] || 0;
+                                      return (
+                                        <button key={ch.id} type="button" onClick={() => setSelectedChallenge(ch)} aria-label={`Ver informações de ${ch.title}`}
+                                          className={`group relative aspect-video w-[78vw] max-w-[340px] shrink-0 snap-start overflow-hidden rounded-lg bg-gradient-to-br ${ch.gradient} text-left shadow-2xl ring-1 ring-white/10 transition active:scale-[.98] sm:w-[320px] hover:ring-2 hover:ring-white/60`}>
+                                          <img src={ch.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                                          <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-transparent" aria-hidden="true" />
+                                          <span className="absolute inset-x-0 bottom-0 p-4">
+                                            <span className={`inline-block rounded px-2 py-0.5 text-[11px] font-extrabold ${ageBadge(ch)}`}>{ch.ageLabel}</span>
+                                            <span className="mt-1.5 block text-lg font-extrabold leading-snug drop-shadow">{displayTitle(ch)}</span>
+                                            <span className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[13px] font-medium text-white/75">
+                                              <span>{ch.count} perguntas</span>
+                                              <span>{ch.seconds}s por pergunta</span>
+                                              {best > 0 && <span className="font-bold text-amber-200">🏆 {best} pts</span>}
+                                            </span>
+                                          </span>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              ))}
+                              <p className="mt-5 px-5 text-center text-sm text-white/45 sm:px-10 lg:px-16">Toque em uma capa para ver as informações do desafio antes de começar. Arraste as fileiras para o lado para ver mais.</p>
+                              {selectedChallenge && (() => {
+                                const ch = selectedChallenge;
+                                const best = challengeBest[ch.id] || 0;
+                                const estMin = Math.max(1, Math.round((ch.count * (ch.seconds + 4)) / 60)); // tempo das perguntas + folga de leitura do feedback
+                                return (
+                                  <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={`Informações de ${ch.title}`}
+                                    onClick={() => setSelectedChallenge(null)}>
+                                    <div className="relative max-h-[92svh] w-full max-w-lg overflow-y-auto rounded-2xl bg-[#0b1020] text-white shadow-2xl ring-1 ring-white/15"
+                                      onClick={(e) => e.stopPropagation()}>
+                                      <div className={`relative h-48 overflow-hidden bg-gradient-to-br ${ch.gradient} sm:h-56`}>
+                                        <img src={ch.img} alt="" className="absolute inset-0 h-full w-full object-cover" />
+                                        <div className="absolute inset-0 bg-gradient-to-t from-[#0b1020] via-black/25 to-transparent" aria-hidden="true" />
+                                        <button type="button" onClick={() => setSelectedChallenge(null)} aria-label="Fechar informações do desafio"
+                                          className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full bg-black/60 text-lg font-extrabold text-white ring-1 ring-white/25 transition hover:bg-black/85 active:scale-[.97]">✕</button>
+                                        <div className="absolute inset-x-0 bottom-0 p-5">
+                                          <span className={`inline-block rounded px-2 py-0.5 text-[11px] font-extrabold ${ageBadge(ch)}`}>{ch.ageLabel}</span>
+                                          <h3 className="mt-2 text-3xl font-extrabold leading-tight drop-shadow">{displayTitle(ch)}</h3>
+                                        </div>
+                                      </div>
+                                      <div className="p-5">
+                                        <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm font-medium text-white/75">
+                                          <span>◷ {ch.count} perguntas</span>
+                                          <span>⏱ {ch.seconds}s por pergunta</span>
+                                          <span>🧒 {ch.ageLabel}</span>
+                                        </p>
+                                        <p className="mt-3 leading-relaxed text-white/85">{ch.desc}</p>
+                                        <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+                                          <div className="rounded-xl border border-white/10 bg-white/5 px-2 py-3">
+                                            <div className="text-xl font-extrabold">{ch.count}</div>
+                                            <div className="text-[11px] uppercase tracking-wide text-white/55">Perguntas</div>
+                                          </div>
+                                          <div className="rounded-xl border border-white/10 bg-white/5 px-2 py-3">
+                                            <div className="text-xl font-extrabold">~{estMin}min</div>
+                                            <div className="text-[11px] uppercase tracking-wide text-white/55">Duração estimada</div>
+                                          </div>
+                                          <div className="rounded-xl border border-white/10 bg-white/5 px-2 py-3">
+                                            <div className="text-xl font-extrabold text-amber-200">{best > 0 ? `${best}` : "—"}</div>
+                                            <div className="text-[11px] uppercase tracking-wide text-white/55">{best > 0 ? "Seu recorde (pts)" : "Sem recorde ainda"}</div>
+                                          </div>
+                                        </div>
+                                        <button type="button" onClick={() => startChallenge(ch)}
+                                          className="mt-5 flex w-full items-center justify-center gap-2.5 rounded-md bg-white px-8 py-4 text-base font-extrabold uppercase tracking-wide text-black shadow-2xl transition hover:bg-white/85 active:scale-[.98]">
+                                          <span aria-hidden="true">▶</span> Começar desafio
+                                        </button>
+                                        <button type="button" onClick={() => setSelectedChallenge(null)}
+                                          className="mt-2 w-full rounded-md px-8 py-3 text-sm font-semibold text-white/70 underline transition hover:text-white">
+                                          Agora não, voltar à vitrine
+                                        </button>
+                                      </div>
+                                    </div>
+                                  </div>
+                                );
+                              })()}
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  ) : local.phase === "end" ? (
+                    <div className="text-center">
+                      <Confetti count={80} />
+                      <div className="text-5xl mb-2" aria-hidden="true">🏆</div>
+                      <h3 className="text-2xl font-extrabold">{local.title}</h3>
+                      <p className="mt-3 text-lg">Você acertou <strong>{local.correctCount}</strong> de {local.questions.length} perguntas</p>
+                      <p className="text-4xl font-extrabold gradient-title mt-2">{local.points} pts</p>
+                      {local.newRecord ? (
+                        <p className="mt-3 inline-block rounded-full border border-amber-300/50 bg-amber-500/20 px-4 py-1.5 font-bold text-amber-100">🏆 Novo recorde do desafio{local.prevBest > 0 ? ` (antes: ${local.prevBest} pts)` : ""}!</p>
+                      ) : (
+                        <p className="mt-3 text-white/65">Seu recorde neste desafio: <strong className="text-white">{Math.max(local.prevBest, local.points)} pts</strong> — faltaram {Math.max(0, local.prevBest - local.points + 1)} pts para bater.</p>
+                      )}
+                      {!user && <p className="mt-2 text-xs text-white/45">Recorde salvo neste aparelho. Entrando com o Google, ele acompanha você.</p>}
+                      <div className="mt-6 grid gap-3 max-w-sm mx-auto">
+                        <Button onClick={() => { const ch = CHALLENGES.find((c) => c.id === local.challengeId); if (ch) { trackEvent("jogar_de_novo", { modo: "desafios" }); startChallenge(ch); } }} className="rounded-full">Tentar de novo</Button>
+                        <button type="button" onClick={() => setLocal(null)} className="w-full rounded-full px-5 py-3 font-semibold border border-white/25 bg-white/10 text-white hover:bg-white/20 active:scale-[.99] transition">Ver outros desafios</button>
+                        <button type="button" onClick={exitLocal} className="w-full rounded-full px-5 py-3 font-semibold text-white/75 underline hover:text-white">Voltar ao início</button>
+                      </div>
+                    </div>
+                  ) : renderLocalQuestion()}
+                </Card>
+              )}
+
+              {screen === "waiting" && (
+                <Card>
+                  <div className="flex items-start justify-between gap-3 mb-2">
+                    <div>
+                      <p className="qv-ed-eyebrow">Arena</p>
+                      <h2 className="qv-headline-sm mt-2">Sala de espera</h2>
+                    </div>
+                    {leaveButton}
+                  </div>
+                  <p className="text-white/70 mb-4">Aponte a câmera para o QR code ou digite o código para entrar.</p>
+                  <div className="flex flex-col items-center gap-4">
+                    <QrCode text={roomLink(room || gameCode)} />
+                    <button onClick={copyCode} aria-label="Copiar código da sala" className="relative min-h-[56px] border-y-2 border-dashed border-[#f2c078]/50 px-8 py-4 text-center cursor-pointer active:scale-[.99]">
+                      <span className="block text-[13px] font-extrabold uppercase tracking-[0.3em] text-[#f2c078]">Código da sala</span>
+                      <span className="block text-5xl font-extrabold tracking-[0.25em] font-mono text-[#fdf3e3]">{room || gameCode}</span>
+                      {copied && (<span className="absolute -top-3 right-3 bg-emerald-500 text-white text-xs px-2 py-1 rounded-full shadow">Copiado!</span>)}
+                    </button>
+                    <button onClick={async () => { try { await navigator.clipboard.writeText(roomLink(room || gameCode)); trackEvent("compartilhar", { modo: "arena" }); setCopied(true); setTimeout(()=>setCopied(false),1500);} catch(e){} }} className="qv-btn qv-btn-tertiary qv-btn-sm">Copiar link de entrada</button>
+                  </div>
+
+                  <p className="qv-ed-eyebrow mt-8">Quem já entrou</p>
+                  <h3 className="qv-headline-sm mt-2 mb-2">Jogadores na sala <span className="qv-num text-white/60">({players.length})</span></h3>
+                  <ul className="border-b border-white/10">
+                    {players.map((p) => (
+                      <li key={p.id} className="qv-rank-row">
+                        <span className="font-medium inline-flex items-center gap-2">{p.team && <span className={`w-2.5 h-2.5 rounded-full ${TEAMS[p.team]?.dot || "bg-white/40"}`} />}{p.name}</span>
+                        <span className="qv-num font-extrabold">{p.points} pts</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  {isHost ? (
+                    <div className="mt-6">
+                      <p className="qv-ed-eyebrow">Anfitrião</p>
+                      <h3 className="qv-headline-sm mt-2 mb-4">Escolha o tema do quiz</h3>
+                      <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label="Filtrar temas por idade">
+                        {[
+                          { id: "todos", label: "Todos" },
+                          { id: "8-12", label: "8 a 12 anos" },
+                          { id: "10-14", label: "10 a 14 anos" },
+                          { id: "geral", label: "Geral" },
+                        ].map((f) => {
+                          const count = Object.values(QUIZZES).filter((q) => f.id === "todos" ? true : f.id === "geral" ? !q.age : q.age === f.id).length;
+                          return (
+                            <button
+                              key={f.id}
+                              type="button"
+                              aria-pressed={ageFilter === f.id}
+                              onClick={() => {
+                                setAgeFilter(f.id);
+                                if (selectedQuizKey) {
+                                  const selAge = QUIZZES[selectedQuizKey]?.age || "geral";
+                                  if (f.id !== "todos" && f.id !== selAge) setSelectedQuizKey(null);
+                                }
+                              }}
+                              className={`qv-chip ${ageFilter === f.id ? "qv-chip-on" : ""}`}
+                            >
+                              {f.label} <span className="opacity-75 font-normal">({count})</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {renderThemeSearch(arenaSearch, setArenaSearch, selectedQuizKey, () => setSelectedQuizKey(null), "busca-tema-arena")}
+                      {(() => {
+                        const visibleEntries = Object.entries(QUIZZES).filter(([key, q]) =>
+                          (ageFilter === "todos" ? true : ageFilter === "geral" ? !q.age : q.age === ageFilter)
+                          && themeMatchesSearch(key, q, arenaSearch));
+                        const groups = groupThemesByCategory(visibleEntries);
+                        if (groups.length === 0) return (
+                          <div className="qv-empty mb-4">
+                            <p className="qv-headline-sm">Nenhum quiz encontrado</p>
+                            <p className="mt-1 text-sm text-white/60">Confira o nome, a categoria ou o número — ou limpe a busca para ver todos os temas.</p>
+                            <button type="button" onClick={() => { setArenaSearch(""); setAgeFilter("todos"); }}
+                              className="qv-btn qv-btn-secondary qv-btn-sm mt-4">Limpar busca e filtro</button>
+                          </div>
+                        );
+                        return groups.map((group) => (
+                          <section key={group.label} className="mb-5" aria-label={`Categoria ${group.label}`}>
+                            <h4 className="mb-2 flex flex-wrap items-baseline gap-x-2 font-extrabold text-[#fdf3e3]">
+                              {group.label}
+                              <span className="text-sm font-semibold text-white/50">{group.items.length} {group.items.length === 1 ? "quiz" : "quizzes"}</span>
+                            </h4>
+                            <div className="border-b border-white/10">
+                        {group.items.map(([key, q]) => {
+                          const totalQ = normalizeQuizData(q).questions.length;
+                          const best = userBest[key] ?? 0;
+                          return (
+                            <React.Fragment key={key}>
+                            <button
+                              onClick={() => setSelectedQuizKey(key)}
+                              className={`qv-theme-row ${selectedQuizKey === key ? "qv-theme-row-on" : ""}`}
+                            >
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="font-semibold text-[#fdf3e3]"><span className="qv-badge mr-2 bg-black/40 text-[#f2c078] ring-1 ring-white/20 align-middle">{themeNumberLabel(key)}</span>{q.name}{q.age && <span className="qv-badge ml-2 align-middle border border-[#f2c078]/40 text-[#f2c078]">{q.age === "8-12" ? "8 a 12 anos" : "10 a 14 anos"}</span>}</div>
+                                <div className="text-xs opacity-75 flex items-center gap-3">
+                                  {user ? (
+                                    <span className="inline-flex items-center gap-1">
+                                      <span className="qv-record font-semibold">{best} pts</span>
+                                      <span>melhor</span>
+                                    </span>
+                                  ) : null}
+                                  <span>{totalQ} questões</span>
+                                </div>
+                              </div>
+                            </button>
+                            {selectedQuizKey === key && (
+                              <Button onClick={startGameHost} className="my-3 text-lg">Começar o jogo: {q.name}</Button>
+                            )}
+                            </React.Fragment>
+                          );
+                        })}
+                            </div>
+                          </section>
+                        ));
+                      })()}
+                      {!selectedQuizKey && (
+                        <p className="text-center text-sm text-white/60">Toque em um tema para selecionar — o botão de começar aparece logo abaixo dele.</p>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="qv-empty mt-6"><p className="qv-headline-sm">Aguardando o anfitrião</p><p className="mt-2 text-white/65">Quando ele escolher o tema e começar, a partida abre aqui para todo mundo.</p></div>
+                  )}
+                </Card>
+              )}
+
+              {screen === "game" && phase === "countdown" && (
+                <Card className="text-center py-10">
+                  <div className="flex flex-wrap justify-end gap-2 mb-2">{quitButton}{abandonButton}</div>
+                  <div className="qv-ed-eyebrow mb-4 justify-center">{quiz?.name} • Pergunta {qid + 1} de {total}</div>
+                  <div key={countdown} className="pop-anim qv-num text-8xl font-extrabold text-white">{countdown > 0 ? countdown : "Vai!"}</div>
+                  <div className="mt-4 text-white/75">Prepare-se — acertar rápido vale mais pontos.</div>
+                </Card>
+              )}
+
+              {screen === "game" && phase === "ranking" && (
+                <Card>
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="qv-ed-eyebrow">Placar</p>
+                      <h2 className="qv-headline-sm mt-2 mb-2">Ranking parcial</h2>
+                    </div>
+                    <div className="flex flex-wrap justify-end gap-2">{quitButton}{abandonButton}</div>
+                  </div>
+                  <p className="qv-num mb-4 text-sm text-white/75">Depois da pergunta {qid + 1} de {total}{current ? <> • resposta certa: <span className="text-emerald-300 font-semibold">{SHAPES[current.c]?.icon} {current.a[current.c]}</span></> : null}</p>
+                  {current?.why && <p className="qv-ed-row mb-6 py-4 leading-relaxed text-white/85">{current.why}</p>}
+                  {(players.some(p => p.team)) && (
+                    <div className="grid grid-cols-2 gap-3 mb-4">
+                      {["azul","verde"].map(t => (
+                        <div key={t} className="qv-ed-row py-4">
+                          <div className={`text-[13px] font-extrabold uppercase tracking-[.18em] ${TEAMS[t].text}`}>{TEAMS[t].label}</div>
+                          <div className="qv-num mt-1 text-3xl font-extrabold">{players.filter(p => p.team === t).reduce((acc,p)=>acc+p.points,0)} pts</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <ul className="border-b border-white/10">
+                    {players.slice().sort((a,b)=> b.points - a.points).map((p, i) => {
+                      const prev = prevPositions[p.id];
+                      const delta = prev ? prev - (i + 1) : 0;
+                      return (
+                        <li key={p.id} className="qv-rank-row">
+                          <div className="flex items-center gap-3">
+                            <span className="qv-rank-pos">{String(i + 1).padStart(2, "0")}</span>
+                            {p.team && <span className={`w-2.5 h-2.5 rounded-full ${TEAMS[p.team]?.dot}`} />}
+                            <span className="font-medium">{p.name}</span>
+                            {delta > 0 && <span className="text-emerald-300 text-sm font-bold">▲ {delta}</span>}
+                            {delta < 0 && <span className="text-rose-300 text-sm font-bold">▼ {Math.abs(delta)}</span>}
+                          </div>
+                          <span className="qv-num font-extrabold">{p.points} pts</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <div className="mt-6 text-center">
+                    {isHost ? (
+                      <Button onClick={nextFromRanking}>{qid + 1 >= total ? "Ver o pódio" : "Próxima pergunta"}</Button>
+                    ) : (
+                      <div className="text-sm text-white/75">Aguardando o anfitrião avançar…</div>
+                    )}
+                  </div>
+                </Card>
+              )}
+
+              {screen === "game" && phase !== "countdown" && phase !== "ranking" && (
+                <Card>
+                  <div className="flex items-start justify-between gap-3 mb-4">
+                    <div>
+                      <div className="text-[13px] font-extrabold uppercase tracking-[.18em] text-white/70">{quiz?.name}</div>
+                      <div className="qv-num mt-1 text-lg font-extrabold">Pergunta {qid + 1} de {total}</div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      {streak >= 2 && <div className="qv-num font-extrabold text-amber-300" aria-label={`Sequência de ${streak} acertos`}>Sequência x{streak}</div>}
+                      {quitButton}
+                      {abandonButton}
+                    </div>
+                  </div>
+
+                  {/* Barra de tempo */}
+                  <div className="mb-6">
+                    <div className="qv-timer" role="timer" aria-label={`Tempo restante: ${timeLeft} segundos`}>
+                      <div className={`qv-timer-fill ${timeLeft <= 5 ? "qv-timer-low" : ""}`} style={{ width: `${(timeLeft / 15) * 100}%` }} />
+                    </div>
+                    <p className={`qv-num mt-2 text-right text-sm font-bold ${timeLeft <= 5 ? "text-amber-300" : "text-white/60"}`}>{timeLeft}s</p>
+                  </div>
+
+                  <h2 className="qv-question mb-6">{current?.q || "Carregando pergunta..."}</h2>
+                  {current?.imageUrl && <img src={current.imageUrl} alt="Imagem da pergunta" className="mb-6 max-h-64 w-auto mx-auto rounded-xl border border-white/10" />}
+
+                  <div className="qv-alts grid grid-cols-1 md:grid-cols-2 gap-x-8">
+                    {current?.a?.map((alt, i) => {
+                      const isPicked = picked === i;
+                      const isCorrect = picked !== null && i === current.c;
+                      const shape = SHAPES[i % SHAPES.length];
+                      const base = "qv-alt";
+                      const state = picked === null ? ""
+                        : isCorrect ? "qv-alt-correct"
+                        : isPicked ? "qv-alt-wrong" : "qv-alt-dim";
+                      const motion = isCorrect ? "pop-anim" : isPicked && !isCorrect ? "shake-anim" : "";
+                      return (
+                        <button key={i} className={`${base} ${state} ${motion}`} onClick={() => chooseAnswer(i)} aria-label={`${shape.label}: ${alt}`}>
+                          <div className="flex items-center gap-3">
+                            <span className={`shrink-0 w-10 h-10 grid place-items-center rounded-md text-xl font-bold text-white ${shape.chip}`}>{shape.icon}</span>
+                            <span className="flex-1">{alt}</span>
+                            {picked !== null && (isCorrect || isPicked) && (<span className={`shrink-0 text-sm font-extrabold ${isCorrect ? "text-emerald-300" : "text-rose-300"}`}>{isCorrect ? "✓ Certa" : "✕ Sua resposta"}</span>)}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {/* Feedback com tempo de leitura: nada avança sozinho */}
+                  {picked !== null && current && (
+                    <div role="status" className={`qv-feedback mt-8 ${picked === current.c ? "qv-feedback-ok" : "qv-feedback-bad"}`}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="qv-headline-sm">
+                          {picked === -1 ? "O tempo acabou" : picked === current.c ? "✓ Você acertou!" : "✕ Não foi dessa vez."}
+                        </span>
+                        {lastGain !== null && (
+                          <span className={`qv-num text-2xl font-extrabold ${lastGain > 0 ? "text-emerald-300" : "text-white/50"}`}>
+                            {lastGain > 0 ? `+${lastGain} pts` : "+0 pts"}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-2 leading-relaxed text-white/85">
+                        Resposta certa: <strong className="text-emerald-300">{SHAPES[current.c]?.icon} {current.a[current.c]}</strong>
+                        {picked >= 0 && picked !== current.c && <> — você marcou <span className="text-rose-200">{SHAPES[picked]?.icon} {current.a[picked]}</span>.</>}
+                      </p>
+                      {current.why && <p className="mt-3 leading-relaxed text-white/75">{current.why}</p>}
+                      <p className="mt-3 text-sm text-white/60">Leia com calma — a próxima etapa só vem quando o anfitrião avançar.</p>
+                    </div>
+                  )}
+
+                  <div className="mt-6">
+                    <p className="qv-ed-eyebrow">Placar</p>
+                    <h3 className="qv-headline-sm mb-3 mt-2">Ranking ao vivo</h3>
+                    <ul className="border-b border-white/10">
+                      {players.slice().sort((a,b)=> b.points - a.points).map((p, i) => (
+                        <li key={p.id} className="qv-card-sm flex min-h-[48px] items-center justify-between px-4 py-3">
+                          <div className="flex items-center gap-3">
+                            <span className="qv-rank-pos">{String(i + 1).padStart(2, "0")}</span>
+                            {p.team && <span className={`w-2.5 h-2.5 rounded-full ${TEAMS[p.team]?.dot}`} />}
+                            <span className="font-medium">{p.name}</span>
+                          </div>
+                          <span className="qv-num text-sm font-semibold text-white/75">{p.points} pts</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="mt-6">
+                    <div className="relative w-full h-2 bg-white/10 rounded-full overflow-hidden">
+                      <div className="h-2 bg-cyan-300 rounded-full transition-all" style={{ width: `${pct}%` }} />
+                    </div>
+                    <div className="qv-meta qv-num mt-2">Progresso: {pct}% • acertar rápido vale até 1.000 pts + bônus de sequência</div>
+                  </div>
+
+                  <div className="mt-6 text-center">
+                    {isHost ? (
+                      <div className="space-y-2">
+                        <Button onClick={showRanking}>
+                          {answeredCount >= players.length && players.length > 0
+                            ? "Todos responderam — ver ranking parcial"
+                            : `Ver ranking parcial (${answeredCount} de ${players.length} responderam)`}
+                        </Button>
+                        <div className="qv-meta">Você controla o ritmo: avance só quando todo mundo tiver lido o feedback.</div>
+                      </div>
+                    ) : (
+                      <div className="text-sm text-white/60" aria-live="polite">
+                        {picked !== null ? "Aguardando o anfitrião avançar…" : "Responda tocando na alternativa."}
+                      </div>
+                    )}
+                  </div>
+                </Card>
+              )}
+
+              {screen === "end" && (
+                <>
+                  <Confetti count={100} />
+                  <Card className="text-center relative z-10">
+                    <div className="flex justify-end mb-2">{leaveButton}</div>
+                    <p className="qv-ed-eyebrow justify-center">Arena • resultado</p>
+                    <h1 className="qv-headline mt-3 mb-2">Fim de jogo!</h1>
+                    <h2 className="mb-6 text-xl text-white/75">
+                      O grande vencedor é <span className="qv-headline-sm">{players.slice().sort((a,b)=>b.points-a.points)[0]?.name || "—"}</span>
+                    </h2>
+                    {(players.some(p => p.team)) && (
+                      <div className="grid grid-cols-2 gap-3 max-w-md mx-auto mb-4">
+                        {["azul","verde"].map(t => (
+                          <div key={t} className="qv-ed-row py-4">
+                            <div className={`text-[13px] font-extrabold uppercase tracking-[.18em] ${TEAMS[t].text}`}>{TEAMS[t].label}</div>
+                            <div className="qv-num text-2xl font-extrabold">{players.filter(p => p.team === t).reduce((acc,p)=>acc+p.points,0)} pts</div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <p className="qv-ed-eyebrow mt-6 justify-center">Placar</p>
+                    <h3 className="qv-headline-sm mt-2 mb-2">Placar final</h3>
+                    <ul className="mx-auto max-w-md border-b border-white/10 text-left">
+                      {players.slice().sort((a,b)=> b.points - a.points).map((p, i) => (
+                        <li key={p.id + i} className="qv-rank-row">
+                          <span className="font-medium inline-flex items-center gap-3"><span className="qv-rank-pos">{String(i + 1).padStart(2, "0")}</span>{p.team && <span className={`w-2.5 h-2.5 rounded-full ${TEAMS[p.team]?.dot}`} />}{p.name}</span>
+                          <span className="qv-num font-extrabold">{p.points} pts</span>
+                        </li>
+                      ))}
+                    </ul>
+                   <div className="mt-6 grid gap-3 max-w-sm mx-auto">
+  {/* Botão chamativo de compartilhar */}
+  <button
+    onClick={shareResult}
+    className="qv-btn qv-btn-primary qv-btn-block"
+  >
+    Compartilhar meu resultado
+  </button>
+
+  {/* Voltar / Jogar de novo */}
+  <Button variant="secondary" onClick={resetUI}>Voltar à sala de espera</Button>
+  <button type="button" onClick={leaveRoom} className="qv-btn qv-btn-tertiary qv-btn-block text-rose-200">Sair da sala</button>
+
+  {/* Mini dica opcional */}
+  <div className="text-xs text-white/60 text-center">
+    Dica: compartilhar aumenta a disputa e traz novos jogadores para a sala!
+  </div>
+</div>
+
+                  </Card>
+                </>
+              )}
+            </div>
+
+            {/* 🎉 Popup de subida de nível: parabéns + compartilhar a conquista */}
+            {levelUpPopup && (() => {
+              const info = levelInfo(profile.xp, profile.levelFloor);
+              const jumped = levelUpPopup.level - levelUpPopup.fromLevel;
+              return (
+                <div className="fixed inset-0 flex items-end justify-center bg-black/70 p-3 backdrop-blur-sm sm:items-center sm:p-6" style={{ zIndex: 90 }}
+                  onClick={() => setLevelUpPopup(null)}>
+                  <div ref={levelUpDialogRef} tabIndex={-1}
+                    className="level-up-pop qv-modal relative w-full max-w-md overflow-hidden shadow-2xl outline-none"
+                    role="dialog" aria-modal="true" aria-labelledby="levelup-title" aria-describedby="levelup-desc"
+                    onClick={(e) => e.stopPropagation()}>
+                    <div className="relative h-36 overflow-hidden" aria-hidden="true">
+                      <img src="assets/hero-horizonte.svg" alt="" className="absolute inset-0 h-full w-full object-cover" />
+                      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#0b1020]" />
+                    </div>
+                    <button type="button" onClick={() => setLevelUpPopup(null)} aria-label="Fechar parabéns de nível"
+                      className="qv-close absolute right-3 top-3 backdrop-blur">✕</button>
+                    <div className="px-6 pb-6 pt-1 text-center">
+                      <p className="qv-ed-eyebrow justify-center">Novo nível alcançado</p>
+                      <h3 id="levelup-title" className="qv-headline mt-3">Parabéns!<br />Nível {levelUpPopup.level}</h3>
+                      <p id="levelup-desc" className="mx-auto mt-3 max-w-sm leading-relaxed text-white/85">
+                        {jumped > 1
+                          ? <>Você saltou do nível {levelUpPopup.fromLevel} direto para o <strong className="text-white">nível {levelUpPopup.level}</strong>. </>
+                          : <>Você saiu do nível {levelUpPopup.fromLevel} para o <strong className="text-white">nível {levelUpPopup.level}</strong>. </>}
+                        Faltam {info.toNext.toLocaleString("pt-BR")} XP para o nível {levelUpPopup.level + 1} — cada nível pede mais que o anterior.
+                      </p>
+                      <div className="mt-6 grid gap-2">
+                        <button type="button"
+                          onClick={() => { const lvl = levelUpPopup.level; setLevelUpPopup(null); shareLevel(lvl); }}
+                          className="qv-btn qv-btn-primary qv-btn-block">
+                          Compartilhar conquista
+                        </button>
+                        <button type="button" data-levelup-continue onClick={() => setLevelUpPopup(null)}
+                          className="qv-btn qv-btn-secondary qv-btn-block">
+                          Continuar jogando
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* ✅ Modal de confirmação próprio (desistir, abandonar, sair) */}
+            {confirmDialog && (
+              <div className="fixed inset-0 flex items-end justify-center bg-black/70 p-3 backdrop-blur-sm sm:items-center sm:p-6" style={{ zIndex: 80 }}
+                role="dialog" aria-modal="true" aria-label={confirmDialog.title}
+                onClick={() => setConfirmDialog(null)}>
+                <div className="qv-modal relative w-full max-w-md p-6 shadow-2xl"
+                  onClick={(e) => e.stopPropagation()}>
+                  <button type="button" onClick={() => setConfirmDialog(null)} aria-label="Fechar confirmação"
+                    className="qv-close absolute right-3 top-3">✕</button>
+                  <h3 className="qv-headline-sm pr-12">{confirmDialog.title}</h3>
+                  <p className="mt-3 leading-relaxed text-white/85">{confirmDialog.message}</p>
+                  <div className="mt-6 grid gap-2">
+                    <button type="button"
+                      onClick={() => { const fn = confirmDialog.onConfirm; setConfirmDialog(null); if (fn) fn(); }}
+                      className="qv-btn qv-btn-danger qv-btn-block">
+                      {confirmDialog.confirmLabel}
+                    </button>
+                    <button type="button" autoFocus onClick={() => setConfirmDialog(null)}
+                      className="qv-btn qv-btn-secondary qv-btn-block">
+                      {confirmDialog.cancelLabel}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      const root = ReactDOM.createRoot(document.getElementById('root'));
+      root.render(<App />);

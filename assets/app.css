@@ -1,0 +1,241 @@
+/* QuizVerso — estilos próprios (identidade Horizonte Calmo + editorial).
+   As utilidades do Tailwind ficam em assets/tailwind.css (gerado no
+   build a partir das classes usadas em src/app.jsx). */
+
+      * { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+      .pop-anim { animation: pop .35s ease-out; }
+      @keyframes pop { 0%{transform:scale(.96)} 50%{transform:scale(1.03)} 100%{transform:scale(1)} }
+      .shake-anim { animation: shake .3s ease-in-out; }
+      @keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-2px)} 40%{transform:translateX(2px)} 60%{transform:translateX(-2px)} 80%{transform:translateX(2px)} }
+      .confetti-piece { position:absolute; top:-10px; border-radius:1px; opacity:.9; animation: confettiFall linear infinite; }
+      @keyframes confettiFall { from{ transform: translateY(-10px) rotate(0deg); } to{ transform: translateY(110vh) rotate(360deg); } }
+    /* Tipografia e utilidades visuais para “cara de jogo” */
+body { font-family: 'Kanit', ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, 'Helvetica Neue', Arial; }
+.gradient-title {
+  background: linear-gradient(90deg, #a78bfa, #60a5fa, #22d3ee);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  text-shadow: 0 6px 28px rgba(99,102,241,.35);
+}
+.glass {
+  position: relative; background: rgba(11,16,32,.88);
+  border-radius: 24px; border: 1px solid rgba(255,255,255,.14);
+  box-shadow: 0 24px 60px rgba(2,6,23,.5);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+.btn-neo { background: linear-gradient(180deg,#7c3aed,#4f46e5); box-shadow: 0 8px 30px rgba(99,102,241,.45); }
+.btn-neo:hover { filter: brightness(1.05); }
+.btn-ghost { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18); }
+.input-ghost { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); }
+.bg-grid {
+  background-image:
+    radial-gradient(1200px 600px at 20% 0%, rgba(99,102,241,.25), rgba(0,0,0,0) 60%),
+    radial-gradient(1000px 500px at 100% 100%, rgba(236,72,153,.2), rgba(0,0,0,0) 55%),
+    linear-gradient(rgba(255,255,255,.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.06) 1px, transparent 1px);
+  background-size: auto, auto, 36px 36px, 36px 36px;
+  background-position: 0 0, 0 0, 0 0, 0 0;
+}
+/* Sem animação giratória: movimento só sutil e pontual (feedback/confete).
+   Quem prefere menos movimento no sistema também é respeitado. */
+@keyframes homeDemoFade { from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:none} }
+.home-demo-fade { animation: homeDemoFade .35s ease both; }
+.level-up-pop { animation: pop .35s ease-out; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  .pop-anim, .shake-anim, .confetti-piece, .home-demo-fade, .level-up-pop { animation: none !important; }
+  html { scroll-behavior: auto; }
+}
+button:focus-visible, input:focus-visible, a:focus-visible {
+  outline: 2px solid #67e8f9; outline-offset: 2px;
+}
+/* ===== Identidade visual QuizVerso — Horizonte Calmo (regra, 28/12/2026) =====
+   Azul-marinho quase preto, branco, roxo/ciano só como acento (degradê da
+   logo), constelação fina como assinatura, uma arte contida por página e
+   espaço negativo. Nada espalhafatoso, sem animação contínua. */
+:root { --qv-bg:#050814; --qv-surface:#0b1020; --qv-line:rgba(255,255,255,.10); }
+body { background: var(--qv-bg); }
+.qv-eyebrow { font-size:.72rem; font-weight:800; letter-spacing:.28em; text-transform:uppercase; color:#a5f3fc; }
+.qv-card { background:rgba(11,16,32,.88); border:1px solid var(--qv-line); border-radius:1.5rem;
+  box-shadow:0 30px 80px rgba(0,0,0,.55); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); }
+.qv-panel { background:rgba(255,255,255,.035); border:1px solid var(--qv-line); border-radius:1.25rem; }
+.qv-divider { display:flex; align-items:center; gap:1rem; padding:0 1.25rem; }
+@media (min-width:640px){ .qv-divider{ padding:0 2.5rem; } }
+@media (min-width:1024px){ .qv-divider{ padding:0 4rem; } }
+.qv-divider::before,.qv-divider::after{ content:""; height:1px; flex:1;
+  background:linear-gradient(90deg,transparent,rgba(165,243,252,.35),transparent); }
+.qv-mode-hero { position:relative; overflow:hidden; background:var(--qv-bg); }
+.qv-mode-hero img.qv-art { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.qv-mode-hero .qv-shade { position:absolute; inset:0;
+  background:linear-gradient(180deg,rgba(5,8,20,.55),rgba(5,8,20,.18) 45%,var(--qv-bg) 100%),
+             linear-gradient(90deg,rgba(5,8,20,.72),transparent 65%); }
+/* ===== Regra de Layout do QuizVerso (30/12/2026) =====
+   Tokens únicos para tirar a cara de jogo programado por IA:
+   espaçamento só da escala 4-64, margem lateral 16/24/32, tipografia
+   em escala fechada, botões em 3 níveis, raio consistente (12/20),
+   cor com função e feedback pontual. Aplicada na home e na tela de
+   pergunta; as próximas telas seguem os mesmos tokens. */
+:root { --qv-text-2:rgba(255,255,255,.75); --qv-text-3:rgba(255,255,255,.60);
+  --qv-accent:#67e8f9; --qv-ok:#34d399; --qv-bad:#fb7185; --qv-warn:#fbbf24; }
+.qv-eyebrow { font-size:.8125rem; letter-spacing:.18em; }
+.qv-h1 { font-size:2rem; line-height:1.1; font-weight:800; }
+@media (min-width:640px){ .qv-h1{ font-size:2.5rem; } }
+.qv-h2 { font-size:1.5rem; line-height:1.2; font-weight:800; }
+.qv-lead { font-size:1rem; line-height:1.55; color:var(--qv-text-2); }
+.qv-meta { font-size:.8125rem; color:var(--qv-text-3); }
+.qv-section { padding:3rem 1rem; }
+@media (min-width:640px){ .qv-section{ padding:3rem 1.5rem; } }
+@media (min-width:1024px){ .qv-section{ padding:3rem 2rem; } }
+.qv-btn { display:inline-flex; align-items:center; justify-content:center; gap:.5rem;
+  min-height:3rem; padding:.75rem 1.5rem; border-radius:.75rem; font-size:1rem;
+  font-weight:800; line-height:1.2; text-align:center; cursor:pointer;
+  transition:background-color .15s ease, border-color .15s ease, transform .1s ease; }
+.qv-btn:active { transform:scale(.98); }
+.qv-btn-primary { min-height:3.5rem; background:#fff; color:#050814; border:1px solid #fff; }
+.qv-btn-primary:hover { background:#cffafe; border-color:#cffafe; }
+.qv-btn-secondary { background:transparent; color:#fff; border:1px solid rgba(255,255,255,.35); }
+.qv-btn-secondary:hover { background:rgba(255,255,255,.10); }
+.qv-btn-tertiary { min-height:3rem; padding:.75rem 1rem; background:transparent; border:0;
+  color:var(--qv-text-2); font-weight:600; text-decoration:underline; text-underline-offset:4px; }
+.qv-btn-tertiary:hover { color:#fff; }
+.qv-btn-sm { min-height:3rem; padding:.75rem 1.25rem; font-size:.9375rem; }
+.qv-btn-block { display:flex; width:100%; }
+.qv-card-sm { border-radius:.75rem; border:1px solid var(--qv-line); background:rgba(255,255,255,.035); }
+.qv-card-lg { border-radius:1.25rem; border:1px solid var(--qv-line); background:rgba(255,255,255,.035); }
+.qv-badge { display:inline-flex; align-items:center; border-radius:.375rem; padding:.25rem .5rem;
+  font-size:.8125rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
+.qv-question { font-size:1.5rem; line-height:1.3; font-weight:800; }
+.qv-alt { display:block; width:100%; min-height:3.5rem; padding:1rem; border-radius:.75rem;
+  border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.04);
+  font-size:1rem; line-height:1.45; text-align:left; cursor:pointer;
+  transition:background-color .12s ease, border-color .12s ease, transform .1s ease; }
+.qv-alt:hover:not(:disabled) { background:rgba(255,255,255,.09); border-color:rgba(255,255,255,.32); }
+.qv-alt:active:not(:disabled) { transform:scale(.99); }
+.qv-alt:disabled { cursor:default; }
+.qv-alt-correct { background:rgba(52,211,153,.16); border-color:var(--qv-ok); }
+.qv-alt-wrong { background:rgba(251,113,133,.16); border-color:var(--qv-bad); }
+.qv-alt-dim { opacity:.55; }
+.qv-timer { height:.5rem; border-radius:999px; background:rgba(255,255,255,.12); overflow:hidden; }
+.qv-timer-fill { height:100%; border-radius:999px; background:var(--qv-accent);
+  transition:width 1s linear, background-color .2s ease; }
+.qv-timer-low { background:var(--qv-warn); }
+.qv-num { font-variant-numeric:tabular-nums; }
+
+/* ===== Direção editorial cinematográfica + calor acolhedor (30/12/2026) =====
+   Protótipo aprovado pelo Thiago a partir das referências de design:
+   opção 3 (editorial cinematográfico: capítulos numerados, linhas finas,
+   manchetes grandes, imagem contida, muito respiro, menos cards) com o
+   calor da opção 2 (livro de histórias: cachorros com presença, creme e
+   um acento quente pontual). Dentro do Horizonte Calmo e da Regra de
+   Layout; Desafios estilo Netflix intocável. */
+:root { --qv-warm:#f2c078; --qv-cream:#fdf3e3; }
+.qv-ed-eyebrow { display:flex; align-items:center; gap:.75rem; font-size:.8125rem;
+  font-weight:800; letter-spacing:.22em; text-transform:uppercase; color:var(--qv-warm); }
+.qv-ed-eyebrow::before { content:""; width:2rem; height:1px; background:var(--qv-warm); flex:none; }
+.qv-headline { font-size:2.5rem; line-height:1.02; font-weight:800; letter-spacing:-.01em; color:var(--qv-cream); }
+@media (min-width:640px){ .qv-headline{ font-size:3.5rem; } }
+.qv-headline-sm { font-size:2rem; line-height:1.08; font-weight:800; letter-spacing:-.01em; color:var(--qv-cream); }
+.qv-chapter-num { font-size:3.5rem; line-height:1; font-weight:800; font-variant-numeric:tabular-nums;
+  color:transparent; -webkit-text-stroke:1.5px rgba(242,192,120,.75); }
+@supports not (-webkit-text-stroke:1px black){ .qv-chapter-num{ color:rgba(242,192,120,.85); } }
+.qv-chapter { border-top:1px solid rgba(255,255,255,.14); }
+.qv-ed-row { border-top:1px solid rgba(255,255,255,.14); }
+.qv-question { font-size:1.75rem; line-height:1.2; letter-spacing:-.01em; color:var(--qv-cream); }
+@media (min-width:640px){ .qv-question{ font-size:2rem; } }
+.qv-alts { border-bottom:1px solid rgba(255,255,255,.14); }
+.qv-alt { min-height:4rem; padding:1rem .25rem; border:0; border-top:1px solid rgba(255,255,255,.14);
+  border-radius:0; background:transparent; font-size:1.0625rem; }
+.qv-alt:hover:not(:disabled) { background:rgba(255,255,255,.05); border-color:rgba(255,255,255,.14);
+  box-shadow:inset 3px 0 0 var(--qv-warm); }
+.qv-alt-correct { background:rgba(52,211,153,.14); border-color:rgba(255,255,255,.14);
+  box-shadow:inset 3px 0 0 var(--qv-ok); }
+.qv-alt-wrong { background:rgba(251,113,133,.14); border-color:rgba(255,255,255,.14);
+  box-shadow:inset 3px 0 0 var(--qv-bad); }
+.qv-alt.qv-alt-correct:hover { background:rgba(52,211,153,.14); box-shadow:inset 3px 0 0 var(--qv-ok); }
+.qv-alt.qv-alt-wrong:hover { background:rgba(251,113,133,.14); box-shadow:inset 3px 0 0 var(--qv-bad); }
+.qv-timer { height:.25rem; }
+.qv-feedback { border-top:2px solid rgba(255,255,255,.25); padding:1.5rem 0 0; }
+.qv-feedback-ok { border-top-color:var(--qv-ok); }
+.qv-feedback-bad { border-top-color:var(--qv-bad); }
+.qv-rank-row { display:flex; min-height:3rem; align-items:center; justify-content:space-between;
+  gap:1rem; padding:.75rem .25rem; border-top:1px solid rgba(255,255,255,.14); }
+.qv-rank-pos { width:2rem; flex:none; font-weight:800; font-variant-numeric:tabular-nums; color:var(--qv-warm); }
+
+/* ===== Identidade editorial em todas as páginas (30/12/2026) =====
+   A direção aprovada no protótipo (editorial cinematográfico + calor
+   acolhedor) aplicada às páginas restantes: Arena (entrada, sala de
+   espera, pódio), Treino e Maratona (entrada e fim de partida),
+   jornada (missões, conquistas, álbum), Novidades (feed e matéria),
+   modal do tema, confirmações, avisos e estados vazios/erro.
+   Só classes novas ou de uso exclusivo dessas telas: nenhuma regra
+   usada pela vitrine de Desafios foi alterada. */
+.qv-ed-label { display:block; font-size:.8125rem; font-weight:800;
+  letter-spacing:.18em; text-transform:uppercase; color:var(--qv-warm); }
+.qv-chip { display:inline-flex; align-items:center; justify-content:center; gap:.5rem;
+  min-height:3rem; padding:.75rem 1rem; border-radius:999px;
+  border:1px solid rgba(255,255,255,.22); background:transparent;
+  color:rgba(255,255,255,.85); font-size:.9375rem; font-weight:700; cursor:pointer;
+  transition:background-color .15s ease, border-color .15s ease, transform .1s ease; }
+.qv-chip:hover { background:rgba(255,255,255,.08); }
+.qv-chip:active { transform:scale(.98); }
+.qv-chip-on { background:var(--qv-cream); border-color:var(--qv-cream); color:#050814; }
+.qv-chip-on:hover { background:#fff; }
+.input-ghost { background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.16);
+  min-height:3.5rem; }
+.input-ghost:focus { border-color:var(--qv-warm); outline:none;
+  box-shadow:0 0 0 3px rgba(242,192,120,.25); }
+.qv-alert { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  gap:.75rem; border-left:3px solid var(--qv-warm); border-radius:0 .75rem .75rem 0;
+  background:rgba(242,192,120,.08); padding:1rem; color:#fdf3e3; }
+.qv-alert-bad { border-left-color:var(--qv-bad); background:rgba(251,113,133,.10); color:#ffe4e6; }
+.qv-alert-info { border-left-color:var(--qv-accent); background:rgba(103,232,249,.08); color:#ecfeff; }
+.qv-progress { height:.25rem; border-radius:999px; background:rgba(255,255,255,.12); overflow:hidden; }
+.qv-progress-fill { height:100%; border-radius:999px; background:var(--qv-warm); }
+.qv-stat-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:0 1.5rem; }
+@media (min-width:640px){ .qv-stat-grid{ grid-template-columns:repeat(4,1fr); } }
+.qv-stat { border-top:1px solid rgba(255,255,255,.14); padding:1rem .25rem; text-align:left; }
+.qv-stat strong { display:block; font-size:1.5rem; line-height:1.15; font-weight:800;
+  color:var(--qv-cream); font-variant-numeric:tabular-nums; }
+.qv-stat span { display:block; margin-top:.25rem; font-size:.8125rem; font-weight:700;
+  color:var(--qv-text-3); }
+.qv-row { border-top:1px solid rgba(255,255,255,.14); padding:1.25rem .25rem; }
+.qv-xp-badge { display:inline-flex; align-items:center; border:1px solid rgba(242,192,120,.55);
+  border-radius:999px; padding:.375rem .75rem; font-size:.8125rem; font-weight:800;
+  color:var(--qv-warm); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.qv-achieve { border:1px solid rgba(255,255,255,.12); border-radius:1rem; padding:1rem;
+  background:rgba(255,255,255,.03); }
+.qv-achieve-got { border-color:rgba(242,192,120,.45); box-shadow:inset 3px 0 0 var(--qv-warm); }
+.qv-achieve-legendary { border-color:rgba(196,181,253,.45); }
+.qv-achieve-legendary.qv-achieve-got { box-shadow:inset 3px 0 0 #c4b5fd; }
+.qv-album-row { display:flex; width:100%; min-height:3.5rem; align-items:center;
+  justify-content:space-between; gap:1rem; border-top:1px solid rgba(255,255,255,.12);
+  padding:.75rem .25rem; text-align:left; cursor:pointer;
+  transition:background-color .12s ease; }
+.qv-album-row:hover { background:rgba(255,255,255,.05); }
+.qv-theme-row { display:block; width:100%; min-height:3.5rem; text-align:left;
+  border-top:1px solid rgba(255,255,255,.12); padding:1rem .25rem; cursor:pointer;
+  transition:background-color .12s ease; }
+.qv-theme-row:hover { background:rgba(255,255,255,.05); }
+.qv-theme-row-on { background:rgba(242,192,120,.10); box-shadow:inset 3px 0 0 var(--qv-warm); }
+.qv-modal { background:#0b1020; border:1px solid rgba(255,255,255,.14);
+  border-radius:1.25rem; color:#fff; }
+.qv-close { display:grid; place-items:center; width:3rem; height:3rem; border-radius:999px;
+  background:rgba(0,0,0,.45); color:#fff; font-size:1.125rem; font-weight:800;
+  border:1px solid rgba(255,255,255,.25); cursor:pointer; transition:background-color .15s ease; }
+.qv-close:hover { background:rgba(0,0,0,.65); }
+.qv-btn-danger { background:#be123c; border:1px solid #be123c; color:#fff; }
+.qv-btn-danger:hover { background:#e11d48; border-color:#e11d48; }
+.qv-news-card { border-top:2px solid rgba(255,255,255,.20); padding-top:1.5rem; }
+.qv-points { font-size:2.75rem; line-height:1.05; font-weight:800; color:var(--qv-cream);
+  font-variant-numeric:tabular-nums; }
+.qv-record { color:var(--qv-warm); font-weight:800; }
+.qv-step-num { font-size:1.75rem; line-height:1; font-weight:800;
+  font-variant-numeric:tabular-nums; color:transparent;
+  -webkit-text-stroke:1.5px rgba(242,192,120,.75); }
+@supports not (-webkit-text-stroke:1px black){ .qv-step-num{ color:rgba(242,192,120,.85); } }
+.qv-board-cell { min-height:2.75rem; border:1px solid rgba(255,255,255,.10);
+  border-radius:.5rem; padding:.25rem; text-align:center; background:rgba(255,255,255,.03); }
+.qv-board-goal { border-color:rgba(242,192,120,.60); background:rgba(242,192,120,.12); }
+.qv-empty { border-top:1px solid rgba(255,255,255,.14); padding:2rem .25rem; text-align:center; }
+/* Confete de fim de partida: uma queda só, sem loop contínuo
+   (Regra de Layout: nada de animação contínua). */
+.confetti-piece { animation-iteration-count:1; animation-fill-mode:forwards; }

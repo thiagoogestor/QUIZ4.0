@@ -347,3 +347,51 @@ Aprovação do Thiago a partir das 5 direções visuais pesquisadas em referênc
 - **Regra de Layout conferida** (checklist): uma ação principal por tela, espaçamento da escala, cor com função e segundo sinal além da cor (forma + símbolo + texto), contraste calculado, toque generoso, emoji fora de botão e contido, nada da lista "cara de IA", movimento só pontual respeitando `prefers-reduced-motion`.
 - **Validação**: JSX transformado com Babel Standalone real sem erro, catálogo idêntico ao anterior (69 temas/1.380 perguntas, 20 por tema), `CHALLENGES` segue vazio, segmento da vitrine de Desafios idêntico, marcadores de fluxo (entrar, responder, ler feedback, avançar) conferidos. Sem conferência visual em aparelho real nesta leva — o protótipo pede o olho do Thiago no celular.
 - **Se aprovar, aplicar no restante**: páginas de modo (Arena/Treino/Maratona), sala de espera, jornada, aba Novidades, pódio/fim de partida e modal do tema, nos mesmos tokens editoriais.
+
+## Identidade editorial em todas as páginas + fim do arquivo único (30/12/2026)
+
+Aprovação do Thiago para aplicar a direção editorial cinematográfica com calor acolhedor (protótipo da seção anterior) em **todas as páginas restantes** e, na mesma leva, **sair do arquivo único** (passo 4 da Bancada Mestra): o celular não compila mais JSX nem gera o CSS do Tailwind a cada abertura. Só evolução visual e de estrutura: nenhuma regra de jogo, pontuação (500–1.000 + bônus de sequência), missão/XP/curva de nível, conquista, fluxo funcional ou texto de regra mudou. A vitrine de Desafios estilo Netflix segue intocada (segmento conferido idêntico byte a byte, sha256 `b3e01218…`). **PWA instalável continua guardado para depois**, por decisão do Thiago: nenhum manifesto ou service worker entrou nesta leva.
+
+### O que mudou em cada página
+
+- **Arena (criar/entrar em sala)**: hero de modo com abertura quente e manchete em creme; rótulos editoriais, campo de código em creme, times como chips de 48px, Google como ação secundária (a principal é criar/entrar), erro como aviso com filete, alternar criar/entrar como ação terciária.
+- **Sala de espera**: abertura "Arena" + manchete, código da sala grande em creme entre linhas tracejadas quentes, jogadores como placar de jornal, temas em linhas finas (selecionado com filete quente, como nas alternativas), filtro por idade em chips sem emoji, estado vazio da busca editorial e espera do convidado como estado desenhado ("Aguardando o anfitrião").
+- **Treino e Maratona (entrada)**: heros editoriais; busca sem emoji e limpar com toque de 48px; seleção de tema/categoria com anel quente e recorde em tom quente; Maratona em capítulos numerados (01 Jogadores, 02 Tempo, 03 Categoria), chips de tempo sem emoji e remover jogador com 48px.
+- **Fim de partida (Treino, Maratona e pódio da Arena)**: abertura de resultado, manchete em creme (vencedor da Maratona como manchete), pontos grandes tabulares em creme (sai o degradê no número), recorde em tom quente, placar final numerado 01/02/03 em vez de medalhas, compartilhar primário, voltar secundário, sair terciário. Confete agora cai **uma vez só**, sem loop contínuo.
+- **Jornada**: nível como manchete sobre a arte, progresso em linha fina quente, estatísticas em linhas editoriais (partidas, álbum, conquistas, sequência), missões como linhas de jornal com selo de XP quente e resgate primário, conquistas em cards editoriais (acesa com filete quente; lendária com selo e filete violeta), álbum em linhas com recorde à direita e filtro em chips.
+- **Novidades (feed e matéria)**: jornal editorial — masthead com abertura quente e manchete em creme, matérias separadas por linha forte com capa larga de canto discreto, categoria em tom quente, manchete em creme, botão de destino primário e "Ler matéria" secundário (sem caixa alta), matéria com manchete grande e relacionadas no mesmo padrão. O formato Fortnite adaptado (feed, capa, tempo relativo, destino) foi mantido.
+- **Modal do tema, confirmações e popup de nível**: painel editorial de canto 20px, manchete em creme, fechar de 48px, estatísticas em linhas, confirmar destrutivo em vermelho com contraste conferido (6,29:1), cancelar secundário; popup de nível com abertura quente e compartilhar primário, sem emoji em título/botão.
+- **Avisos e estados**: sala encerrada, anfitrião desconectou, desistência, aviso de jornada, reconectando após atualizar e buscas vazias no mesmo sistema de aviso editorial (filete na cor do estado), botões de 48px e emoji fora de botão.
+- **Correção de brinde**: duas classes de opacidade inválidas (`/72` e `/92`) que o Tailwind nunca gerou — nem no CDN — viraram `/70` e `/90`; o véu dos cards de tema e o fundo dos cabeçalhos fixos agora aparecem como desenhado.
+
+### Nova estrutura de arquivos (como editar e publicar daqui em diante)
+
+O jogo publicado continua sendo HTML/CSS/JS estático no GitHub Pages, na mesma URL e com o mesmo link `?sala=CÓDIGO`, mesmo Firebase/regras, mesmo GA4 e mesmos recordes/jornada. O que mudou é a organização:
+
+| Arquivo | O que é | Quem baixa |
+|---|---|---|
+| `index.html` (3,8 KB) | Página enxuta: metadados, GA4, fontes e as referências aos arquivos abaixo | Jogador |
+| `assets/data-quizzes.js` (330,6 KB) | Catálogo: 69 temas/1.380 perguntas (`const QUIZZES`), conteúdo idêntico ao anterior | Jogador |
+| `assets/app.js` (196,9 KB) | App **já compilado e minificado** a partir da fonte | Jogador |
+| `assets/tailwind.css` (40,7 KB) | Utilidades do Tailwind geradas no build, só as usadas | Jogador |
+| `assets/app.css` (17,0 KB) | Identidade própria (Horizonte Calmo + editorial) | Jogador |
+| `assets/*.svg` | Artes existentes, sem alteração | Jogador |
+| `src/app.jsx` | **Fonte do app** (JSX) — é aqui que se edita o jogo | Só quem desenvolve |
+| `src/tailwind-input.css`, `tools/build.mjs`, `tools/tailwind.config.cjs`, `package.json` | Build local | Só quem desenvolve |
+
+Antes, cada abertura baixava o `index.html` de 653,9 KB **mais** o Babel Standalone (~2,9 MB) e o compilador do Tailwind via CDN, e o aparelho compilava o JSX e gerava o CSS na hora. Agora baixa ~589 KB próprios no total (antes ~654 KB só do HTML, sem contar os compiladores) e **não compila nada**: abre direto. Com a compressão do GitHub Pages, são ~151 KB próprios na rede (índice 1,5 + Tailwind 7,4 + app.css 4,7 + dados 88,0 + app 49,6 KB), contra ~165 KB só do HTML antigo — e sem os compiladores.
+
+**Para editar daqui em diante:**
+
+1. Perguntas/temas: editar `assets/data-quizzes.js` (não renomear as chaves dos temas: recordes, álbum e salas usam a chave como identidade). Não exige build, mas rode o build mesmo assim para atualizar o selo de versão.
+2. Jogo/telas: editar `src/app.jsx`. Estilos próprios: `assets/app.css`. **Nunca editar `assets/app.js` nem `assets/tailwind.css` na mão** — são gerados.
+3. Rodar `npm install` (uma vez) e `npm run build`: compila o JSX com Babel, minifica, gera o Tailwind estático e carimba o selo de versão (`?v=…`) no `index.html`, para o navegador não misturar arquivo velho com novo.
+4. Conferir o jogo localmente e publicar `index.html` + `assets/` + `src/` **da mesma leva**, num commit íntegro. Nunca publicar estado intermediário quebrado.
+
+### Validação desta leva
+
+- Catálogo idêntico em conteúdo ao anterior (comparação profunda): 69 temas, 1.380 perguntas, 20 por tema, 280 com explicação; `CHALLENGES` segue vazio; segmento da vitrine de Desafios idêntico byte a byte (20.073 bytes, mesmo sha256).
+- JSX compilado com Babel Standalone 7.26.4 (mesma versão que o CDN servia) sem erro; `assets/app.js` e `assets/data-quizzes.js` analisados sem erro de sintaxe; 563 classes conferidas e nenhuma sem CSS gerado; contraste calculado dos pares principais (creme 18,17:1, quente 11,97:1, branco 75% 11,12:1, metadado 60% 7,29:1, perigo 6,29:1).
+- Simulação funcional do app compilado em dois "aparelhos" (jsdom + Firebase falso em memória): home, criar sala, código inválido com erro, convidado pelo link `?sala=`, espera, tema, contagem, 20 perguntas com acerto/erro, feedback com leitura, ranking parcial, pódio, compartilhar, voltar à espera e sair; Treino completo (resultado, jogar de novo, abandonar com confirmação, timeout), Maratona sem tempo (avanço de 2 casas, passar o aparelho, encerrar com confirmação, vencedor, jogar de novo), jornada (missão resgatada, Primeiro Treino aceso, 6 lendárias, álbum), popup de subida de nível, Novidades (feed → matéria → destino), Desafios em breve, modal do tema (abre e fecha no Esc), estado logado com Google e refresh restaurando a mesma sala.
+- Funções reais simuladas: pontuação (1.000 instantâneo, 500 no limite, bônus de sequência travado em +250), curva de nível (150/250/350 XP, piso sem descer), 5 missões todas solo, resgate uma única vez, conquista legada acendendo pelo progresso sem carimbo, lendárias só no limite, fusão de perfis sem perder progresso e bolo da Maratona por categoria.
+- **Não testado em aparelho real, 2 dispositivos reais nem login Google real** — a simulação usa Firebase falso. Roteiro desse teste: (1) abrir o jogo no celular e conferir a home e uma página de modo; (2) criar sala num aparelho, entrar pelo QR/código em outro, jogar 2–3 perguntas conferindo feedback, ranking e pódio; (3) atualizar a página no meio da partida e confirmar que volta para a mesma sala; (4) entrar com Google, concluir um Treino e conferir recorde/jornada; (5) abrir Novidades e tocar num destino.
