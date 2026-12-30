@@ -300,3 +300,12 @@ Na mesma leva, desenho aprovado pelo Thiago: **camada de conquistas lendárias**
 - 💎 **Perfeição absoluta** — 3 partidas perfeitas seguidas, sem errar nenhuma pergunta (conta Treino, Desafio e Arena de tema único; Maratona não entra nem quebra a sequência).
 
 Entrou também a conquista normal ✨ **Partida perfeita** (acertar todas as perguntas de uma partida), que alimenta o caminho até a lendária de perfeição. O card compartilhável de conquista lendária sai com o selo "Conquista lendária desbloqueada". Contagens intactas: 69 temas/1.380 perguntas.
+
+## Popup de subida de nível (30/12/2026)
+
+Pedido do Thiago: ao passar de nível, um popup aparece parabenizando e oferecendo compartilhar a conquista. Implementado na identidade Horizonte Calmo — arte do horizonte com os cachorros no topo do card, azul-marinho, selo "Novo nível alcançado", título "🎉 Parabéns! Nível X", quanto falta de XP para o próximo nível e dois botões: **🔗 Compartilhar conquista** (o mesmo card vertical 1080×1350 gerado no aparelho, com texto envolvente e link oficial) e **Continuar jogando**, além do X de fechar.
+
+- **Quando aparece**: uma vez por subida de nível, só no momento natural de fim de partida (Arena, Treino, Maratona ou Desafio) ou de resgate de missão — nunca no meio de uma partida em andamento. Como o popup nasce do evento de XP e não fica salvo, recarregar a página não repete o parabéns. Se o jogador subir mais de um nível de uma vez, o popup mostra o nível final ("saltou do nível A direto para o nível B").
+- **Acessível**: `role="dialog"` com `aria-modal`, título e descrição ligados, foco entra no botão Continuar jogando ao abrir e volta para onde estava ao fechar, Tab preso nos botões do popup, Esc fecha e tocar fora fecha.
+- **Movimento**: só a entrada pontual do card, desligada com `prefers-reduced-motion`; nada de animação contínua girando.
+- A faixa de aviso da jornada continua mostrando o XP ganho (e o compartilhar da conquista desbloqueada, se alguma também abriu na mesma partida); o compartilhar do nível mora no popup. Evento `subiu_nivel` no GA4 só com o nível alcançado, sem dado pessoal. Contagens intactas: 69 temas/1.380 perguntas.

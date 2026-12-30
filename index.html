@@ -72,9 +72,10 @@ body { font-family: 'Kanit', ui-sans-serif, system-ui, -apple-system, Segoe UI, 
    Quem prefere menos movimento no sistema também é respeitado. */
 @keyframes homeDemoFade { from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:none} }
 .home-demo-fade { animation: homeDemoFade .35s ease both; }
+.level-up-pop { animation: pop .35s ease-out; }
 html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) {
-  .pop-anim, .shake-anim, .confetti-piece, .home-demo-fade { animation: none !important; }
+  .pop-anim, .shake-anim, .confetti-piece, .home-demo-fade, .level-up-pop { animation: none !important; }
   html { scroll-behavior: auto; }
 }
 button:focus-visible, input:focus-visible, a:focus-visible {
@@ -4999,6 +5000,9 @@ const playSound = (type) => {
         const [profile, setProfile] = useState(() => normalizeProfile(loadLocalJSON(PROFILE_KEY, null))); // 🌱 jornada do jogador
         const [profileNotice, setProfileNotice] = useState("");
         const [profileShare, setProfileShare] = useState(null); // { kind: "nivel", level } | { kind: "conquista", achievement }
+        const [levelUpPopup, setLevelUpPopup] = useState(null); // { level, fromLevel } — popup de parabéns ao subir de nível (30/12/2026)
+        const levelUpDialogRef = useRef(null);
+        const levelUpReturnFocusRef = useRef(null);
         const [albumFilter, setAlbumFilter] = useState("todos"); // todos | jogados | faltam
         const profileRef = useRef(profile);
         useEffect(() => { profileRef.current = profile; }, [profile]);
@@ -5097,6 +5101,34 @@ const playSound = (type) => {
           window.addEventListener("keydown", onKey);
           return () => window.removeEventListener("keydown", onKey);
         }, [confirmDialog]);
+        // 🎉 Popup de subida de nível (30/12/2026): foco entra no popup ao
+        // abrir e volta para onde estava ao fechar; Esc fecha e o Tab fica
+        // preso nos botões do popup enquanto ele estiver aberto.
+        useEffect(() => {
+          if (!levelUpPopup) return;
+          const dialog = levelUpDialogRef.current;
+          if (document.activeElement && !(dialog && dialog.contains(document.activeElement))) {
+            levelUpReturnFocusRef.current = document.activeElement;
+          }
+          const continueBtn = dialog ? dialog.querySelector("[data-levelup-continue]") : null;
+          if (continueBtn) continueBtn.focus();
+          else if (dialog) dialog.focus();
+          const onKey = (e) => {
+            if (e.key === "Escape") { setLevelUpPopup(null); return; }
+            if (e.key !== "Tab" || !dialog) return;
+            const focusables = Array.from(dialog.querySelectorAll("button:not([disabled])"));
+            if (!focusables.length) return;
+            const first = focusables[0], last = focusables[focusables.length - 1];
+            if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+          };
+          window.addEventListener("keydown", onKey);
+          return () => {
+            window.removeEventListener("keydown", onKey);
+            const back = levelUpReturnFocusRef.current;
+            if (back && document.contains(back) && typeof back.focus === "function") back.focus();
+          };
+        }, [levelUpPopup]);
 
         // 💾 Lembra nome e time entre visitas
         useEffect(() => {
@@ -6296,6 +6328,16 @@ async function shareResult() {
             filename: "quizverso-nivel-" + level + ".png",
           });
         }
+        // 🎉 Popup de parabéns ao subir de nível (30/12/2026, pedido do
+        // Thiago): aparece uma vez por subida, só no momento natural de fim
+        // de partida ou resgate de missão — nunca no meio da partida e sem
+        // repetir ao recarregar, porque só nasce deste evento de XP. Se
+        // subir mais de um nível de uma vez, mostra o nível final.
+        function announceLevelUp(before, after) {
+          if (after <= before) return;
+          setLevelUpPopup({ level: after, fromLevel: before });
+          trackEvent("subiu_nivel", { nivel: after });
+        }
         // 🌱 Registra a partida concluída na jornada: XP, missões, conquistas,
         // álbum e sequência. Só é chamado no fim de partida, uma vez por partida.
         function registerProgress(match) {
@@ -6311,7 +6353,10 @@ async function shareResult() {
             });
             if (after > before) {
               bits.push(`🎉 Nível ${after}!`);
-              setProfileShare({ kind: "nivel", level: after });
+              announceLevelUp(before, after);
+              // O compartilhar do nível mora no popup; a faixa guarda o da
+              // conquista, se alguma também desbloqueou nesta partida.
+              setProfileShare(result.unlocked.length ? { kind: "conquista", achievement: result.unlocked[0] } : null);
             } else if (result.unlocked.length) {
               setProfileShare({ kind: "conquista", achievement: result.unlocked[0] });
             } else {
@@ -6328,7 +6373,8 @@ async function shareResult() {
           trackEvent("missao_concluida", { missao: mission.id, periodo: mission.period });
           const after = levelInfo(result.profile.xp, result.profile.levelFloor).level;
           if (after > before) {
-            setProfileShare({ kind: "nivel", level: after });
+            announceLevelUp(before, after);
+            setProfileShare(null);
             setProfileNotice(`Missão resgatada: +${result.xpGain} XP • 🎉 Nível ${after}!`);
           } else {
             setProfileShare(null);
@@ -8442,6 +8488,49 @@ async function shareResult() {
                 </>
               )}
             </div>
+
+            {/* 🎉 Popup de subida de nível: parabéns + compartilhar a conquista */}
+            {levelUpPopup && (() => {
+              const info = levelInfo(profile.xp, profile.levelFloor);
+              const jumped = levelUpPopup.level - levelUpPopup.fromLevel;
+              return (
+                <div className="fixed inset-0 flex items-end justify-center bg-black/70 p-3 backdrop-blur-sm sm:items-center sm:p-6" style={{ zIndex: 90 }}
+                  onClick={() => setLevelUpPopup(null)}>
+                  <div ref={levelUpDialogRef} tabIndex={-1}
+                    className="level-up-pop relative w-full max-w-md overflow-hidden rounded-3xl bg-[#0b1020] text-white shadow-2xl ring-1 ring-cyan-300/25 outline-none"
+                    role="dialog" aria-modal="true" aria-labelledby="levelup-title" aria-describedby="levelup-desc"
+                    onClick={(e) => e.stopPropagation()}>
+                    <div className="relative h-36 overflow-hidden" aria-hidden="true">
+                      <img src="assets/hero-horizonte.svg" alt="" className="absolute inset-0 h-full w-full object-cover" />
+                      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#0b1020]" />
+                    </div>
+                    <button type="button" onClick={() => setLevelUpPopup(null)} aria-label="Fechar parabéns de nível"
+                      className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full bg-black/45 text-lg font-extrabold text-white ring-1 ring-white/25 backdrop-blur transition hover:bg-black/65 active:scale-[.97]">✕</button>
+                    <div className="px-6 pb-6 pt-1 text-center">
+                      <p className="qv-eyebrow">Novo nível alcançado</p>
+                      <h3 id="levelup-title" className="mt-2 text-4xl font-extrabold leading-tight">🎉 Parabéns!<br />Nível {levelUpPopup.level}</h3>
+                      <p id="levelup-desc" className="mx-auto mt-3 max-w-sm leading-relaxed text-white/85">
+                        {jumped > 1
+                          ? <>Você saltou do nível {levelUpPopup.fromLevel} direto para o <strong className="text-white">nível {levelUpPopup.level}</strong>. </>
+                          : <>Você saiu do nível {levelUpPopup.fromLevel} para o <strong className="text-white">nível {levelUpPopup.level}</strong>. </>}
+                        Faltam {info.toNext.toLocaleString("pt-BR")} XP para o nível {levelUpPopup.level + 1} — cada nível pede mais que o anterior.
+                      </p>
+                      <div className="mt-6 grid gap-2">
+                        <button type="button"
+                          onClick={() => { const lvl = levelUpPopup.level; setLevelUpPopup(null); shareLevel(lvl); }}
+                          className="w-full rounded-full bg-emerald-400 px-6 py-3.5 text-base font-extrabold text-slate-900 shadow-lg transition hover:bg-emerald-300 active:scale-[.98]">
+                          🔗 Compartilhar conquista
+                        </button>
+                        <button type="button" data-levelup-continue onClick={() => setLevelUpPopup(null)}
+                          className="w-full rounded-full border border-white/25 bg-white/10 px-6 py-3.5 text-base font-bold text-white transition hover:bg-white/20 active:scale-[.98]">
+                          Continuar jogando
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* ✅ Modal de confirmação próprio (desistir, abandonar, sair) */}
             {confirmDialog && (
