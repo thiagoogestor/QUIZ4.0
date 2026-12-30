@@ -152,6 +152,46 @@ body { background: var(--qv-bg); }
   transition:width 1s linear, background-color .2s ease; }
 .qv-timer-low { background:var(--qv-warn); }
 .qv-num { font-variant-numeric:tabular-nums; }
+
+/* ===== Direção editorial cinematográfica + calor acolhedor (30/12/2026) =====
+   Protótipo aprovado pelo Thiago a partir das referências de design:
+   opção 3 (editorial cinematográfico: capítulos numerados, linhas finas,
+   manchetes grandes, imagem contida, muito respiro, menos cards) com o
+   calor da opção 2 (livro de histórias: cachorros com presença, creme e
+   um acento quente pontual). Dentro do Horizonte Calmo e da Regra de
+   Layout; Desafios estilo Netflix intocável. */
+:root { --qv-warm:#f2c078; --qv-cream:#fdf3e3; }
+.qv-ed-eyebrow { display:flex; align-items:center; gap:.75rem; font-size:.8125rem;
+  font-weight:800; letter-spacing:.22em; text-transform:uppercase; color:var(--qv-warm); }
+.qv-ed-eyebrow::before { content:""; width:2rem; height:1px; background:var(--qv-warm); flex:none; }
+.qv-headline { font-size:2.5rem; line-height:1.02; font-weight:800; letter-spacing:-.01em; color:var(--qv-cream); }
+@media (min-width:640px){ .qv-headline{ font-size:3.5rem; } }
+.qv-headline-sm { font-size:2rem; line-height:1.08; font-weight:800; letter-spacing:-.01em; color:var(--qv-cream); }
+.qv-chapter-num { font-size:3.5rem; line-height:1; font-weight:800; font-variant-numeric:tabular-nums;
+  color:transparent; -webkit-text-stroke:1.5px rgba(242,192,120,.75); }
+@supports not (-webkit-text-stroke:1px black){ .qv-chapter-num{ color:rgba(242,192,120,.85); } }
+.qv-chapter { border-top:1px solid rgba(255,255,255,.14); }
+.qv-ed-row { border-top:1px solid rgba(255,255,255,.14); }
+.qv-question { font-size:1.75rem; line-height:1.2; letter-spacing:-.01em; color:var(--qv-cream); }
+@media (min-width:640px){ .qv-question{ font-size:2rem; } }
+.qv-alts { border-bottom:1px solid rgba(255,255,255,.14); }
+.qv-alt { min-height:4rem; padding:1rem .25rem; border:0; border-top:1px solid rgba(255,255,255,.14);
+  border-radius:0; background:transparent; font-size:1.0625rem; }
+.qv-alt:hover:not(:disabled) { background:rgba(255,255,255,.05); border-color:rgba(255,255,255,.14);
+  box-shadow:inset 3px 0 0 var(--qv-warm); }
+.qv-alt-correct { background:rgba(52,211,153,.14); border-color:rgba(255,255,255,.14);
+  box-shadow:inset 3px 0 0 var(--qv-ok); }
+.qv-alt-wrong { background:rgba(251,113,133,.14); border-color:rgba(255,255,255,.14);
+  box-shadow:inset 3px 0 0 var(--qv-bad); }
+.qv-alt.qv-alt-correct:hover { background:rgba(52,211,153,.14); box-shadow:inset 3px 0 0 var(--qv-ok); }
+.qv-alt.qv-alt-wrong:hover { background:rgba(251,113,133,.14); box-shadow:inset 3px 0 0 var(--qv-bad); }
+.qv-timer { height:.25rem; }
+.qv-feedback { border-top:2px solid rgba(255,255,255,.25); padding:1.5rem 0 0; }
+.qv-feedback-ok { border-top-color:var(--qv-ok); }
+.qv-feedback-bad { border-top-color:var(--qv-bad); }
+.qv-rank-row { display:flex; min-height:3rem; align-items:center; justify-content:space-between;
+  gap:1rem; padding:.75rem .25rem; border-top:1px solid rgba(255,255,255,.14); }
+.qv-rank-pos { width:2rem; flex:none; font-weight:800; font-variant-numeric:tabular-nums; color:var(--qv-warm); }
     </style>
 
     <!-- React UMD + Babel (no-build) -->
@@ -6973,12 +7013,12 @@ async function shareResult() {
               </div>
               <ul className="mt-3 space-y-1.5">
                 {local.players.slice().sort((a, b) => b.pos - a.pos || b.points - a.points).map((pl, i) => (
-                  <li key={pl.name + i} className="flex items-center justify-between bg-white/5 rounded-lg px-3 py-1.5 border border-white/10 text-sm">
+                  <li key={pl.name + i} className="qv-rank-row text-sm">
                     <span className="font-medium inline-flex items-center gap-2">
                       <span className={`w-5 h-5 rounded-full ${pl.color} text-white text-[10px] font-extrabold grid place-items-center`}>{pl.name.slice(0, 1).toUpperCase()}</span>
                       {pl.name}{local.phase !== "end" && local.players[local.turn] === pl ? <span className="text-cyan-300 text-xs font-bold">• vez dele(a)</span> : null}
                     </span>
-                    <span className="text-white/70">casa {pl.pos}/20 • {pl.correctCount} acertos • {pl.points} pts</span>
+                    <span className="qv-num text-white/70">casa {pl.pos}/20 • {pl.correctCount} acertos • {pl.points} pts</span>
                   </li>
                 ))}
               </ul>
@@ -7004,15 +7044,16 @@ async function shareResult() {
                 </button>
               </div>
               {isMarathon && (
-                <div className="qv-card-lg mb-4 px-4 py-4 text-center">
-                  <span className="text-lg font-extrabold">Vez de {turnName}</span>
-                  <span className="block text-sm text-white/70">Passe o aparelho para {turnName} responder. {local.seconds ? "Acerto = avança 2 casas (3 se responder em até 5 segundos)." : "Sem tempo: responda com calma — acerto vale 750 pts (+ bônus de sequência) e avança 2 casas."}</span>
+                <div className="qv-ed-row mb-6 border-b border-white/10 py-4">
+                  <p className="qv-ed-eyebrow">Passa e joga</p>
+                  <span className="qv-headline-sm mt-2 block">Vez de {turnName}</span>
+                  <span className="mt-2 block text-sm leading-relaxed text-white/70">Passe o aparelho para {turnName} responder. {local.seconds ? "Acerto = avança 2 casas (3 se responder em até 5 segundos)." : "Sem tempo: responda com calma — acerto vale 750 pts (+ bônus de sequência) e avança 2 casas."}</span>
                 </div>
               )}
               {isMarathon && renderMarathonBoard()}
-              <div className="mb-4 flex items-center justify-between gap-4 text-sm font-semibold text-white/75">
-                <span>{isMarathon ? <>{local.title}{q.themeName && <span className="text-white/60"> • tema: {q.themeName}</span>}</> : `Pergunta ${local.index + 1} de ${totalLocal}`}</span>
-                {!isMarathon && <span className="qv-num">{local.correctCount} acertos • {local.points} pts{local.streak >= 2 ? ` • sequência x${local.streak}` : ""}</span>}
+              <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <span className="text-[13px] font-extrabold uppercase tracking-[.18em] text-white/70">{isMarathon ? <>{local.title}{q.themeName && <span className="normal-case tracking-normal text-white/60"> • tema: {q.themeName}</span>}</> : `Pergunta ${local.index + 1} de ${totalLocal}`}</span>
+                {!isMarathon && <span className="qv-num text-sm font-semibold text-white/75">{local.correctCount} acertos • <strong style={{ color: "var(--qv-warm)" }}>{local.points} pts</strong>{local.streak >= 2 ? ` • sequência x${local.streak}` : ""}</span>}
               </div>
               {local.seconds ? (
                 <div className="mb-6">
@@ -7026,7 +7067,7 @@ async function shareResult() {
               )}
               <h2 className="qv-question mb-6">{q.q}</h2>
               {q.imageUrl && <img src={q.imageUrl} alt="Imagem da pergunta" className="mb-6 max-h-64 w-auto mx-auto rounded-xl border border-white/10" />}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="qv-alts grid grid-cols-1 md:grid-cols-2 gap-x-8">
                 {q.a.map((alt, i) => {
                   const isPicked = local.picked === i;
                   const isCorrect = local.picked !== null && i === q.c;
@@ -7039,7 +7080,7 @@ async function shareResult() {
                     <button key={i} type="button" disabled={local.picked !== null} onClick={() => answerLocal(i)} aria-label={`${shape.label}: ${alt}`}
                       className={`qv-alt ${state} ${motion}`}>
                       <div className="flex items-center gap-3">
-                        <span className={`shrink-0 w-9 h-9 grid place-items-center rounded-lg text-lg font-bold text-white ${shape.chip}`}>{shape.icon}</span>
+                        <span className={`shrink-0 w-10 h-10 grid place-items-center rounded-md text-xl font-bold text-white ${shape.chip}`}>{shape.icon}</span>
                         <span className="flex-1">{alt}</span>
                         {local.picked !== null && (isCorrect || isPicked) && <span className={`shrink-0 text-sm font-extrabold ${isCorrect ? "text-emerald-300" : "text-rose-300"}`}>{isCorrect ? "✓ Certa" : "✕ Sua resposta"}</span>}
                       </div>
@@ -7048,12 +7089,12 @@ async function shareResult() {
                 })}
               </div>
               {local.picked !== null && (
-                <div role="status" className={`mt-6 rounded-[20px] border p-4 sm:p-6 ${local.picked === q.c ? "border-emerald-400/50 bg-emerald-500/10" : "border-rose-400/50 bg-rose-500/10"}`}>
+                <div role="status" className={`qv-feedback mt-8 ${local.picked === q.c ? "qv-feedback-ok" : "qv-feedback-bad"}`}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-lg font-extrabold">
+                    <span className="qv-headline-sm">
                       {local.picked === -1 ? "O tempo acabou" : local.picked === q.c ? `✓ ${isMarathon ? turnName + " acertou!" : "Você acertou!"}` : `✕ ${isMarathon ? "Não foi dessa vez, " + turnName + "." : "Não foi dessa vez."}`}
                     </span>
-                    <span className={`qv-num font-extrabold ${local.gain > 0 ? "text-emerald-300" : "text-white/60"}`}>{local.gain > 0 ? `+${local.gain} pts` : "+0 pts"}</span>
+                    <span className={`qv-num text-2xl font-extrabold ${local.gain > 0 ? "text-emerald-300" : "text-white/60"}`}>{local.gain > 0 ? `+${local.gain} pts` : "+0 pts"}</span>
                   </div>
                   {isMarathon && local.advance > 0 && <p className="mt-2 font-semibold text-cyan-200">{turnName} avança {local.advance} casas e chega à casa {local.players[local.turn].pos} de 20.</p>}
                   <p className="mt-2 leading-relaxed text-white/85">
@@ -7640,11 +7681,12 @@ async function shareResult() {
         <img src="assets/hero-horizonte.svg" alt="" className="absolute inset-0 h-full w-full object-cover object-center" loading="eager" fetchpriority="high" />
         <div className="absolute inset-0 bg-gradient-to-b from-[#050814]/60 via-[#050814]/35 to-[#050814]" aria-hidden="true" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(5,8,20,.55)_0%,rgba(5,8,20,.25)_55%,transparent_80%)]" aria-hidden="true" />
-        <div className="relative z-[1] mx-auto flex max-w-3xl flex-col items-center px-4 pb-16 pt-16 sm:px-6 text-center sm:pt-24">
-          <img src="assets/logo-quizverso.svg" alt="QuizVerso — os dois cachorros mascotes olhando para as perguntas" className="w-full max-w-md drop-shadow-2xl sm:max-w-xl" />
-          <h1 className="qv-h1 mt-6 drop-shadow-lg">Perguntas rápidas.<br />Família inteira jogando.</h1>
+        <div className="relative z-[1] mx-auto flex w-full max-w-6xl flex-col items-start px-4 pb-20 pt-16 sm:px-6 lg:px-8 sm:pt-24">
+          <img src="assets/logo-quizverso.svg" alt="QuizVerso — os dois cachorros mascotes olhando para as perguntas" className="w-full max-w-sm drop-shadow-2xl sm:max-w-md" />
+          <p className="qv-ed-eyebrow mt-10">Capítulo zero — comece aqui</p>
+          <h1 className="qv-headline mt-4 drop-shadow-lg">Perguntas rápidas.<br />Família inteira jogando.</h1>
           <p className="mt-4 text-base font-semibold text-white/90 drop-shadow">Quiz multiplayer • Grátis para jogar • Sem conta para entrar</p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <div className="mt-8 flex flex-wrap items-center gap-3">
             <button type="button" onClick={() => openRoom(false)} aria-label="Jogar agora criando uma sala" className="qv-btn qv-btn-primary px-10 text-lg">
               Jogar agora
             </button>
@@ -7672,10 +7714,10 @@ async function shareResult() {
 
       {/* 🌱 Sua jornada: nível, missões e álbum (Bancada Mestra, passo 2) */}
       <section id="jornada" className="scroll-mt-24 qv-section">
-        <div className="qv-card-lg mx-auto flex max-w-4xl flex-col items-start justify-between gap-6 p-6 sm:flex-row sm:items-center">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 border-y border-white/10 py-8 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
-            <p className="qv-eyebrow">Sua jornada</p>
-            <h2 className="qv-h2 mt-2 qv-num">Nível {levelInfo(profile.xp, profile.levelFloor).level} • {profile.xp.toLocaleString("pt-BR")} XP</h2>
+            <p className="qv-ed-eyebrow">Sua jornada</p>
+            <h2 className="qv-headline-sm mt-3 qv-num">Nível {levelInfo(profile.xp, profile.levelFloor).level} • {profile.xp.toLocaleString("pt-BR")} XP</h2>
             <div className="qv-timer mt-4 max-w-md" aria-hidden="true">
               <div className="qv-timer-fill" style={{ width: levelInfo(profile.xp, profile.levelFloor).pct + "%" }} />
             </div>
@@ -7696,8 +7738,8 @@ async function shareResult() {
       <section id="como-jogar" className="scroll-mt-24 qv-section">
         <div className="grid items-center gap-8 lg:grid-cols-2">
           <div>
-            <p className="qv-eyebrow">Veja como funciona</p>
-            <h2 className="qv-h2 mt-2">Entre na sala!</h2>
+            <p className="qv-ed-eyebrow">Veja como funciona</p>
+            <h2 className="qv-headline-sm mt-3">Entre na sala!</h2>
             <p className="mt-3 max-w-xl leading-relaxed text-white/75">
               Crie uma sala, chame todo mundo pelo QR code e responda rápido para somar até 1.000 pontos por pergunta.
               Sem celular para todo mundo? Passe um aparelho de mão em mão na Maratona. Sozinho, entre no Treino e bata seu recorde tema a tema.
@@ -7706,7 +7748,7 @@ async function shareResult() {
               {demoModes.map((d, i) => (
                 <button key={d.id} type="button" role="tab" aria-selected={homeDemo === i} onClick={() => setHomeDemo(i)}
                   className={`qv-btn qv-btn-sm ${homeDemo === i ? "qv-btn-primary" : "qv-btn-secondary"}`}>
-                  {d.title}
+                  {String(i + 1).padStart(2, "0")} · {d.title}
                 </button>
               ))}
             </div>
@@ -7735,23 +7777,23 @@ async function shareResult() {
 
       {/* 📰 Novidades: prévia do jornal do jogo — a aba Novidades tem o feed completo */}
       <section id="novidades" className="scroll-mt-24 qv-section">
-        <p className="qv-eyebrow text-center">Jornal do QuizVerso</p>
-        <h2 className="qv-h2 mt-2 text-center">Novidades</h2>
-        <p className="mx-auto mt-3 max-w-2xl text-center leading-relaxed text-white/75">
+        <p className="qv-ed-eyebrow">Jornal do QuizVerso</p>
+        <h2 className="qv-headline-sm mt-3">Novidades</h2>
+        <p className="mt-3 max-w-2xl leading-relaxed text-white/75">
           O que entrou de verdade no jogo, da matéria mais recente para a mais antiga.
           Toque numa matéria para ler — ou abra a aba Novidades para ver o feed completo.
         </p>
-        <div className="mx-auto mt-8 grid max-w-5xl grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="mt-10 grid grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-2">
           {sortedNewsPosts().slice(0, 4).map((post) => (
-            <article key={post.id} className="qv-card-lg overflow-hidden">
+            <article key={post.id} className="qv-ed-row pt-6">
               <button type="button" onClick={() => openNews(post.id)} aria-label={`Ler a matéria: ${post.title}`}
-                className={`group relative block aspect-video w-full overflow-hidden bg-[#0b1020] text-left`}>
+                className={`group relative block aspect-video w-full overflow-hidden rounded-xl bg-[#0b1020] text-left`}>
                 <img src={post.img} alt={post.imgAlt} loading="lazy" decoding="async"
                   className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
                 <span className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" aria-hidden="true" />
                 <span className="qv-badge absolute bottom-3 left-3 bg-black/60 text-white ring-1 ring-white/25">{post.category}</span>
               </button>
-              <div className="p-4 sm:p-6">
+              <div className="pt-4">
                 <p className="qv-meta font-bold">
                   {newsRelativeLabel(post.date)} • <time dateTime={post.date}>{newsDateLabel(post.date)}</time>
                 </p>
@@ -7766,7 +7808,7 @@ async function shareResult() {
                     {post.destination.label}
                   </button>
                   <button type="button" onClick={() => openNews(post.id)}
-                    className="qv-btn qv-btn-secondary qv-btn-sm">
+                    className="qv-btn qv-btn-tertiary">
                     Ler matéria
                   </button>
                 </div>
@@ -7774,7 +7816,7 @@ async function shareResult() {
             </article>
           ))}
         </div>
-        <div className="mt-8 text-center">
+        <div className="mt-10">
           <button type="button" onClick={() => openNews()}
             className="qv-btn qv-btn-primary">
             Abrir a aba Novidades
@@ -7784,18 +7826,20 @@ async function shareResult() {
 
       {/* ✨ Funcionalidades de jogo */}
       <section className="qv-section">
-        <h2 className="qv-h2 text-center">Funcionalidades de jogo</h2>
-        <p className="mx-auto mt-3 max-w-2xl text-center leading-relaxed text-white/75">
+        <p className="qv-ed-eyebrow">Por que jogar</p>
+        <h2 className="qv-headline-sm mt-3">Funcionalidades de jogo</h2>
+        <p className="mt-3 max-w-2xl leading-relaxed text-white/75">
           Quer disputar com a família inteira ou treinar sozinho no seu ritmo, o QuizVerso foi feito para você.
         </p>
-        <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {featureItems.map((f) => (
-            <div key={f.title} className="qv-card-lg overflow-hidden">
-              <div className={`relative aspect-video overflow-hidden bg-[#0b1020]`}>
+        <div className="mt-10 grid grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+          {featureItems.map((f, fi) => (
+            <div key={f.title} className="qv-ed-row pt-6">
+              <p className="qv-num text-sm font-extrabold tracking-widest" style={{ color: "var(--qv-warm)" }} aria-hidden="true">{String(fi + 1).padStart(2, "0")}</p>
+              <div className={`relative mt-4 aspect-video overflow-hidden rounded-xl bg-[#0b1020]`}>
                 <img src={f.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
                 <span className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" aria-hidden="true" />
               </div>
-              <div className="p-4">
+              <div className="pt-4">
                 <h3 className="text-lg font-extrabold">{f.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-white/75">{f.text}</p>
               </div>
@@ -7807,27 +7851,32 @@ async function shareResult() {
       <ConstellationDivider />
       {/* 🌍 Modos de jogo */}
       <section id="modos" className="scroll-mt-24 qv-section">
-        <p className="qv-eyebrow text-center">Formas de jogar</p>
-        <h2 className="qv-h2 mt-2 text-center">Modos de jogo</h2>
-        <p className="mx-auto mt-3 max-w-2xl text-center leading-relaxed text-white/75">
+        <p className="qv-ed-eyebrow">Formas de jogar</p>
+        <h2 className="qv-headline-sm mt-3">Modos de jogo</h2>
+        <p className="mt-3 max-w-2xl leading-relaxed text-white/75">
           Da sala com todo mundo no celular ao treino sozinho: tem um modo para cada momento da família.
         </p>
-        <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {HOME_MODES.map((m) => (
-            <div key={m.id} className="group qv-card-lg relative overflow-hidden">
-              <img src={m.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/45 to-black/10" aria-hidden="true" />
-              <div className="relative flex min-h-[260px] flex-col justify-end p-5">
-                <span className="qv-badge w-fit bg-white/90 text-black">{m.badge}</span>
-                <h3 className="mt-2 text-2xl font-extrabold leading-tight drop-shadow">{m.title}</h3>
-                <p className="mt-1 font-semibold text-white/90">{m.promise}</p>
-                <p className="mt-1 max-w-md text-sm leading-relaxed text-white/75">{modeDetails[m.id]}</p>
+        <div className="mt-10">
+          {HOME_MODES.map((m, mi) => (
+            <article key={m.id} className="qv-chapter grid grid-cols-1 gap-6 py-8 md:grid-cols-12 md:items-center">
+              <div className="flex items-baseline gap-4 md:col-span-2 md:block">
+                <span className="qv-chapter-num" aria-hidden="true">{String(mi + 1).padStart(2, "0")}</span>
+                <span className="qv-meta font-extrabold uppercase tracking-widest md:mt-3 md:block">{m.badge}</span>
+              </div>
+              <div className="md:col-span-6">
+                <h3 className="qv-headline-sm">{m.title}</h3>
+                <p className="mt-2 font-semibold text-white/90">{m.promise}</p>
+                <p className="mt-2 max-w-md leading-relaxed text-white/75">{modeDetails[m.id]}</p>
                 <button type="button" onClick={() => openMode(m.id)} aria-label={`Entrar no modo ${m.title}`}
-                  className="qv-btn qv-btn-primary qv-btn-sm mt-4 w-fit">
-                  <span aria-hidden="true">▶</span> Entrar no modo
+                  className="qv-btn qv-btn-secondary mt-5">
+                  Entrar no modo <span aria-hidden="true">→</span>
                 </button>
               </div>
-            </div>
+              <div className="relative aspect-video overflow-hidden rounded-xl bg-[#0b1020] md:col-span-4">
+                <img src={m.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+                <span className="absolute inset-0 bg-gradient-to-t from-black/45 to-transparent" aria-hidden="true" />
+              </div>
+            </article>
           ))}
         </div>
         <p className="mt-4 text-sm text-white/65">
@@ -7838,7 +7887,8 @@ async function shareResult() {
 
       {/* 🗂️ Atalhos por categoria: abrem o Treino já filtrado pela busca */}
       <section className="px-4 pt-12 sm:px-6 lg:px-8" aria-label="Explorar temas por categoria">
-        <h2 className="qv-h2">Explorar por categoria</h2>
+        <p className="qv-ed-eyebrow">Catálogo</p>
+        <h2 className="qv-headline-sm mt-3">Explorar por categoria</h2>
         <div className="mt-4 flex flex-wrap gap-2">
           {THEME_CATEGORY_ORDER.map((label) => {
             const count = entries.filter(([key]) => themeCategory(key) === label).length;
@@ -7855,9 +7905,9 @@ async function shareResult() {
 
       {/* 🎞️ Fileiras de temas */}
       <div id="temas" className="scroll-mt-24 pb-4">
-        {themeRows.map((row) => (
-          <div key={row.label} className="mt-2 pt-6">
-            <h2 className="px-4 qv-h2 sm:px-6 lg:px-8">{row.label}</h2>
+        {themeRows.map((row, ri) => (
+          <div key={row.label} className="mt-2 pt-8">
+            <h2 className="flex items-baseline gap-3 px-4 qv-headline-sm sm:px-6 lg:px-8"><span className="qv-num text-base font-extrabold tracking-widest" style={{ color: "var(--qv-warm)" }} aria-hidden="true">{String(ri + 1).padStart(2, "0")}</span>{row.label}</h2>
             <div className="mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:px-6 lg:px-8" style={{ scrollbarWidth: "none" }}>
               {row.items.map(([key, q]) => {
                 const cover = themeCover(key);
@@ -7891,9 +7941,10 @@ async function shareResult() {
       <section className="relative mt-8 overflow-hidden">
         <img src="assets/hero-horizonte.svg" alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-b from-[#050814] via-[#050814]/55 to-[#050814]/85" aria-hidden="true" />
-        <div className="relative mx-auto max-w-3xl px-4 py-16 text-center sm:px-6 sm:py-20">
-          <h2 className="qv-h1 drop-shadow-lg">Vem todo mundo pra cá!</h2>
-          <p className="mx-auto mt-4 max-w-xl leading-relaxed text-white/85 drop-shadow">
+        <div className="relative mx-auto w-full max-w-6xl px-4 py-20 sm:px-6 lg:px-8 sm:py-24">
+          <p className="qv-ed-eyebrow">Última chamada</p>
+          <h2 className="qv-headline mt-4 drop-shadow-lg">Vem todo mundo pra cá!</h2>
+          <p className="mt-4 max-w-xl leading-relaxed text-white/85 drop-shadow">
             Crie uma sala, mande o QR code no grupo da família e descubra quem responde mais rápido.
             É fácil de aprender e a diversão começa na primeira pergunta.
           </p>
@@ -7906,9 +7957,9 @@ async function shareResult() {
 
       {/* 🎮 Outros projetos */}
       <section className="qv-section">
-        <p className="qv-eyebrow text-center">Do mesmo criador</p>
-        <h2 className="qv-h2 mt-2 text-center">Você também pode gostar</h2>
-        <div className="mx-auto mt-8 grid max-w-sm grid-cols-1 gap-4">
+        <p className="qv-ed-eyebrow">Do mesmo criador</p>
+        <h2 className="qv-headline-sm mt-3">Você também pode gostar</h2>
+        <div className="mt-10 grid max-w-sm grid-cols-1 gap-4">
           {otherGames.map((g) => (
             <a key={g.title} href={g.url} target="_blank" rel="noreferrer" aria-label={`${g.title} — abrir em nova aba`}
               className={`group relative aspect-[3/4] overflow-hidden rounded-xl bg-[#0b1020] ring-1 ring-white/10 transition active:scale-[.99] hover:ring-2 hover:ring-cyan-200/70`}>
@@ -8526,9 +8577,9 @@ async function shareResult() {
                   <h3 className="text-xl font-semibold mt-6 mb-2">Jogadores na Sala: <span className="text-white/60">({players.length})</span></h3>
                   <ul className="space-y-2">
                     {players.map((p) => (
-                      <li key={p.id} className="qv-card-sm flex min-h-[48px] items-center justify-between px-4 py-3">
+                      <li key={p.id} className="qv-rank-row">
                         <span className="font-medium inline-flex items-center gap-2">{p.team && <span className={`w-2.5 h-2.5 rounded-full ${TEAMS[p.team]?.dot || "bg-white/40"}`} />}{p.name}</span>
-                        <span className="qv-num text-sm font-semibold text-white/75">{p.points} pts</span>
+                        <span className="qv-num font-extrabold">{p.points} pts</span>
                       </li>
                     ))}
                   </ul>
@@ -8634,7 +8685,7 @@ async function shareResult() {
               {screen === "game" && phase === "countdown" && (
                 <Card className="text-center py-10">
                   <div className="flex flex-wrap justify-end gap-2 mb-2">{quitButton}{abandonButton}</div>
-                  <div className="qv-eyebrow mb-4 text-white/70">{quiz?.name} • Pergunta {qid + 1} de {total}</div>
+                  <div className="qv-ed-eyebrow mb-4 justify-center">{quiz?.name} • Pergunta {qid + 1} de {total}</div>
                   <div key={countdown} className="pop-anim qv-num text-8xl font-extrabold text-white">{countdown > 0 ? countdown : "Vai!"}</div>
                   <div className="mt-4 text-white/75">Prepare-se — acertar rápido vale mais pontos.</div>
                 </Card>
@@ -8643,35 +8694,38 @@ async function shareResult() {
               {screen === "game" && phase === "ranking" && (
                 <Card>
                   <div className="flex items-start justify-between gap-3">
-                    <h2 className="qv-h2 mb-2">Ranking parcial</h2>
+                    <div>
+                      <p className="qv-ed-eyebrow">Placar</p>
+                      <h2 className="qv-headline-sm mt-2 mb-2">Ranking parcial</h2>
+                    </div>
                     <div className="flex flex-wrap justify-end gap-2">{quitButton}{abandonButton}</div>
                   </div>
-                  <p className="mb-4 text-sm text-white/75">Depois da pergunta {qid + 1} de {total}{current ? <> • resposta certa: <span className="text-emerald-300 font-semibold">{SHAPES[current.c]?.icon} {current.a[current.c]}</span></> : null}</p>
-                  {current?.why && <p className="qv-card-sm mb-4 px-4 py-3 leading-relaxed text-white/85">{current.why}</p>}
+                  <p className="qv-num mb-4 text-sm text-white/75">Depois da pergunta {qid + 1} de {total}{current ? <> • resposta certa: <span className="text-emerald-300 font-semibold">{SHAPES[current.c]?.icon} {current.a[current.c]}</span></> : null}</p>
+                  {current?.why && <p className="qv-ed-row mb-6 py-4 leading-relaxed text-white/85">{current.why}</p>}
                   {(players.some(p => p.team)) && (
                     <div className="grid grid-cols-2 gap-3 mb-4">
                       {["azul","verde"].map(t => (
-                        <div key={t} className={`rounded-xl border px-4 py-3 text-center ${TEAMS[t].ring}`}>
-                          <div className={`font-bold ${TEAMS[t].text}`}>{TEAMS[t].label}</div>
-                          <div className="qv-num text-2xl font-extrabold">{players.filter(p => p.team === t).reduce((acc,p)=>acc+p.points,0)} pts</div>
+                        <div key={t} className="qv-ed-row py-4">
+                          <div className={`text-[13px] font-extrabold uppercase tracking-[.18em] ${TEAMS[t].text}`}>{TEAMS[t].label}</div>
+                          <div className="qv-num mt-1 text-3xl font-extrabold">{players.filter(p => p.team === t).reduce((acc,p)=>acc+p.points,0)} pts</div>
                         </div>
                       ))}
                     </div>
                   )}
-                  <ul className="space-y-2">
+                  <ul className="border-b border-white/10">
                     {players.slice().sort((a,b)=> b.points - a.points).map((p, i) => {
                       const prev = prevPositions[p.id];
                       const delta = prev ? prev - (i + 1) : 0;
                       return (
-                        <li key={p.id} className="qv-card-sm flex min-h-[48px] items-center justify-between px-4 py-3">
+                        <li key={p.id} className="qv-rank-row">
                           <div className="flex items-center gap-3">
-                            <span className="w-6 text-center font-bold">{i+1}</span>
+                            <span className="qv-rank-pos">{String(i + 1).padStart(2, "0")}</span>
                             {p.team && <span className={`w-2.5 h-2.5 rounded-full ${TEAMS[p.team]?.dot}`} />}
                             <span className="font-medium">{p.name}</span>
                             {delta > 0 && <span className="text-emerald-300 text-sm font-bold">▲ {delta}</span>}
                             {delta < 0 && <span className="text-rose-300 text-sm font-bold">▼ {Math.abs(delta)}</span>}
                           </div>
-                          <span className="qv-num text-sm font-semibold text-white/75">{p.points} pts</span>
+                          <span className="qv-num font-extrabold">{p.points} pts</span>
                         </li>
                       );
                     })}
@@ -8690,8 +8744,8 @@ async function shareResult() {
                 <Card>
                   <div className="flex items-start justify-between gap-3 mb-4">
                     <div>
-                      <div className="text-sm font-semibold text-white/75">{quiz?.name}</div>
-                      <div className="text-lg font-extrabold">Pergunta {qid + 1} de {total}</div>
+                      <div className="text-[13px] font-extrabold uppercase tracking-[.18em] text-white/70">{quiz?.name}</div>
+                      <div className="qv-num mt-1 text-lg font-extrabold">Pergunta {qid + 1} de {total}</div>
                     </div>
                     <div className="flex flex-wrap items-center justify-end gap-2">
                       {streak >= 2 && <div className="qv-num font-extrabold text-amber-300" aria-label={`Sequência de ${streak} acertos`}>Sequência x{streak}</div>}
@@ -8711,7 +8765,7 @@ async function shareResult() {
                   <h2 className="qv-question mb-6">{current?.q || "Carregando pergunta..."}</h2>
                   {current?.imageUrl && <img src={current.imageUrl} alt="Imagem da pergunta" className="mb-6 max-h-64 w-auto mx-auto rounded-xl border border-white/10" />}
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="qv-alts grid grid-cols-1 md:grid-cols-2 gap-x-8">
                     {current?.a?.map((alt, i) => {
                       const isPicked = picked === i;
                       const isCorrect = picked !== null && i === current.c;
@@ -8724,7 +8778,7 @@ async function shareResult() {
                       return (
                         <button key={i} className={`${base} ${state} ${motion}`} onClick={() => chooseAnswer(i)} aria-label={`${shape.label}: ${alt}`}>
                           <div className="flex items-center gap-3">
-                            <span className={`shrink-0 w-9 h-9 grid place-items-center rounded-lg text-lg font-bold text-white ${shape.chip}`}>{shape.icon}</span>
+                            <span className={`shrink-0 w-10 h-10 grid place-items-center rounded-md text-xl font-bold text-white ${shape.chip}`}>{shape.icon}</span>
                             <span className="flex-1">{alt}</span>
                             {picked !== null && (isCorrect || isPicked) && (<span className={`shrink-0 text-sm font-extrabold ${isCorrect ? "text-emerald-300" : "text-rose-300"}`}>{isCorrect ? "✓ Certa" : "✕ Sua resposta"}</span>)}
                           </div>
@@ -8734,13 +8788,13 @@ async function shareResult() {
                   </div>
                   {/* Feedback com tempo de leitura: nada avança sozinho */}
                   {picked !== null && current && (
-                    <div role="status" className={`mt-6 rounded-[20px] border p-4 sm:p-6 ${picked === current.c ? "border-emerald-400/50 bg-emerald-500/10" : "border-rose-400/50 bg-rose-500/10"}`}>
+                    <div role="status" className={`qv-feedback mt-8 ${picked === current.c ? "qv-feedback-ok" : "qv-feedback-bad"}`}>
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-lg font-extrabold">
+                        <span className="qv-headline-sm">
                           {picked === -1 ? "O tempo acabou" : picked === current.c ? "✓ Você acertou!" : "✕ Não foi dessa vez."}
                         </span>
                         {lastGain !== null && (
-                          <span className={`font-extrabold ${lastGain > 0 ? "text-emerald-300" : "text-white/50"}`}>
+                          <span className={`qv-num text-2xl font-extrabold ${lastGain > 0 ? "text-emerald-300" : "text-white/50"}`}>
                             {lastGain > 0 ? `+${lastGain} pts` : "+0 pts"}
                           </span>
                         )}
@@ -8755,12 +8809,13 @@ async function shareResult() {
                   )}
 
                   <div className="mt-6">
-                    <h3 className="mb-3 text-lg font-extrabold">Ranking ao vivo</h3>
-                    <ul className="space-y-2">
+                    <p className="qv-ed-eyebrow">Placar</p>
+                    <h3 className="qv-headline-sm mb-3 mt-2">Ranking ao vivo</h3>
+                    <ul className="border-b border-white/10">
                       {players.slice().sort((a,b)=> b.points - a.points).map((p, i) => (
                         <li key={p.id} className="qv-card-sm flex min-h-[48px] items-center justify-between px-4 py-3">
                           <div className="flex items-center gap-3">
-                            <span className="w-6 text-center font-bold">{i+1}</span>
+                            <span className="qv-rank-pos">{String(i + 1).padStart(2, "0")}</span>
                             {p.team && <span className={`w-2.5 h-2.5 rounded-full ${TEAMS[p.team]?.dot}`} />}
                             <span className="font-medium">{p.name}</span>
                           </div>
