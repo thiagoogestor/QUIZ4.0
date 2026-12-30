@@ -4708,6 +4708,10 @@ body { background: var(--qv-bg); }
         out.streakDays = out.lastPlayedDay === x.lastPlayedDay ? x.streakDays : y.streakDays;
         const mergeNums = (p, q) => { const o = { ...p }; Object.entries(q || {}).forEach(([k, v]) => { o[k] = Math.max(Number(o[k]) || 0, Number(v) || 0); }); return o; };
         out.modeCounts = mergeNums(x.modeCounts, y.modeCounts);
+        // Sequência atual de perfeitas não funde pelo maior (ressuscitaria
+        // sequência quebrada); vale a do perfil mais recente. O recorde, sim,
+        // funde pelo maior, como os outros contadores.
+        out.modeCounts["perfeitas-seguidas"] = (x.updatedAt >= y.updatedAt ? x : y).modeCounts["perfeitas-seguidas"] || 0;
         out.playedThemes = mergeNums(x.playedThemes, y.playedThemes);
         out.achievements = { ...y.achievements, ...x.achievements };
         Object.entries(y.achievements).forEach(([k, v]) => { if (out.achievements[k] && v) out.achievements[k] = Math.min(out.achievements[k], v); });
@@ -4797,8 +4801,19 @@ body { background: var(--qv-bg); }
         ].map((m) => ({ ...m, period: "semana", periodKey: week, xp: 80, claimId: week + ":" + m.id }));
         return { daily, weekly };
       }
+      // 🏅 Conquistas (correção 29/12/2026): o card acende quando a meta é
+      // atingida (a.done, calculado dos dados reais do perfil) ou quando já
+      // existe carimbo salvo — nunca só pelo carimbo. Era o defeito do
+      // Primeiro Treino, que mostrava 1/1 sem acender para quem tinha
+      // jogado antes de a conquista existir. Progresso nunca é apagado.
+      // ✦ Camada lendária (29/12/2026, desenho aprovado pelo Thiago):
+      // conquistas raras de longo prazo, praticamente impossíveis no curto
+      // prazo, para grandes jogadores terem esse diferencial. Não bloqueiam
+      // missões, XP, nível nem o caminho normal de progresso.
       function achievementDefs(profile, recordThemes) {
         const played = Object.keys(profile.playedThemes || {}).length;
+        const perfectBest = profile.modeCounts["perfeitas-recorde"] || 0;
+        const level = levelInfo(profile.xp, profile.levelFloor).level;
         const defs = [
           { id: "primeira-partida", emoji: "🌱", title: "Primeira partida", desc: "Concluir a primeira partida no QuizVerso.", done: profile.matches >= 1, progress: Math.min(profile.matches, 1) + "/1" },
           { id: "dez-partidas", emoji: "🎯", title: "10 partidas", desc: "Concluir 10 partidas em qualquer modo.", done: profile.matches >= 10, progress: Math.min(profile.matches, 10) + "/10" },
@@ -4809,6 +4824,14 @@ body { background: var(--qv-bg); }
           { id: "desafiante", emoji: "⭐", title: "Desafiante", desc: "Concluir um desafio da vitrine — quem já concluiu mantém a conquista.", done: (profile.modeCounts.desafios || 0) >= 1, progress: Math.min(profile.modeCounts.desafios || 0, 1) + "/1" },
           { id: "primeiro-treino", emoji: "🧠", title: "Primeiro Treino", desc: "Concluir uma partida no Treino, sozinho e no seu ritmo.", done: (profile.modeCounts.treino || 0) >= 1, progress: Math.min(profile.modeCounts.treino || 0, 1) + "/1" },
           { id: "tres-dias", emoji: "🌙", title: "Três dias de jogo", desc: "Jogar em 3 dias seguidos, sem obrigação.", done: profile.bestStreakDays >= 3, progress: Math.min(profile.bestStreakDays, 3) + "/3" },
+          { id: "partida-perfeita", emoji: "✨", title: "Partida perfeita", desc: "Acertar todas as perguntas de uma partida.", done: perfectBest >= 1, progress: Math.min(perfectBest, 1) + "/1" },
+          // ✦ Lendárias: raras, de longo prazo, sem bloquear nada.
+          { id: "lendaria-nivel-25", emoji: "🌌", title: "Horizonte distante", desc: "Conquista lendária: alcançar o nível 25 na curva progressiva.", done: level >= 25, progress: Math.min(level, 25) + "/25", tier: "lendaria" },
+          { id: "lendaria-album-completo", emoji: "🗺️", title: "Cartógrafo do QuizVerso", desc: "Conquista lendária: jogar os 69 temas do álbum.", done: played >= 69, progress: Math.min(played, 69) + "/69", tier: "lendaria" },
+          { id: "lendaria-recordista-supremo", emoji: "🏛️", title: "Recordista supremo", desc: "Conquista lendária: ter recorde salvo em 50 temas.", done: recordThemes >= 50, progress: Math.min(recordThemes, 50) + "/50", tier: "lendaria" },
+          { id: "lendaria-cem-dias", emoji: "🔥", title: "Cem dias de horizonte", desc: "Conquista lendária: jogar em 100 dias seguidos.", done: profile.bestStreakDays >= 100, progress: Math.min(profile.bestStreakDays, 100) + "/100", tier: "lendaria" },
+          { id: "lendaria-500-partidas", emoji: "🎖️", title: "Quinhentas partidas", desc: "Conquista lendária: concluir 500 partidas.", done: profile.matches >= 500, progress: Math.min(profile.matches, 500) + "/500", tier: "lendaria" },
+          { id: "lendaria-perfeicao-absoluta", emoji: "💎", title: "Perfeição absoluta", desc: "Conquista lendária: 3 partidas perfeitas seguidas, sem errar nenhuma pergunta.", done: perfectBest >= 3, progress: Math.min(perfectBest, 3) + "/3", tier: "lendaria" },
         ];
         // 🎲 Maratonista virou conquista histórica (29/12/2026): saiu do caminho
         // de progresso porque a Maratona depende de outra pessoa no mesmo
@@ -4828,6 +4851,19 @@ body { background: var(--qv-bg); }
         profile.xp += xpGain;
         profile.matches += 1;
         profile.modeCounts[match.mode] = (profile.modeCounts[match.mode] || 0) + 1;
+        // Partida perfeita: só conta quando o total de perguntas é conhecido
+        // (Treino, Desafio e Arena de tema único); Maratona não entra nem
+        // quebra a sequência. Contadores em modeCounts para sincronizar
+        // com a conta dentro das regras atuais do Firebase.
+        const matchTotal = Math.max(0, Math.floor(Number(match.total) || 0));
+        if (matchTotal >= 15) {
+          if (correct >= matchTotal) {
+            profile.modeCounts["perfeitas-seguidas"] = (profile.modeCounts["perfeitas-seguidas"] || 0) + 1;
+            profile.modeCounts["perfeitas-recorde"] = Math.max(profile.modeCounts["perfeitas-recorde"] || 0, profile.modeCounts["perfeitas-seguidas"]);
+          } else {
+            profile.modeCounts["perfeitas-seguidas"] = 0;
+          }
+        }
         if (match.arenaWin) profile.arenaWins += 1;
         if (match.themeKey) profile.playedThemes[match.themeKey] = (profile.playedThemes[match.themeKey] || 0) + 1;
         const d = profile.days[today] || { matches: 0, correct: 0, arena: 0, challenge: 0, marathon: 0, treino: 0, newThemes: 0 };
@@ -5628,7 +5664,7 @@ useEffect(() => {
               trackEvent("terminar_partida", { modo: "arena", tema: key || "sem_tema", acertos: arenaCorrectRef.current, perguntas: totalQ });
               const sortedArena = playersRef.current.slice().sort((a, b) => b.points - a.points);
               const meArena = sortedArena.find((pl) => pl.id === pidRef.current);
-              registerProgress({ mode: "arena", themeKey: key || null, correct: arenaCorrectRef.current,
+              registerProgress({ mode: "arena", themeKey: key || null, correct: arenaCorrectRef.current, total: (key && QUIZZES[key] && QUIZZES[key].questions) ? QUIZZES[key].questions.length : 0,
                 points: meArena ? meArena.points : 0,
                 arenaWin: !!(meArena && sortedArena[0] && meArena.points > 0 && meArena.points === sortedArena[0].points) });
             }
@@ -6243,7 +6279,7 @@ async function shareResult() {
         }
         function shareAchievement(a) {
           shareJourneyCard({
-            emoji: a.emoji, kicker: "Conquista desbloqueada", title: a.title, subtitle: a.desc,
+            emoji: a.emoji, kicker: a.tier === "lendaria" ? "Conquista lendária desbloqueada" : "Conquista desbloqueada", title: a.title, subtitle: a.desc,
             text: a.emoji + " Conquista desbloqueada no QuizVerso: " + a.title + "! " + a.desc +
               " Bora jogar comigo e desbloquear a sua também?",
             params: { tipo: "conquista", conquista: a.id },
@@ -6414,7 +6450,7 @@ async function shareResult() {
           }
           playSound("win");
           trackEvent("terminar_partida", { modo: analyticsMode(base.kind), tema: base.kind === "challenge" ? base.challengeId : base.themeKey, acertos: base.correctCount, perguntas: base.questions.length });
-          registerProgress({ mode: analyticsMode(base.kind), themeKey: base.themeKey, correct: base.correctCount, points: base.points });
+          registerProgress({ mode: analyticsMode(base.kind), themeKey: base.themeKey, correct: base.correctCount, total: base.questions ? base.questions.length : 0, points: base.points });
           setLocal({ ...base, phase: "end", newRecord });
         }
         function nextLocal() {
@@ -6866,7 +6902,7 @@ async function shareResult() {
   const info = levelInfo(profile.xp, profile.levelFloor);
   const missions = missionDefs(profile);
   const achievements = achievementDefs(profile, recordThemesCount());
-  const unlockedCount = achievements.filter((a) => profile.achievements[a.id] || (a.legacy && a.done)).length;
+  const unlockedCount = achievements.filter((a) => a.done || profile.achievements[a.id]).length;
   const playedCount = Object.keys(profile.playedThemes).length;
   const today = profileDayKey();
   const streakText = profile.lastPlayedDay === today
@@ -6964,16 +7000,22 @@ async function shareResult() {
       </section>
       <section className="mx-auto max-w-4xl px-5 py-10 sm:px-10">
         <h2 className="text-2xl font-extrabold sm:text-3xl">Conquistas</h2>
-        <p className="mt-1 text-white/65">Marcos reais do seu jogo, sem sorte e sem pagar para ganhar.</p>
+        <p className="mt-1 text-white/65">Marcos reais do seu jogo, sem sorte e sem pagar para ganhar. As de selo <strong className="text-violet-200">✦ Lendária</strong> são raras, de longo prazo — praticamente impossíveis no curto prazo, para grandes jogadores terem esse diferencial. Nenhuma bloqueia missões nem o caminho normal.</p>
         <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {achievements.map((a) => {
-            const got = !!profile.achievements[a.id] || (a.legacy && a.done);
+            const got = a.done || !!profile.achievements[a.id];
+            const legendary = a.tier === "lendaria";
             return (
-              <div key={a.id} className={`rounded-2xl border p-4 ${got ? "border-amber-300/40 bg-amber-500/10" : "border-white/10 bg-white/5 opacity-75"}`}>
-                <p className="text-3xl" aria-hidden="true">{a.emoji}</p>
+              <div key={a.id} className={`rounded-2xl border p-4 ${legendary
+                ? (got ? "border-violet-300/60 bg-gradient-to-br from-violet-500/25 via-cyan-400/10 to-amber-400/15 shadow-[0_0_24px_rgba(167,139,250,0.25)]" : "border-violet-300/30 bg-gradient-to-br from-violet-500/10 to-cyan-400/5 opacity-90")
+                : (got ? "border-amber-300/40 bg-amber-500/10" : "border-white/10 bg-white/5 opacity-75")}`}>
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-3xl" aria-hidden="true">{a.emoji}</p>
+                  {legendary && <span className="rounded-full border border-violet-300/50 bg-violet-500/20 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-widest text-violet-100">✦ Lendária</span>}
+                </div>
                 <h3 className="mt-2 font-extrabold">{a.title}</h3>
                 <p className="mt-0.5 text-sm text-white/65">{a.desc}</p>
-                <p className={`mt-2 text-sm font-extrabold ${got ? "text-amber-200" : "text-white/50"}`}>{got ? "✓ Conquistada" : a.progress}</p>
+                <p className={`mt-2 text-sm font-extrabold ${got ? (legendary ? "text-violet-100" : "text-amber-200") : "text-white/50"}`}>{got ? (legendary ? "✦ Lendária conquistada" : "✓ Conquistada") : a.progress}</p>
                 {got && (
                   <button type="button" onClick={() => shareAchievement(a)} className="mt-3 rounded-full bg-emerald-400 px-4 py-1.5 text-sm font-extrabold text-slate-900 hover:bg-emerald-300 active:scale-[.98] transition">🔗 Compartilhar conquista</button>
                 )}
