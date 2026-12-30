@@ -395,3 +395,39 @@ Antes, cada abertura baixava o `index.html` de 653,9 KB **mais** o Babel Standal
 - Simulação funcional do app compilado em dois "aparelhos" (jsdom + Firebase falso em memória): home, criar sala, código inválido com erro, convidado pelo link `?sala=`, espera, tema, contagem, 20 perguntas com acerto/erro, feedback com leitura, ranking parcial, pódio, compartilhar, voltar à espera e sair; Treino completo (resultado, jogar de novo, abandonar com confirmação, timeout), Maratona sem tempo (avanço de 2 casas, passar o aparelho, encerrar com confirmação, vencedor, jogar de novo), jornada (missão resgatada, Primeiro Treino aceso, 6 lendárias, álbum), popup de subida de nível, Novidades (feed → matéria → destino), Desafios em breve, modal do tema (abre e fecha no Esc), estado logado com Google e refresh restaurando a mesma sala.
 - Funções reais simuladas: pontuação (1.000 instantâneo, 500 no limite, bônus de sequência travado em +250), curva de nível (150/250/350 XP, piso sem descer), 5 missões todas solo, resgate uma única vez, conquista legada acendendo pelo progresso sem carimbo, lendárias só no limite, fusão de perfis sem perder progresso e bolo da Maratona por categoria.
 - **Não testado em aparelho real, 2 dispositivos reais nem login Google real** — a simulação usa Firebase falso. Roteiro desse teste: (1) abrir o jogo no celular e conferir a home e uma página de modo; (2) criar sala num aparelho, entrar pelo QR/código em outro, jogar 2–3 perguntas conferindo feedback, ranking e pódio; (3) atualizar a página no meio da partida e confirmar que volta para a mesma sala; (4) entrar com Google, concluir um Treino e conferir recorde/jornada; (5) abrir Novidades e tocar num destino.
+
+## PWA instalável — baixar o jogo como aplicativo (30/12/2026)
+
+Aprovação do Thiago para tirar o PWA da lista de guardados, sobre a estrutura separada publicada no mesmo dia. O QuizVerso agora é **instalável como aplicativo** direto do navegador, sem loja, na mesma URL, com o mesmo link `?sala=CÓDIGO`, mesmo Firebase/regras, login, recordes e jornada. Instalar é opcional: quem não instalar joga no navegador como antes. Nenhuma regra de jogo, pontuação, missão ou fluxo mudou; contagens intactas (69 temas/1.380 perguntas, 280 com explicação) e vitrine de Desafios intocada.
+
+### Como instalar
+
+- **Android (Chrome):** abrir o jogo e tocar em **"Instalar o QuizVerso"** no rodapé da página inicial, quando o navegador oferecer; ou abrir o menu ⋮ do Chrome e escolher **"Instalar app"** / "Adicionar à tela inicial". O ícone dos cachorros entra na tela inicial e o jogo abre em tela cheia, como aplicativo.
+- **iPhone/iPad (Safari):** abrir o jogo no Safari, tocar em **Compartilhar** e escolher **"Adicionar à Tela de Início"**. O ícone entra na tela inicial e o jogo abre em tela cheia. (No iPhone não existe botão de instalar dentro do site: é o caminho do próprio Safari, e a orientação discreta no rodapé explica isso só para quem está no iPhone.)
+- **Computador (Chrome/Edge):** ícone de instalar na barra de endereço, quando aparecer.
+- A orientação dentro do jogo é discreta: fica no rodapé da home, sem popup, some quando o jogo já está instalado/aberto como aplicativo e some para sempre no aparelho se a pessoa tocar em "Agora não".
+
+### O que entrou
+
+| Arquivo | O que é |
+|---|---|
+| `manifest.webmanifest` | Manifesto: nome QuizVerso, abertura em tela cheia (`fullscreen` com reserva `standalone`), cores Horizonte Calmo (`#050814`), idioma pt-BR e ícones |
+| `assets/icon-192.svg`, `assets/icon-512.svg` | Ícones de instalação com os cachorros sobre o azul-marinho (SVG com arte embutida, como as outras artes do jogo, porque a rota de publicação aceita arquivos de texto) |
+| `assets/icon-maskable-512.svg` | Ícone adaptativo do Android: fundo azul-marinho até a borda e cachorros dentro da zona segura, para o recorte circular/quadrado do sistema não cortar a arte |
+| `assets/apple-touch-icon.svg` | Ícone de 180px para a tela inicial do iPhone |
+| `src/sw.js` → `sw.js` (gerado no build) | Service worker: guarda os arquivos do jogo no aparelho para abrir rápido, com o selo de versão da leva carimbado pelo `npm run build` |
+
+### Atualização segura (nunca preso em versão velha)
+
+- **Abrir o jogo é rede-primeiro:** com internet, sempre entra a versão mais nova publicada, inclusive abrindo pelo ícone instalado. Sem internet, abre a cópia guardada no aparelho — e o link `?sala=CÓDIGO` continua abrindo o jogo (a sala em si precisa de internet, como sempre).
+- Arquivos com selo de versão (`?v=...`) são imutáveis e vêm do cache; versão nova tem URL nova e baixa da rede. Ao ativar, o service worker apaga os caches das versões antigas.
+- Quem está no meio de uma partida **não é recarregado à força**: a versão nova vale na próxima abertura.
+- Nada de outro domínio entra no cache: Firebase, Google Analytics, fontes e imagens externas vão sempre para a rede, como antes. Por isso, sem internet abrem a estrutura e o catálogo guardados, mas Arena, login com Google e imagens externas de temas precisam de conexão.
+- Para publicar daqui em diante, o fluxo é o mesmo (`npm run build` e publicar a leva inteira): o build carimba o selo novo no `index.html` e gera o `sw.js` com o mesmo selo. Nunca editar `sw.js` na mão; a fonte é `src/sw.js`.
+
+### Validação desta leva
+
+- Manifesto válido (nome, tela cheia, cores, `start_url`/`scope` relativos à mesma URL) e ícones conferidos nos tamanhos declarados (192, 512 e 512 maskable, arte embutida decodificando em 512×512, cachorros dentro da zona segura do maskable).
+- Service worker simulado com as funções reais: instalação guarda os 17 arquivos centrais, ativação apaga cache de versão antiga, navegação online pega a versão nova da rede, navegação offline com `?sala=` abre a cópia guardada, arquivo versionado vem do cache sem rede e requisição de outro domínio (Firebase/CDN) não é interceptada.
+- Servido localmente: página, manifesto (tipo `application/manifest+json`), `sw.js` e ícones respondendo 200. Catálogo idêntico: 69 temas/1.380 perguntas, 20 por tema, 280 com explicação; `CHALLENGES` segue vazio.
+- **Não testado em aparelho real:** o convite de instalação do Android, o "Adicionar à Tela de Início" do iPhone e a abertura pelo ícone só se confirmam no celular. Roteiro: (1) Android — abrir o jogo no Chrome, instalar pelo rodapé ou pelo menu, abrir pelo ícone e conferir tela cheia; (2) iPhone — Safari, Compartilhar, Adicionar à Tela de Início, abrir pelo ícone; (3) nos dois — criar/entrar numa sala pelo aplicativo instalado e conferir que recordes e jornada são os mesmos do navegador.

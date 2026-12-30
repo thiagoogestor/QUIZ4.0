@@ -2,7 +2,7 @@
 <html lang="pt-br">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>QuizVerso — quiz multiplayer para jogar com a família</title>
     <meta name="description" content="QuizVerso: quiz multiplayer em tempo real para jogar com a família. Crie uma sala, compartilhe o código ou o QR code e dispute em mais de 50 temas." />
     <meta name="theme-color" content="#050814" />
@@ -15,11 +15,19 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://thiagoogestor.github.io/QUIZ4.0/assets/og-quizverso.svg" />
     <link rel="icon" type="image/svg+xml" href="assets/emblema-quizverso.svg" />
-    <link rel="apple-touch-icon" href="assets/emblema-quizverso.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.svg" />
+    <!-- PWA instalável (30/12/2026): manifesto, tela cheia e ícone
+         dos cachorros na tela inicial. Instalar é opcional; o jogo
+         continua igual no navegador para quem não instalar. -->
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="QuizVerso" />
     <!-- Estilos: Tailwind gerado no build (sem compilar no celular) +
          identidade própria do QuizVerso. O ?v= é o selo de versão do
          build, para o navegador não misturar arquivo velho com novo. -->
-    <link rel="stylesheet" href="assets/tailwind.css?v=fce7935472" />
+    <link rel="stylesheet" href="assets/tailwind.css?v=2b0490538c" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://images.unsplash.com">
     <link rel="preconnect" href="https://www.gstatic.com">
@@ -37,7 +45,7 @@
       });
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="assets/app.css?v=fce7935472" />
+    <link rel="stylesheet" href="assets/app.css?v=2b0490538c" />
 
     <!-- React UMD (o JSX já vem compilado em assets/app.js) -->
     <script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
@@ -56,8 +64,37 @@
         O QuizVerso precisa de JavaScript ligado para jogar. Ative o JavaScript do navegador e recarregue a página.
       </p>
     </noscript>
+    <script>
+      // PWA: guarda o convite de instalação do navegador (Android/
+      // Chrome) para o botão discreto no rodapé poder usá-lo, e
+      // registra o service worker que guarda os arquivos do jogo
+      // para abrir rápido. A navegação é rede-primeiro no sw.js,
+      // então versão nova publicada entra na próxima abertura.
+      window.__qvInstallPrompt = null;
+      window.addEventListener("beforeinstallprompt", function (event) {
+        event.preventDefault();
+        window.__qvInstallPrompt = event;
+        window.dispatchEvent(new Event("qv-install-ready"));
+      });
+      window.addEventListener("appinstalled", function () {
+        window.__qvInstallPrompt = null;
+        window.dispatchEvent(new Event("qv-installed"));
+      });
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker
+            .register("sw.js", { scope: "./", updateViaCache: "none" })
+            .then(function (registration) {
+              document.addEventListener("visibilitychange", function () {
+                if (document.visibilityState === "visible") registration.update().catch(function () {});
+              });
+            })
+            .catch(function () { /* sem service worker o jogo abre igual */ });
+        });
+      }
+    </script>
     <!-- Dados (temas/perguntas) antes do app: o app lê a const QUIZZES. -->
-    <script src="assets/data-quizzes.js?v=fce7935472"></script>
-    <script src="assets/app.js?v=fce7935472"></script>
+    <script src="assets/data-quizzes.js?v=2b0490538c"></script>
+    <script src="assets/app.js?v=2b0490538c"></script>
   </body>
 </html>

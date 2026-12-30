@@ -446,6 +446,77 @@
         return kind === "solo" ? "treino" : kind === "marathon" ? "maratona" : "desafios";
       }
 
+      // 📲 PWA instalável (30/12/2026): orientação discreta no rodapé
+      // da home, sem popup nem insistência. Some quando o jogo já
+      // está instalado/aberto como aplicativo ou quando a pessoa
+      // dispensa ("Agora não" fica guardado no aparelho).
+      function InstallAppHint() {
+        const [canInstall, setCanInstall] = useState(() => !!window.__qvInstallPrompt);
+        const [installed, setInstalled] = useState(false);
+        const [dismissed, setDismissed] = useState(() => {
+          try { return localStorage.getItem("quizverso_install_dismissed") === "1"; } catch (e) { return false; }
+        });
+        useEffect(() => {
+          const ready = () => setCanInstall(true);
+          const done = () => { setInstalled(true); setCanInstall(false); };
+          window.addEventListener("qv-install-ready", ready);
+          window.addEventListener("qv-installed", done);
+          return () => {
+            window.removeEventListener("qv-install-ready", ready);
+            window.removeEventListener("qv-installed", done);
+          };
+        }, []);
+        const standalone =
+          (window.matchMedia && (window.matchMedia("(display-mode: standalone)").matches || window.matchMedia("(display-mode: fullscreen)").matches)) ||
+          window.navigator.standalone === true;
+        if (standalone || installed || dismissed) return null;
+        const ua = window.navigator.userAgent || "";
+        const isIOS = /iphone|ipad|ipod/i.test(ua) || (window.navigator.platform === "MacIntel" && window.navigator.maxTouchPoints > 1);
+        const isAndroid = /android/i.test(ua);
+        if (!canInstall && !isIOS && !isAndroid) return null;
+        const dismiss = () => {
+          try { localStorage.setItem("quizverso_install_dismissed", "1"); } catch (e) {}
+          setDismissed(true);
+        };
+        const install = async () => {
+          const promptEvent = window.__qvInstallPrompt;
+          if (!promptEvent) return;
+          try {
+            await promptEvent.prompt();
+            const choice = await promptEvent.userChoice;
+            trackEvent("instalar_app", { resultado: choice && choice.outcome ? choice.outcome : "desconhecido" });
+            if (choice && choice.outcome === "accepted") setInstalled(true);
+          } catch (e) {}
+          window.__qvInstallPrompt = null;
+          setCanInstall(false);
+        };
+        return (
+          <div className="mx-auto mb-10 max-w-xl border-y border-white/10 py-6 text-center">
+            <p className="qv-ed-eyebrow">Na tela inicial</p>
+            <p className="mt-3 leading-relaxed text-white/85">
+              Instale o QuizVerso como aplicativo: ícone dos cachorros na tela inicial,
+              abertura em tela cheia e entrada mais rápida. Sem loja e sem ocupar quase nada.
+            </p>
+            {canInstall ? (
+              <button type="button" onClick={install} className="qv-btn qv-btn-secondary mt-4">
+                Instalar o QuizVerso
+              </button>
+            ) : (
+              <p className="qv-meta mx-auto mt-3 max-w-md leading-relaxed">
+                {isIOS
+                  ? "No iPhone: toque em Compartilhar no Safari e escolha \u201cAdicionar à Tela de Início\u201d."
+                  : "No Android: abra o menu do navegador e escolha \u201cInstalar app\u201d ou \u201cAdicionar à tela inicial\u201d."}
+              </p>
+            )}
+            <div>
+              <button type="button" onClick={dismiss} className="qv-btn qv-btn-tertiary mt-1">
+                Agora não
+              </button>
+            </div>
+          </div>
+        );
+      }
+
       // 🌱 Progressão leve (Bancada Mestra, passo 2): nível/XP, missões gentis,
       // conquistas, álbum de temas e sequência de dias sem punição. Fica no
       // aparelho e, logado com Google, espelha em users/{uid}/profile.
@@ -3638,6 +3709,7 @@ async function shareResult() {
 
       {/* 🦶 Rodapé */}
       <footer className="border-t border-white/10 bg-black/40 px-4 pb-12 pt-12 sm:px-6 lg:px-8">
+        <InstallAppHint />
         <div className="text-center">
           <h2 className="qv-h2">Fique conectado</h2>
           <a href="https://www.instagram.com/thiago.haddad/" target="_blank" rel="noreferrer"

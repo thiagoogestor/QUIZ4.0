@@ -7,6 +7,10 @@
 //   3. Carimba o selo de versão (?v=...) no index.html a partir do
 //      conteúdo dos arquivos, para o navegador não misturar versão
 //      velha com nova depois de publicar.
+//   4. Gera o sw.js da raiz (service worker do PWA instalável) a
+//      partir de src/sw.js, com o mesmo selo de versão: cache novo
+//      a cada leva e navegação rede-primeiro, para o jogador nunca
+//      ficar preso numa versão velha.
 //
 // Uso: npm install (uma vez) e depois npm run build.
 // Publique sempre index.html + assets/ + src/ da mesma leva.
@@ -49,7 +53,7 @@ execFileSync(
 
 // 3. Selo de versão no index.html
 const hash = createHash("sha256");
-for (const file of ["assets/app.js", "assets/tailwind.css", "assets/app.css", "assets/data-quizzes.js"]) {
+for (const file of ["assets/app.js", "assets/tailwind.css", "assets/app.css", "assets/data-quizzes.js", "manifest.webmanifest", "src/sw.js", "assets/icon-192.svg", "assets/icon-512.svg", "assets/icon-maskable-512.svg", "assets/apple-touch-icon.svg"]) {
   hash.update(readFileSync(join(root, file)));
 }
 const version = hash.digest("hex").slice(0, 10);
@@ -60,7 +64,11 @@ const index = readFileSync(indexPath, "utf8").replace(
 );
 writeFileSync(indexPath, index);
 
-for (const file of ["index.html", "assets/tailwind.css", "assets/app.css", "assets/data-quizzes.js", "assets/app.js"]) {
+// 4. Service worker do PWA com o selo desta leva
+const swSource = readFileSync(join(root, "src/sw.js"), "utf8");
+writeFileSync(join(root, "sw.js"), swSource.replaceAll("__QV_VERSION__", version));
+
+for (const file of ["index.html", "manifest.webmanifest", "sw.js", "assets/tailwind.css", "assets/app.css", "assets/data-quizzes.js", "assets/app.js"]) {
   console.log(file, statSync(join(root, file)).size, "bytes");
 }
 console.log("selo de versão:", version);
