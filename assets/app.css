@@ -322,3 +322,64 @@ body { background: var(--qv-bg); }
   .qv-bottom-nav { padding:.25rem .75rem calc(.25rem + env(safe-area-inset-bottom, 0px)); }
   .qv-bottom-nav-item { min-height:3rem; min-width:3.5rem; padding:.25rem .5rem; gap:.125rem; }
 }
+
+/* ===== Carrossel lateral de páginas da home (30/12/2026) =====
+   Conceito aprovado pelo Thiago: 7 páginas inteiras lado a lado
+   (Notícias, Ranking, Centro, Arena e Treino, Desafios, Maratona,
+   Perfil), sem respiro da página vizinha — um desenho inacabado de
+   colina/constelação tracejada na borda indica que há mais. Base de
+   7 ícones com a página atual em âmbar e ponto abaixo; setas nas
+   bordas no computador; transição pontual no sentido da troca, sem
+   movimento contínuo e respeitando prefers-reduced-motion. Nenhuma
+   regra da vitrine de Desafios foi tocada. */
+.qv-carousel-active { padding-bottom:6.5rem; }
+.qv-carousel-nav { gap:.125rem; padding:.375rem .375rem calc(.375rem + env(safe-area-inset-bottom, 0px)); }
+.qv-carousel-nav .qv-bottom-nav-item { flex:1 1 0; min-width:0; min-height:3.5rem;
+  padding:.375rem .125rem; gap:.1875rem; font-size:.75rem; line-height:1.1; }
+.qv-carousel-nav .qv-nav-dot { width:.3125rem; height:.3125rem; border-radius:999px;
+  background:transparent; }
+.qv-carousel-nav .qv-bottom-nav-on { color:#f2c078; }
+.qv-carousel-nav .qv-bottom-nav-on .qv-nav-dot { background:#f2c078; }
+@media (min-width:640px){
+  .qv-carousel-nav { gap:.25rem; padding:.5rem 1rem calc(.5rem + env(safe-area-inset-bottom, 0px)); }
+  .qv-carousel-nav .qv-bottom-nav-item { flex:0 1 auto; min-width:4.5rem; font-size:.8125rem; }
+}
+@media (min-width:1024px){
+  .qv-carousel-active { padding-bottom:7.5rem; }
+  .qv-carousel-nav { padding:.5rem 1rem; }
+}
+/* Desenho inacabado nas bordas (só do lado com página vizinha) */
+.qv-edge-sketch { position:fixed; top:50%; transform:translateY(-50%);
+  width:2.25rem; height:13.75rem; z-index:30; pointer-events:none; opacity:.85; }
+.qv-edge-left { left:0; }
+.qv-edge-right { right:0; transform:translateY(-50%) scaleX(-1); }
+@media (max-width:639px){ .qv-edge-sketch { width:1.5rem; height:10rem; } }
+/* Setas de página no computador (no celular, o gesto é deslizar) */
+.qv-carousel-arrow { display:none; }
+@media (min-width:768px){
+  .qv-carousel-arrow { position:fixed; top:50%; transform:translateY(-50%); z-index:40;
+    display:grid; place-items:center; width:3rem; height:3rem; border-radius:999px;
+    border:1px solid rgba(255,255,255,.18); background:rgba(5,8,20,.82);
+    color:rgba(255,255,255,.85); cursor:pointer; backdrop-filter:blur(8px);
+    -webkit-backdrop-filter:blur(8px);
+    transition:color .15s ease, background-color .15s ease, transform .15s ease; }
+  .qv-carousel-arrow:hover { color:#fdf3e3; background:rgba(255,255,255,.12); }
+  .qv-carousel-arrow:active { transform:translateY(-50%) scale(.96); }
+  .qv-carousel-arrow-left { left:1rem; }
+  .qv-carousel-arrow-right { right:1rem; }
+}
+/* Transição pontual entre páginas, no sentido da troca */
+@keyframes qv-slide-from-right { from { opacity:.35; transform:translateX(2rem); } to { opacity:1; transform:none; } }
+@keyframes qv-slide-from-left { from { opacity:.35; transform:translateX(-2rem); } to { opacity:1; transform:none; } }
+.qv-slide-from-right { animation:qv-slide-from-right .24s ease-out; }
+.qv-slide-from-left { animation:qv-slide-from-left .24s ease-out; }
+@media (prefers-reduced-motion: reduce){
+  .qv-slide-from-right, .qv-slide-from-left { animation:none; }
+}
+/* Linhas da folha de modos do Centro */
+.qv-sheet-row { display:flex; align-items:center; gap:1rem; width:100%;
+  min-height:4rem; padding:.875rem .25rem; border:0; border-top:1px solid rgba(255,255,255,.1);
+  background:transparent; color:#fff; cursor:pointer; text-align:left;
+  transition:background-color .15s ease; }
+.qv-sheet-row:hover { background:rgba(255,255,255,.05); }
+.qv-sheet-row:active { background:rgba(255,255,255,.09); }

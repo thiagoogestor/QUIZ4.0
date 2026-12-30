@@ -958,26 +958,29 @@ const playSound = (type) => {
         }); // home | room
         const [selectedTheme, setSelectedTheme] = useState(null); // card de informações do tema na home
         const [newsArticleId, setNewsArticleId] = useState(null); // 📰 matéria aberta na aba Novidades (null = feed)
-        const [homeDemo, setHomeDemo] = useState(0); // demonstração visual dos modos na home
+        // 🎠 Carrossel lateral de páginas da home (30/12/2026, conceito
+        // aprovado pelo Thiago): Notícias, Ranking, Centro, Arena e
+        // Treino, Desafios, Maratona e Perfil são páginas inteiras lado
+        // a lado. slideDir guarda o sentido da última troca para a
+        // transição pontual; modeSheetOpen/howToOpen são as folhas do
+        // Centro (escolher modo e como jogar).
+        const [slideDir, setSlideDir] = useState(0);
+        const [modeSheetOpen, setModeSheetOpen] = useState(false);
+        const [howToOpen, setHowToOpen] = useState(false);
+        const carouselTouchRef = useRef(null);
         const [restoring, setRestoring] = useState(() => { try { return !!localStorage.getItem("quizverso_session"); } catch (e) { return false; } }); // reconectando à sala após atualizar
         // 🎬 Vitrine de Desafios em tela cheia (sem o fundo roxo do app)
         const isChallengesCatalog = screen === "challenges" && (!local || local.kind !== "challenge");
         const isHomeCatalog = screen === "lobby" && lobbyStep === "home" && !restoring;
         const isModePage = (screen === "lobby" && lobbyStep === "room" && !restoring)
           || ((screen === "solo" || screen === "marathon") && (!local || (local.kind !== "solo" && local.kind !== "marathon")));
-        const isCatalog = isChallengesCatalog || isHomeCatalog || isModePage || screen === "profile" || screen === "news";
+        const isCatalog = isChallengesCatalog || isHomeCatalog || isModePage || screen === "profile" || screen === "news" || screen === "ranking" || screen === "modes";
         useEffect(() => {
           if (!selectedChallenge && !selectedTheme) return;
           const onKey = (e) => { if (e.key === "Escape") { setSelectedChallenge(null); setSelectedTheme(null); } };
           window.addEventListener("keydown", onKey);
           return () => window.removeEventListener("keydown", onKey);
         }, [selectedChallenge, selectedTheme]);
-        useEffect(() => {
-          if (!isHomeCatalog || selectedTheme) return;
-          try { if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return; } catch (e) {}
-          const t = setInterval(() => { if (!document.hidden) setHomeDemo((v) => (v + 1) % 4); }, 5000);
-          return () => clearInterval(t);
-        }, [isHomeCatalog, selectedTheme]);
         useEffect(() => {
           document.body.style.background = isCatalog ? "#050814" : "";
           return () => { document.body.style.background = ""; };
@@ -2631,6 +2634,69 @@ async function shareResult() {
           setScreen(mode);
         }
 
+        // 🎠 Carrossel lateral da home (30/12/2026): as 7 páginas são as
+        // telas reais do jogo lado a lado — Notícias (0), Ranking (1),
+        // Centro (2), Arena e Treino (3), Desafios (4), Maratona (5) e
+        // Perfil (6). Deslizar, tocar no ícone da base, seta no
+        // computador ou tecla de seta troca de página; partida em
+        // andamento, sala e Treino aberto ficam fora do carrossel.
+        const CAROUSEL_PAGE_NAMES = ["noticias", "ranking", "inicio", "arena-treino", "desafios", "maratona", "perfil"];
+        function carouselIndexOf() {
+          if (restoring || local) return null;
+          if (screen === "news") return 0;
+          if (screen === "ranking") return 1;
+          if (screen === "lobby" && lobbyStep === "home") return 2;
+          if (screen === "modes") return 3;
+          if (screen === "challenges") return 4;
+          if (screen === "marathon") return 5;
+          if (screen === "profile") return 6;
+          return null;
+        }
+        function goCarouselPage(index) {
+          const current = carouselIndexOf();
+          if (current === null || index === current || index < 0 || index > 6) return;
+          setSlideDir(index > current ? 1 : -1);
+          setModeSheetOpen(false); setHowToOpen(false);
+          trackEvent("abrir_pagina", { pagina: CAROUSEL_PAGE_NAMES[index] });
+          if (index === 0) { openNews(); return; }
+          if (index === 1) { setLocal(null); setErrorMsg(""); setScreen("ranking"); scrollToTopNow(); return; }
+          if (index === 2) { setLocal(null); setErrorMsg(""); setScreen("lobby"); setLobbyStep("home"); scrollToTopNow(); return; }
+          if (index === 3) { setLocal(null); setErrorMsg(""); setScreen("modes"); scrollToTopNow(); return; }
+          if (index === 4) { openLocalMode("challenges"); scrollToTopNow(); return; }
+          if (index === 5) { openLocalMode("marathon"); scrollToTopNow(); return; }
+          openProfile(); scrollToTopNow();
+        }
+        // Deslize lateral no celular, convivendo com a rolagem interna:
+        // só troca de página com gesto claramente horizontal, fora de
+        // campo de texto, modal e lista que rola para o lado.
+        function carouselTouchStart(e) {
+          const t = e.touches && e.touches[0];
+          carouselTouchRef.current = t ? { x: t.clientX, y: t.clientY, target: e.target } : null;
+        }
+        function carouselTouchEnd(e) {
+          const start = carouselTouchRef.current;
+          carouselTouchRef.current = null;
+          const current = carouselIndexOf();
+          if (!start || current === null) return;
+          if (modeSheetOpen || howToOpen || selectedTheme || selectedChallenge || levelUpPopup || confirmDialog) return;
+          const t = e.changedTouches && e.changedTouches[0];
+          if (!t) return;
+          const dx = t.clientX - start.x;
+          const dy = t.clientY - start.y;
+          if (Math.abs(dx) < 64 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+          let node = start.target;
+          while (node && node !== document.body) {
+            const tag = node.tagName;
+            if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+            if (node.scrollWidth > node.clientWidth + 8) {
+              const ox = window.getComputedStyle(node).overflowX;
+              if (ox === "auto" || ox === "scroll") return;
+            }
+            node = node.parentElement;
+          }
+          goCarouselPage(current + (dx < 0 ? 1 : -1));
+        }
+
         // Campo de busca de tema: nome, categoria ou número (sem acento)
         function renderThemeSearch(value, setValue, selectedKey, clearSelected, inputId) {
           return (
@@ -2907,6 +2973,46 @@ async function shareResult() {
           </button>
         );
 
+        // 🎠 Página atual do carrossel (null fora dele) e troca por
+        // tecla de seta no computador, sem brigar com campo de texto
+        // nem com modal aberto.
+        const carouselIndex = carouselIndexOf();
+        useEffect(() => {
+          if (carouselIndex === null) return;
+          const onKey = (e) => {
+            if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+            const tag = e.target && e.target.tagName;
+            if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target && e.target.isContentEditable)) return;
+            if (modeSheetOpen || howToOpen || selectedTheme || selectedChallenge || levelUpPopup || confirmDialog) return;
+            goCarouselPage(carouselIndex + (e.key === "ArrowRight" ? 1 : -1));
+          };
+          window.addEventListener("keydown", onKey);
+          return () => window.removeEventListener("keydown", onKey);
+        });
+        const carouselPages = [
+          { label: "Notícias", icon: (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true"><path d="M4 5a1 1 0 0 1 1-1h13v14H6a2 2 0 0 0-2 2zM18 8h2a1 1 0 0 1 1 1v9a2 2 0 0 1-2 2M7.5 8h7M7.5 11.5h7M7.5 15h4.5" /></svg>) },
+          { label: "Ranking", icon: (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true"><path d="M5 20v-6M12 20V6M19 20v-9" /><path d="M3.5 20h17" /></svg>) },
+          { label: "Início", icon: (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true"><path d="M3.5 18.5c3-4.5 6-6.5 8.5-6.5s5.5 2 8.5 6.5M5 8.5l3.5-2 3 2.5 3.5-3 3.5 2" /><circle cx="8.5" cy="6.5" r="1" fill="currentColor" stroke="none" /><circle cx="15" cy="5.5" r="1" fill="currentColor" stroke="none" /><circle cx="18.5" cy="8.5" r="1" fill="currentColor" stroke="none" /></svg>) },
+          { label: "Arena", icon: (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true"><path d="M4 4l11 11M20 4L9 15M14 14l3 3M7 14l-3 3M17.5 13.5L20 16M6.5 13.5L4 16" /></svg>) },
+          { label: "Desafios", icon: (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 5H4a3 3 0 0 0 3.2 3M17 5h3a3 3 0 0 1-3.2 3M12 14v3m-3.5 3h7M9.5 20l.7-3h3.6l.7 3" /></svg>) },
+          { label: "Maratona", icon: (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true"><path d="M5 21V4m0 1h11l-2.5 3.5L16 12H5" /></svg>) },
+          { label: "Perfil", icon: (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true"><circle cx="12" cy="8" r="3.6" /><path d="M5 20c1.4-3.2 4-4.8 7-4.8s5.6 1.6 7 4.8" /></svg>) },
+        ];
+        // Desenho inacabado na borda: colina e constelação em traço
+        // tracejado, só do lado em que existe outra página. Indica
+        // "há mais" sem mostrar respiro da página vizinha.
+        const edgeSketch = (side) => (
+          <div key={side} className={`qv-edge-sketch ${side === "left" ? "qv-edge-left" : "qv-edge-right"}`} aria-hidden="true">
+            <svg viewBox="0 0 40 220" fill="none" className="h-full w-full">
+              <polyline points="4,196 14,168 22,182 32,150 40,162" stroke="rgba(242,192,120,.55)" strokeWidth="1.4" strokeDasharray="4 5" strokeLinecap="round" />
+              <polyline points="2,60 12,44 22,54 34,36" stroke="rgba(165,243,252,.45)" strokeWidth="1.1" strokeDasharray="3 5" strokeLinecap="round" />
+              <circle cx="12" cy="44" r="1.8" fill="rgba(255,255,255,.7)" />
+              <circle cx="34" cy="36" r="1.8" fill="rgba(255,255,255,.7)" />
+              <circle cx="22" cy="96" r="1.5" fill="rgba(255,255,255,.55)" />
+            </svg>
+          </div>
+        );
+
         // 🏳️ Abandonar jogo (multiplayer em andamento): jogador comum sai da
         // sala e a partida continua para os outros; anfitrião fecha a sala
         // (diferente de "Desistir da partida", que volta todos à espera).
@@ -2917,11 +3023,14 @@ async function shareResult() {
         );
 
         return (
-          <div className={isCatalog ? "relative min-h-[100svh] w-full bg-[#050814]" : "min-h-[100svh] p-4 md:p-6 flex items-center justify-center"}>
+          <div className={isCatalog ? `relative min-h-[100svh] w-full bg-[#050814] ${carouselIndex !== null ? "qv-carousel-active" : ""}` : "min-h-[100svh] p-4 md:p-6 flex items-center justify-center"}
+            onTouchStart={carouselIndex !== null ? carouselTouchStart : undefined}
+            onTouchEnd={carouselIndex !== null ? carouselTouchEnd : undefined}>
              {!isCatalog && <BackdropFX />}
-            <div className={isCatalog ? "w-full" : "w-full max-w-5xl"}>
+            <div key={carouselIndex === null ? "app" : "pagina-" + carouselIndex}
+              className={`${isCatalog ? "w-full" : "w-full max-w-5xl"} ${carouselIndex !== null && slideDir !== 0 ? (slideDir > 0 ? "qv-slide-from-right" : "qv-slide-from-left") : ""}`}>
               {/* Header (só dentro da sala/jogo; a tela inicial é limpa) */}
-              {screen !== "lobby" && screen !== "profile" && screen !== "news" && !isModePage && (
+              {screen !== "lobby" && screen !== "profile" && screen !== "news" && screen !== "ranking" && screen !== "modes" && !isModePage && (
                 <div className={isChallengesCatalog ? "absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-3 bg-gradient-to-b from-black/70 via-black/35 to-transparent px-5 pb-8 pt-4 text-white/85 sm:px-10 lg:px-16" : "flex items-center justify-between mb-4 text-white/80"}>
                   <div className="flex items-center gap-3 text-xs">{isChallengesCatalog && localBackButton}{screen === "solo" ? "Treino" : screen === "marathon" ? "Maratona" : screen === "challenges" ? <span className="hidden sm:inline">🏆 Desafios</span> : <>Sala: <span className="font-mono font-bold tracking-widest">{room || "—"}</span></>}</div>
                   {authReady && user ? (
@@ -3024,6 +3133,7 @@ async function shareResult() {
       </div>
     );
   };
+  const retorno = dailyReturnInfo(profile);
   const albumEntries = Object.entries(QUIZZES).filter(([key]) => {
     const played = !!profile.playedThemes[key];
     return albumFilter === "todos" || (albumFilter === "jogados" ? played : !played);
@@ -3037,6 +3147,41 @@ async function shareResult() {
           <img src="assets/emblema-quizverso.svg" alt="" className="h-10 w-10" />
         </div>
       </header>
+      {/* 🎁 Recompensa de retorno (página Perfil do carrossel): trilha
+          gentil de 7 dias, uma vez por dia (America/Sao_Paulo). Faltar
+          recomeça a trilha, sem perder nada. */}
+      <section aria-label="Recompensa de retorno" className="mx-auto w-full max-w-4xl px-5 pt-5 sm:px-10">
+        <div className="qv-return-band">
+          <div className="w-full min-w-0">
+            <div className="flex items-center justify-between gap-3">
+              <p className="min-w-0 text-[15px] font-extrabold text-[#fdf3e3] sm:text-base">Recompensa de retorno <span className="qv-num" style={{ color: "var(--qv-warm)" }}>+{retorno.xp} XP hoje</span></p>
+              <button type="button" onClick={claimDailyReturn} disabled={retorno.claimedToday}
+                aria-label={retorno.claimedToday ? "Recompensa de retorno já resgatada hoje" : `Resgatar recompensa de retorno de ${retorno.xp} XP`}
+                className="qv-btn qv-btn-return shrink-0">
+                {retorno.claimedToday ? "Resgatado ✓" : "Resgatar"}
+              </button>
+            </div>
+            <p className="mt-1 text-sm leading-snug text-white/70">
+              {retorno.claimedToday
+                ? "Resgatada hoje. Volte amanhã para o próximo dia da trilha."
+                : "Volte todo dia e a trilha avança. Faltar recomeça do Dia 1, sem perder XP nem nível."}
+            </p>
+            <ol className="mt-2 flex items-start justify-between gap-1 sm:mt-3 sm:justify-start sm:gap-x-3" aria-label={`Trilha de retorno: você está no Dia ${retorno.position} de 7`}>
+              {DAILY_RETURN_XP.map((xp, di) => {
+                const day = di + 1;
+                const done = day < retorno.position || (day === retorno.position && retorno.claimedToday);
+                const today = day === retorno.position && !retorno.claimedToday;
+                return (
+                  <li key={day} className="flex w-9 flex-col items-center gap-1 text-center sm:w-10" aria-current={today ? "step" : undefined} aria-label={`Dia ${day}: ${xp} XP${done ? ", feito" : today ? ", hoje" : ""}`}>
+                    <span className={`qv-trail-dot ${done ? "qv-trail-done" : today ? "qv-trail-today" : ""}`} aria-hidden="true">{done ? "✓" : day}</span>
+                    <span className={`qv-num text-[13px] font-bold leading-tight ${today ? "text-[#fdf3e3]" : "text-white/55"}`}>{xp} XP</span>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        </div>
+      </section>
       <section className="relative overflow-hidden px-5 py-10 sm:px-10 lg:px-16">
         <img src="assets/hero-horizonte.svg" alt="" className="absolute inset-0 h-full w-full object-cover opacity-50" loading="lazy" decoding="async" />
         <div className="absolute inset-0 bg-gradient-to-b from-[#050814]/70 via-[#050814]/60 to-[#050814]" aria-hidden="true" />
@@ -3147,6 +3292,9 @@ async function shareResult() {
             </div>
           </div>
         ))}
+      </section>
+      <section className="mx-auto max-w-4xl px-5 pb-10 sm:px-10" aria-label="Instalar o QuizVerso">
+        <InstallAppHint />
       </section>
     </div>
   );
@@ -3309,143 +3457,192 @@ async function shareResult() {
   );
 })()}
 
+{screen === "ranking" && (() => {
+  // 🏆 Página Ranking do carrossel: recordes reais do jogador (aparelho
+  // e conta), pódio editorial dos três maiores e classificação como
+  // placar de jornal. Sem número inventado: ranking entre jogadores
+  // chega com os desafios e validação no servidor.
+  const info = levelInfo(profile.xp, profile.levelFloor);
+  const records = Object.entries(QUIZZES)
+    .map(([key, q]) => ({ key, quiz: q, best: soloRecordOf(key) }))
+    .filter((r) => r.best > 0)
+    .sort((a, b) => b.best - a.best);
+  const podium = records.slice(0, 3);
+  const rest = records.slice(3);
+  const cleanName = (q) => q.name.replace(/\s*\((8 a 12|10 a 14) anos\)\s*$/, "");
+  return (
+    <div className="bg-[#050814] text-white">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#050814]/90 backdrop-blur">
+        <div className="flex items-center justify-between gap-3 px-5 py-3 sm:px-10 lg:px-16">
+          <button type="button" onClick={() => goCarouselPage(2)} className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 text-sm font-semibold hover:bg-white/20 active:scale-[.98] transition">← Início</button>
+          <span className="text-sm font-extrabold uppercase tracking-widest text-[#fdf3e3]">Ranking</span>
+          <img src="assets/emblema-quizverso.svg" alt="" className="h-10 w-10" />
+        </div>
+      </header>
+      <section className="relative overflow-hidden px-5 py-10 sm:px-10 lg:px-16">
+        <img src="assets/hero-horizonte.svg" alt="" className="absolute inset-0 h-full w-full object-cover opacity-50" loading="lazy" decoding="async" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#050814]/70 via-[#050814]/60 to-[#050814]" aria-hidden="true" />
+        <div className="relative mx-auto max-w-4xl">
+          <p className="qv-ed-eyebrow">Seus recordes</p>
+          <h1 className="qv-headline mt-4">Ranking</h1>
+          <p className="mt-3 max-w-2xl leading-relaxed text-white/80">
+            Os maiores recordes que você já fez, tema a tema, salvos neste aparelho
+            {user ? " e na sua conta" : " — entrando com o Google, eles acompanham você"}.
+            O ranking entre jogadores chega com a nova geração de desafios.
+          </p>
+          <div className="qv-stat-grid mt-8" style={{ gridTemplateColumns: "repeat(3,1fr)" }}>
+            <span className="qv-stat"><strong>Nível {info.level}</strong><span>{profile.xp.toLocaleString("pt-BR")} XP</span></span>
+            <span className="qv-stat"><strong>{profile.matches}</strong><span>{profile.matches === 1 ? "partida concluída" : "partidas concluídas"}</span></span>
+            <span className="qv-stat"><strong>{records.length}</strong><span>{records.length === 1 ? "tema com recorde" : "temas com recorde"}</span></span>
+          </div>
+        </div>
+      </section>
+      <section className="mx-auto max-w-4xl px-5 pb-16 sm:px-10">
+        {records.length === 0 ? (
+          <div className="qv-empty mt-2">
+            <p className="qv-headline-sm">Nenhum recorde ainda</p>
+            <p className="mx-auto mt-2 max-w-md leading-relaxed text-white/65">
+              Conclua um Treino e o seu primeiro recorde aparece aqui, no pódio.
+            </p>
+            <button type="button" onClick={() => openLocalMode("solo")} className="qv-btn qv-btn-primary mt-5">
+              Jogar um Treino
+            </button>
+          </div>
+        ) : (
+          <>
+            <p className="qv-ed-eyebrow">Pódio dos seus recordes</p>
+            <ol className="mt-4 border-b border-white/10">
+              {podium.map((r, i) => (
+                <li key={r.key} className="qv-rank-row">
+                  <span className="flex min-w-0 items-center gap-3">
+                    <span className="qv-rank-pos">{String(i + 1).padStart(2, "0")}</span>
+                    <span className="min-w-0">
+                      <span className="block truncate font-extrabold text-[#fdf3e3]">{cleanName(r.quiz)}</span>
+                      <span className="mt-0.5 block text-xs font-semibold text-white/55">{themeNumberLabel(r.key)} • {themeCategory(r.key)}</span>
+                    </span>
+                  </span>
+                  <span className="qv-num shrink-0 text-lg font-extrabold text-[#f2c078]">{r.best.toLocaleString("pt-BR")} pts</span>
+                </li>
+              ))}
+            </ol>
+            {rest.length > 0 && (
+              <>
+                <p className="qv-ed-eyebrow mt-10">Classificação completa</p>
+                <ol className="mt-4 border-b border-white/10">
+                  {rest.map((r, i) => (
+                    <li key={r.key} className="qv-rank-row">
+                      <span className="flex min-w-0 items-center gap-3">
+                        <span className="qv-rank-pos">{String(i + 4).padStart(2, "0")}</span>
+                        <span className="min-w-0">
+                          <span className="block truncate font-bold text-white/90">{cleanName(r.quiz)}</span>
+                          <span className="mt-0.5 block text-xs font-semibold text-white/55">{themeNumberLabel(r.key)} • {themeCategory(r.key)}</span>
+                        </span>
+                      </span>
+                      <span className="qv-num shrink-0 font-extrabold text-white/85">{r.best.toLocaleString("pt-BR")} pts</span>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
+            <p className="mt-6 text-sm leading-relaxed text-white/60">
+              Recorde é a sua melhor pontuação no tema, no Treino ou na sala. Bata o próprio recorde
+              jogando de novo — a página vizinha Arena e Treino é o caminho.
+            </p>
+            <button type="button" onClick={() => goCarouselPage(3)} className="qv-btn qv-btn-secondary mt-4">
+              Ir para Arena e Treino
+            </button>
+          </>
+        )}
+      </section>
+    </div>
+  );
+})()}
+
+{screen === "modes" && (
+  <div className="bg-[#050814] text-white">
+    <header className="sticky top-0 z-30 border-b border-white/10 bg-[#050814]/90 backdrop-blur">
+      <div className="flex items-center justify-between gap-3 px-5 py-3 sm:px-10 lg:px-16">
+        <button type="button" onClick={() => goCarouselPage(2)} className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 text-sm font-semibold hover:bg-white/20 active:scale-[.98] transition">← Início</button>
+        <span className="text-sm font-extrabold uppercase tracking-widest text-[#fdf3e3]">Arena e Treino</span>
+        <img src="assets/emblema-quizverso.svg" alt="" className="h-10 w-10" />
+      </div>
+    </header>
+    <section className="relative overflow-hidden px-5 py-10 sm:px-10 lg:px-16">
+      <img src="assets/arena-horizonte.svg" alt="" className="absolute inset-0 h-full w-full object-cover opacity-50" loading="lazy" decoding="async" />
+      <div className="absolute inset-0 bg-gradient-to-b from-[#050814]/70 via-[#050814]/60 to-[#050814]" aria-hidden="true" />
+      <div className="relative mx-auto max-w-4xl">
+        <p className="qv-ed-eyebrow">Partida direta</p>
+        <h1 className="qv-headline mt-4">Arena e Treino</h1>
+        <p className="mt-3 max-w-2xl leading-relaxed text-white/80">
+          Com a família, cada um no seu celular, ou sozinho no seu ritmo.
+          Os dois caminhos começam aqui.
+        </p>
+      </div>
+    </section>
+    <section className="mx-auto max-w-4xl px-5 pb-16 sm:px-10">
+      <div className="border-t border-white/10 py-8">
+        <div className="flex items-baseline gap-3">
+          <span className="qv-step-num" aria-hidden="true">01</span>
+          <h2 className="qv-headline-sm">Arena</h2>
+        </div>
+        <p className="mt-3 max-w-2xl leading-relaxed text-white/75">
+          Duelo ao vivo com a família: crie a sala, mostre o QR code e jogue com
+          ranking ao vivo, times Azul e Verde e pódio no final. Já tem um código?
+          Entre direto na sala de quem convidou.
+        </p>
+        <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+          <button type="button" onClick={() => openRoom(false)} className="qv-btn qv-btn-primary">
+            Criar sala
+          </button>
+          <button type="button" onClick={() => openRoom(true)} className="qv-btn qv-btn-secondary">
+            Entrar com código
+          </button>
+        </div>
+      </div>
+      <div className="border-t border-white/10 py-8">
+        <div className="flex items-baseline gap-3">
+          <span className="qv-step-num" aria-hidden="true">02</span>
+          <h2 className="qv-headline-sm">Treino</h2>
+        </div>
+        <p className="mt-3 max-w-2xl leading-relaxed text-white/75">
+          Perguntas no seu ritmo, sem sala e sem login: 20 perguntas do tema,
+          explicação a cada resposta e recorde pessoal para bater. É também onde
+          moram os temas numerados, com busca e filtro por idade e categoria.
+        </p>
+        <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+          <button type="button" onClick={() => openLocalMode("solo")} className="qv-btn qv-btn-secondary">
+            Escolher tema e treinar
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+)}
+
 {screen === "lobby" && !restoring && lobbyStep === "home" && (() => {
   const featured = featuredChallengeOfDay();
   const featuredBest = featured ? (challengeBest[featured.id] || 0) : 0;
   const entries = Object.entries(QUIZZES);
-  const dayOffset = Math.floor(Date.now() / 86400000);
-  const rotate = (arr, n) => { const k = arr.length ? dayOffset % arr.length : 0; return arr.slice(k).concat(arr.slice(0, k)).slice(0, n); };
-  const ageBadgeHome = (q) => !q.age ? "bg-red-600 text-white" : q.age === "8-12" ? "bg-emerald-500 text-white" : "bg-amber-400 text-black";
-  const ageLabelHome = (q) => !q.age ? "Geral" : q.age === "8-12" ? "8 a 12 anos" : "10 a 14 anos";
-  const cleanName = (q) => q.name.replace(/\s*\((8 a 12|10 a 14) anos\)\s*$/, "");
-  const themeRows = [
-    { label: "Em alta esta semana", items: rotate(entries, 12) },
-    { label: "Para 8 a 12 anos", items: entries.filter(([, q]) => q.age === "8-12") },
-    { label: "Para 10 a 14 anos", items: entries.filter(([, q]) => q.age === "10-14") },
-    { label: "Para toda a família", items: rotate(entries.filter(([, q]) => !q.age), 18) },
-  ];
-  const openMode = (id) => { if (id === "sala") openRoom(false); else openLocalMode(id); };
-  // 🏠 Tela inicial de jogo (30/12/2026, conceito aprovado pelo Thiago,
-  // estrutura inspirada em tela inicial de jogo mobile, identidade
-  // Horizonte Calmo): topo do jogador com nível/XP reais da jornada,
-  // recompensa de retorno em trilha gentil, cachorros + nome no centro,
-  // um botão gigante de jogar, modos 01-04 em grade 2x2 e navegação
-  // inferior fixa. O restante da home editorial segue abaixo, inteiro.
+  // 🎠 Página Centro do carrossel (30/12/2026, conceito aprovado pelo
+  // Thiago): tela única, sem rolagem — topo fino do jogador, cachorros
+  // Horizonte Calmo no centro, botão que abre a lista de modos e o
+  // Jogar dominante. Notícias, Ranking, Arena e Treino, Desafios,
+  // Maratona e Perfil são as páginas vizinhas; temas/categorias vivem
+  // no seletor do Treino e o como jogar abre em folha própria.
   const lvl = levelInfo(profile.xp, profile.levelFloor);
-  const retorno = dailyReturnInfo(profile);
   const playerName = (user && user.displayName) || name.trim() || "Convidado";
-  const modeTiles = [
-    { id: "sala", num: "01", title: "Arena", promise: "Duelo ao vivo com a família, cada um no seu celular.",
-      icon: (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true"><path d="M4 4l11 11M20 4L9 15M14 14l3 3M7 14l-3 3M17.5 13.5L20 16M6.5 13.5L4 16" /></svg>) },
-    { id: "solo", num: "02", title: "Treino", promise: "Perguntas no seu ritmo, sem pressa.",
-      icon: (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true"><path d="M12 6c-1.5-1.6-4-2.4-7-2.4v14c3 0 5.5.8 7 2.4 1.5-1.6 4-2.4 7-2.4v-14c-3 0-5.5.8-7 2.4zM12 6v14" /><circle cx="12" cy="11" r="2.2" /></svg>) },
-    { id: "marathon", num: "03", title: "Maratona", promise: "Um aparelho, todo mundo junto, casa a casa.",
-      icon: (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true"><path d="M5 21V4m0 1h11l-2.5 3.5L16 12H5" /></svg>) },
-    { id: "challenges", num: "04", title: "Desafios", promise: "Lançamentos exclusivos e ranking de recorde.",
-      icon: (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 5H4a3 3 0 0 0 3.2 3M17 5h3a3 3 0 0 1-3.2 3M12 14v3m-3.5 3h7M9.5 20l.7-3h3.6l.7 3" /></svg>) },
-  ];
-  const goThemes = () => {
-    const el = document.getElementById("temas");
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-  const selTheme = selectedTheme && QUIZZES[selectedTheme] ? { key: selectedTheme, quiz: QUIZZES[selectedTheme] } : null;
-  // 🎥 Demonstração visual dos modos (mockups leves, sem vídeo pesado)
-  const demoModes = [
-    { id: "sala", title: "Arena", text: "O anfitrião cria a sala e mostra o QR code. Cada pessoa entra pelo próprio celular, escolhe nome e time, e todo mundo responde junto, com ranking ao vivo." },
-    { id: "solo", title: "Treino", text: "Treine sozinho no seu ritmo: 20 perguntas do tema, explicação a cada resposta e recorde pessoal para bater na próxima." },
-    { id: "marathon", title: "Maratona", text: "Um aparelho só, de 2 a 8 jogadores por nome. Acerte, avance no tabuleiro de 20 casas e passe o celular para o próximo." },
-    { id: "challenges", title: "Desafios", text: "A vitrine está sendo preparada para uma nova geração de desafios: lançamentos exclusivos, por tempo limitado, com ranking de recorde. Novos desafios em breve." },
-  ];
-  const renderDemoMock = (id) => {
-    if (id === "sala") return (
-      <div className="text-center">
-        <p className="text-[13px] font-extrabold uppercase tracking-widest text-white/55">Código da sala</p>
-        <p className="mt-1 font-mono text-4xl font-extrabold tracking-[.3em]">4829</p>
-        <div className="mx-auto mt-4 grid w-36 grid-cols-7 gap-1 rounded-xl bg-white p-3" aria-hidden="true">
-          {[1,1,1,0,1,1,1, 1,0,1,0,1,0,1, 1,1,1,0,0,1,0, 0,0,1,1,0,1,1, 1,0,0,1,1,0,1, 1,0,1,0,1,1,0, 1,1,1,0,1,0,1].map((v, i) => (
-            <span key={i} className={`aspect-square rounded-[2px] ${v ? "bg-slate-900" : "bg-white"}`} />
-          ))}
-        </div>
-        <div className="mt-4 flex flex-wrap justify-center gap-2 text-[13px] font-bold">
-          <span className="rounded-full bg-sky-500/20 px-3 py-1.5 text-sky-200">● Ana entrou</span>
-          <span className="rounded-full bg-emerald-500/20 px-3 py-1.5 text-emerald-200">● Pedro entrou</span>
-          <span className="rounded-full bg-white/10 px-3 py-1.5 text-white/70">Vovó entrou</span>
-        </div>
-        <p className="mt-4 rounded-xl bg-white/5 px-4 py-3 text-sm text-white/75">Ranking ao vivo a cada pergunta — quem responde rápido soma mais.</p>
-      </div>
-    );
-    if (id === "solo") return (
-      <div>
-        <p className="flex items-center justify-between text-[13px] font-bold text-white/60"><span>Pergunta 3 de 20</span><span>⏱ 15s</span></p>
-        <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full w-1/4 rounded-full bg-emerald-400" /></div>
-        <p className="mt-4 text-lg font-extrabold leading-snug">Qual é o maior planeta do Sistema Solar?</p>
-        <div className="mt-4 grid gap-2 text-sm font-bold">
-          <span className="rounded-xl bg-rose-500/85 px-4 py-3">▲ Marte</span>
-          <span className="rounded-xl bg-emerald-500 px-4 py-3 ring-2 ring-white">● Júpiter ✓</span>
-          <span className="rounded-xl bg-sky-500/85 px-4 py-3">◆ Saturno</span>
-          <span className="rounded-xl bg-amber-500/85 px-4 py-3">■ Terra</span>
-        </div>
-        <p className="mt-4 rounded-xl border border-emerald-300/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-100">Júpiter é tão grande que caberiam mais de 1.300 Terras dentro dele.</p>
-      </div>
-    );
-    if (id === "marathon") return (
-      <div>
-        <p className="qv-card-sm px-4 py-3 text-center font-extrabold text-violet-100">Vez de Ana — passe o aparelho</p>
-        <div className="mt-4 grid grid-cols-5 gap-1.5" aria-hidden="true">
-          {Array.from({ length: 20 }, (_, i) => (
-            <span key={i} className={`grid aspect-square place-items-center rounded-lg text-[13px] font-extrabold ${i === 6 ? "bg-rose-500 text-white" : i === 11 ? "bg-sky-500 text-white" : i === 19 ? "bg-amber-400 text-black" : "bg-white/10 text-white/45"}`}>
-              {i === 6 ? "A" : i === 11 ? "P" : i === 19 ? "20" : i + 1}
-            </span>
-          ))}
-        </div>
-        <div className="mt-4 grid gap-2 text-sm font-bold">
-          <span className="flex justify-between rounded-xl bg-white/5 px-4 py-2.5"><span>Ana</span><span>casa 7 • 2.450 pts</span></span>
-          <span className="flex justify-between rounded-xl bg-white/5 px-4 py-2.5"><span>Pedro</span><span>casa 12 • 3.100 pts</span></span>
-        </div>
-        <p className="mt-3 text-center text-[13px] text-white/60">Acerto avança 2 casas — rápido, avança 3.</p>
-      </div>
-    );
-    return (
-      <div>
-        <div className="relative overflow-hidden rounded-xl bg-[#0b1020] border border-white/10">
-          <img src="assets/hero-horizonte.svg" alt="" loading="lazy" decoding="async" className="h-40 w-full object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/90 to-transparent" aria-hidden="true" />
-          <div className="absolute inset-x-0 bottom-0 p-4">
-            <span className="rounded bg-red-600 px-2 py-0.5 text-[13px] font-extrabold uppercase tracking-wide text-white">Em breve</span>
-            <p className="mt-1.5 text-xl font-extrabold drop-shadow">Novos desafios em breve</p>
-          </div>
-        </div>
-        <div className="mt-4 grid grid-cols-3 gap-2 text-center text-sm">
-          <span className="rounded-xl bg-white/5 px-2 py-3"><strong className="block text-lg">1 mês</strong>lançamento exclusivo</span>
-          <span className="rounded-xl bg-white/5 px-2 py-3"><strong className="block text-lg">⏳</strong>janela de 1 mês</span>
-          <span className="rounded-xl bg-white/5 px-2 py-3"><strong className="block text-lg text-amber-200">⭐</strong>ranking de recorde</span>
-        </div>
-        <p className="mt-4 rounded-xl border border-white/20 bg-white/5 px-4 py-3 text-center font-extrabold uppercase tracking-wide text-white/85">Vitrine em preparação</p>
-      </div>
-    );
-  };
-  const featureItems = [
-    { title: "Diversão casual", text: "Fácil de aprender para crianças e avós, com profundidade para quem quer bater o recorde.", img: HOME_MODES[0].img, gradient: HOME_MODES[0].gradient },
-    { title: "Grátis e sem conta", text: "Entre pelo QR code ou pelo código da sala. Conta com Google é opcional, só para salvar recordes.", img: HOME_MODES[1].img, gradient: HOME_MODES[1].gradient },
-    { title: "Entre na ação", text: "Sala pronta em segundos, perguntas rápidas e até 1.000 pontos por acerto veloz.", img: COVER("photo-1451187580459-43490279c0fa"), gradient: "from-sky-600 via-blue-800 to-slate-950" },
-    { title: "Em qualquer tela", text: "Celular, tablet ou computador — e na Maratona, um aparelho só para todo mundo.", img: HOME_MODES[2].img, gradient: HOME_MODES[2].gradient },
-  ];
-  const modeDetails = {
-    sala: "Crie a sala, mostre o QR code e jogue com ranking ao vivo, times Azul e Verde e pódio no final.",
-    solo: "20 perguntas do tema escolhido, explicação a cada resposta e recorde pessoal salvo no aparelho ou na conta.",
-    marathon: "De 2 a 8 jogadores por nome, perguntas de toda a categoria e tabuleiro de 20 casas até a chegada.",
-    challenges: "Vitrine em preparação para lançamentos exclusivos: janela de 1 mês com ranking de recorde e, depois, o quiz entra no modo sala.",
-  };
-  const otherGames = [
-    { title: "História de Cantores", type: "Site • Música brasileira", text: "Vinicius, Chico, Caetano e Toquinho: fases, discografias e vídeos.", url: "https://thiagoogestor.github.io/historiadecantores/", img: COVER("photo-1470225620780-dba8ba36b745"), gradient: "from-purple-600 via-violet-800 to-slate-950" },
+  const sheetModes = [
+    { id: "sala", num: "01", title: "Arena", promise: "Duelo ao vivo com a família, cada um no seu celular.", action: () => openRoom(false) },
+    { id: "solo", num: "02", title: "Treino", promise: "Perguntas no seu ritmo, sem pressa, com recorde pessoal.", action: () => openLocalMode("solo") },
+    { id: "marathon", num: "03", title: "Maratona", promise: "Um aparelho, todo mundo junto, casa a casa.", action: () => openLocalMode("marathon") },
+    { id: "challenges", num: "04", title: "Desafios", promise: "Lançamentos exclusivos e ranking de recorde.", action: () => openLocalMode("challenges") },
   ];
   return (
-    <div className="qv-home bg-[#050814] pb-24 text-white lg:pb-28">
+    <div className="qv-home flex min-h-[100svh] flex-col bg-[#050814] text-white">
       {errorMsg && <div role="alert" className="m-4 rounded-xl border border-rose-400/50 bg-rose-500/15 px-4 py-3 text-sm text-rose-100">{errorMsg}</div>}
 
-      {/* 👤 Topo do jogador: nome, nível e progresso de XP reais da
-          jornada (sem moeda nem gema inventada) + conta. No desktop, a
-          navegação de seções continua logo abaixo, como antes. */}
+      {/* 👤 Topo fino do jogador: nome, nível e progresso de XP reais
+          da jornada (sem moeda nem gema inventada) + conta. */}
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#050814]/90 backdrop-blur">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 py-2 sm:gap-3 sm:px-6 sm:py-3 lg:px-8">
           <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -3475,482 +3672,142 @@ async function shareResult() {
             )}
           </div>
         </div>
-        <nav className="mx-auto hidden w-full max-w-6xl items-center gap-2 px-4 pb-2 text-sm font-semibold text-white/80 sm:px-6 md:flex lg:px-8" aria-label="Seções da página">
-          <a href="#modos" className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Modos</a>
-          <a href="#temas" className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Temas</a>
-          <button type="button" onClick={() => openLocalMode("challenges")} className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Desafios</button>
-          <a href="#como-jogar" className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Como jogar</a>
-          <button type="button" onClick={() => openNews()} className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Novidades</button>
-          <button type="button" onClick={openProfile} className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Jornada</button>
-        </nav>
       </header>
 
-      {/* 🎁 Recompensa de retorno: trilha gentil de 7 dias, uma vez por
-          dia (America/Sao_Paulo). Faltar recomeça a trilha, sem perder
-          nada — a regra fica escrita na própria faixa. */}
-      <section aria-label="Recompensa de retorno" className="mx-auto w-full max-w-6xl px-4 pt-3 sm:px-6 sm:pt-4 lg:px-8">
-        <div className="qv-return-band">
-          <div className="w-full min-w-0">
-            <div className="flex items-center justify-between gap-3">
-              <p className="min-w-0 text-[15px] font-extrabold text-[#fdf3e3] sm:text-base">Recompensa de retorno <span className="qv-num" style={{ color: "var(--qv-warm)" }}>+{retorno.xp} XP hoje</span></p>
-              <button type="button" onClick={claimDailyReturn} disabled={retorno.claimedToday}
-                aria-label={retorno.claimedToday ? "Recompensa de retorno já resgatada hoje" : `Resgatar recompensa de retorno de ${retorno.xp} XP`}
-                className="qv-btn qv-btn-return shrink-0">
-                {retorno.claimedToday ? "Resgatado ✓" : "Resgatar"}
-              </button>
-            </div>
-            <p className="mt-1 text-sm leading-snug text-white/70">
-              {retorno.claimedToday
-                ? "Resgatada hoje. Volte amanhã para o próximo dia da trilha."
-                : "Volte todo dia e a trilha avança. Faltar recomeça do Dia 1, sem perder XP nem nível."}
-            </p>
-            <ol className="mt-2 flex items-start justify-between gap-1 sm:mt-3 sm:justify-start sm:gap-x-3" aria-label={`Trilha de retorno: você está no Dia ${retorno.position} de 7`}>
-              {DAILY_RETURN_XP.map((xp, di) => {
-                const day = di + 1;
-                const done = day < retorno.position || (day === retorno.position && retorno.claimedToday);
-                const today = day === retorno.position && !retorno.claimedToday;
-                return (
-                  <li key={day} className="flex w-9 flex-col items-center gap-1 text-center sm:w-10" aria-current={today ? "step" : undefined} aria-label={`Dia ${day}: ${xp} XP${done ? ", feito" : today ? ", hoje" : ""}`}>
-                    <span className={`qv-trail-dot ${done ? "qv-trail-done" : today ? "qv-trail-today" : ""}`} aria-hidden="true">{done ? "✓" : day}</span>
-                    <span className={`qv-num text-[13px] font-bold leading-tight ${today ? "text-[#fdf3e3]" : "text-white/55"}`}>{xp} XP</span>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-        </div>
-      </section>
-
       {/* 🐕 Presença central: cachorros Horizonte Calmo + nome do jogo,
-          com o botão gigante de jogar como ação dominante única. */}
-      <section id="inicio" className="relative w-full scroll-mt-24 overflow-hidden bg-[#050814]">
+          escolher modo e o Jogar dominante. Tela única, sem rolagem. */}
+      <section id="inicio" className="relative flex w-full flex-1 flex-col overflow-hidden bg-[#050814]">
         <img src="assets/hero-horizonte.svg" alt="" className="absolute inset-0 h-full w-full object-cover object-center" loading="eager" fetchpriority="high" />
         <div className="absolute inset-0 bg-gradient-to-b from-[#050814]/70 via-[#050814]/30 to-[#050814]" aria-hidden="true" />
-        <div className="relative z-[1] mx-auto flex w-full max-w-6xl flex-col items-center px-4 pb-4 pt-4 text-center sm:px-6 sm:pb-14 sm:pt-14 lg:px-8">
-          <img src="assets/logo-quizverso.svg" alt="QuizVerso — os dois cachorros mascotes olhando para as perguntas" className="w-full max-w-[9rem] drop-shadow-2xl sm:max-w-md" />
+        <div className="relative z-[1] mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center px-4 pb-28 pt-4 text-center sm:px-6 lg:px-8">
+          <img src="assets/logo-quizverso.svg" alt="QuizVerso — os dois cachorros mascotes olhando para as perguntas" className="w-full max-w-[10rem] drop-shadow-2xl sm:max-w-md" />
           <h1 className="qv-home-headline mt-3 drop-shadow-lg sm:mt-8">Perguntas rápidas.<br />Família inteira jogando.</h1>
           <p className="mt-2 text-sm font-semibold text-white/90 drop-shadow sm:mt-3 sm:text-base">Quiz multiplayer • Grátis • Sem conta para entrar</p>
-          <div className="mt-4 flex w-full max-w-md items-center justify-center gap-2 sm:mt-8 sm:flex-col sm:gap-0">
-            <button type="button" onClick={() => openRoom(false)} aria-label="Jogar agora criando uma sala" className="qv-btn-play min-w-0 flex-1 sm:flex-none">
+          <div className="mt-6 flex w-full max-w-md flex-col items-stretch gap-2 sm:mt-8">
+            <button type="button" onClick={() => setModeSheetOpen(true)} aria-haspopup="dialog"
+              className="qv-btn qv-btn-secondary">
+              Escolher modo
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden="true"><path d="M6 9.5l6 6 6-6" /></svg>
+            </button>
+            <button type="button" onClick={() => openRoom(false)} aria-label="Jogar agora criando uma sala" className="qv-btn-play w-full">
               <span className="qv-btn-play-icon" aria-hidden="true">▶</span>
               <span>Jogar agora</span>
             </button>
-            <button type="button" onClick={() => openRoom(true)} aria-label="Entrar com código" className="qv-btn qv-btn-tertiary shrink-0 px-2 text-sm text-white/85 sm:mt-2 sm:text-base">
-              <span className="sm:hidden">Código</span><span className="hidden sm:inline">Entrar com código</span>
+            <button type="button" onClick={() => openRoom(true)} aria-label="Entrar com código" className="qv-btn qv-btn-tertiary text-white/85">
+              Entrar com código
             </button>
           </div>
           {featured ? (
-            <p className="mt-4 hidden text-sm text-white/75 sm:block">
+            <p className="mt-4 text-sm text-white/75">
               <span className="qv-badge mr-2 bg-red-600 text-white">Quiz em Destaque</span>
               Hoje: <strong className="text-white">{featured.title.replace(/^Desafio /, "")}</strong> • {featured.count} perguntas • {featured.ageLabel}
               {featuredBest > 0 && <span className="font-bold text-amber-200"> • Recorde: {featuredBest} pts</span>}{" "}
               <button type="button" onClick={() => { openLocalMode("challenges"); setSelectedChallenge(featured); }} className="font-bold text-white underline hover:opacity-80">Ver o desafio</button>
             </p>
           ) : (
-            <p className="mt-4 hidden text-sm text-white/75 sm:block">
+            <p className="mt-4 text-sm text-white/75">
               <span className="qv-badge mr-2 bg-red-600 text-white">Em breve</span>
               Novos desafios estão a caminho, com ranking de recorde.{" "}
               <button type="button" onClick={() => openLocalMode("challenges")} className="font-bold text-white underline hover:opacity-80">Ver a vitrine</button>
             </p>
           )}
-          <p className="qv-meta qv-num mt-3 hidden sm:block">{entries.length} temas • {entries.reduce((s, [, q]) => s + q.questions.length, 0).toLocaleString("pt-BR")} perguntas • acertar rápido vale até 1.000 pts</p>
+          <p className="qv-meta qv-num mt-3">{entries.length} temas • {entries.reduce((s, [, q]) => s + q.questions.length, 0).toLocaleString("pt-BR")} perguntas • acertar rápido vale até 1.000 pts</p>
+          <p className="qv-meta mt-2 hidden sm:block">Deslize para os lados ou use as setas: Notícias, Ranking, modos, Desafios, Maratona e Perfil são páginas vizinhas.</p>
         </div>
       </section>
 
-      {/* 🎮 Modos 01-04 em grade 2x2: entrada rápida para cada destino.
-          O detalhe editorial de cada modo continua abaixo, em #modos. */}
-      <section aria-label="Modos de jogo" className="mx-auto w-full max-w-6xl px-4 pt-3 sm:px-6 sm:pt-0 lg:px-8">
-        <div className="grid grid-cols-2 gap-2 sm:gap-4">
-          {modeTiles.map((m) => (
-            <button key={m.id} type="button" onClick={() => openMode(m.id)} aria-label={`Entrar no modo ${m.title}`}
-              className="qv-mode-tile">
-              <span className="flex items-start justify-between gap-2">
-                <span className="qv-num text-sm font-extrabold tracking-widest" style={{ color: "var(--qv-warm)" }} aria-hidden="true">{m.num}</span>
-                <span style={{ color: "var(--qv-warm)" }}>{m.icon}</span>
-              </span>
-              <span className="mt-2 block text-lg font-extrabold leading-tight text-[#fdf3e3] sm:mt-3 sm:text-2xl">{m.title}</span>
-              <span className="mt-1 block text-sm leading-snug text-white/70">{m.promise}</span>
-              <span className="mt-3 hidden text-right font-extrabold sm:block" style={{ color: "var(--qv-warm)" }} aria-hidden="true">→</span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {/* 🌱 Sua jornada: nível, missões e álbum (Bancada Mestra, passo 2) */}
-      <section id="jornada" className="scroll-mt-24 qv-section">
-        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 border-y border-white/10 py-8 sm:flex-row sm:items-center">
-          <div className="min-w-0 flex-1">
-            <p className="qv-ed-eyebrow">Sua jornada</p>
-            <h2 className="qv-headline-sm mt-3 qv-num">Nível {levelInfo(profile.xp, profile.levelFloor).level} • {profile.xp.toLocaleString("pt-BR")} XP</h2>
-            <div className="qv-timer mt-4 max-w-md" aria-hidden="true">
-              <div className="qv-timer-fill" style={{ width: levelInfo(profile.xp, profile.levelFloor).pct + "%" }} />
+      {/* 📋 Folha de modos: a lista que o botão do Centro abre, com
+          temas/categorias e como jogar nos destinos de sempre. */}
+      {modeSheetOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-6"
+          role="dialog" aria-modal="true" aria-label="Escolher modo de jogo"
+          onClick={() => setModeSheetOpen(false)}>
+          <div className="qv-modal relative max-h-[92svh] w-full max-w-lg overflow-y-auto rounded-t-[20px] p-5 shadow-2xl sm:rounded-[20px] sm:p-6"
+            onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="qv-ed-eyebrow">Modos de jogo</p>
+                <h2 className="qv-headline-sm mt-2">Como você quer jogar?</h2>
+              </div>
+              <button type="button" onClick={() => setModeSheetOpen(false)} aria-label="Fechar lista de modos" className="qv-close shrink-0">✕</button>
             </div>
-            <p className="mt-3 text-sm leading-relaxed text-white/75">
-              {profile.matches === 0
-                ? "Conclua a primeira partida e comece a encher o álbum de temas, sem obrigação diária."
-                : profile.matches + (profile.matches === 1 ? " partida concluída" : " partidas concluídas") + " • " + Object.keys(profile.playedThemes).length + " de 69 temas no álbum • faltam " + levelInfo(profile.xp, profile.levelFloor).toNext.toLocaleString("pt-BR") + " XP para o nível " + (levelInfo(profile.xp, profile.levelFloor).level + 1) + " • missões gentis esperando resgate."}
-            </p>
-          </div>
-          <button type="button" onClick={openProfile} className="qv-btn qv-btn-primary shrink-0">
-            Ver missões e álbum
-          </button>
-        </div>
-      </section>
-
-      <ConstellationDivider />
-      {/* 🎥 Veja como funciona: demonstração visual dos modos (sem vídeo pesado) */}
-      <section id="como-jogar" className="scroll-mt-24 qv-section">
-        <div className="grid items-center gap-8 lg:grid-cols-2">
-          <div>
-            <p className="qv-ed-eyebrow">Veja como funciona</p>
-            <h2 className="qv-headline-sm mt-3">Entre na sala!</h2>
-            <p className="mt-3 max-w-xl leading-relaxed text-white/75">
-              Crie uma sala, chame todo mundo pelo QR code e responda rápido para somar até 1.000 pontos por pergunta.
-              Sem celular para todo mundo? Passe um aparelho de mão em mão na Maratona. Sozinho, entre no Treino e bata seu recorde tema a tema.
-            </p>
-            <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="Demonstração dos modos de jogo">
-              {demoModes.map((d, i) => (
-                <button key={d.id} type="button" role="tab" aria-selected={homeDemo === i} onClick={() => setHomeDemo(i)}
-                  className={`qv-btn qv-btn-sm ${homeDemo === i ? "qv-btn-primary" : "qv-btn-secondary"}`}>
-                  {String(i + 1).padStart(2, "0")} · {d.title}
-                </button>
-              ))}
-            </div>
-            <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/75" aria-live="polite">{demoModes[homeDemo].text}</p>
-            <button type="button" onClick={() => openMode(demoModes[homeDemo].id)} className="qv-btn qv-btn-primary mt-6">
-              Jogar {demoModes[homeDemo].title}
-            </button>
-            <div className="mt-5 flex gap-1.5" aria-hidden="true">
-              {demoModes.map((d, i) => (
-                <span key={d.id} className={`h-1.5 rounded-full transition-all ${homeDemo === i ? "w-8 bg-white" : "w-3 bg-white/25"}`} />
-              ))}
-            </div>
-          </div>
-          <div className="relative mx-auto w-full max-w-md">
-            <div className="overflow-hidden rounded-[20px] border border-white/15 bg-[#0b1020] ring-1 ring-white/10">
-              <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 text-sm font-bold text-white/75">
-                <span>QuizVerso</span><span>{demoModes[homeDemo].title}</span>
-              </div>
-              <div key={demoModes[homeDemo].id} className="home-demo-fade p-4">
-                {renderDemoMock(demoModes[homeDemo].id)}
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 📰 Novidades: prévia do jornal do jogo — a aba Novidades tem o feed completo */}
-      <section id="novidades" className="scroll-mt-24 qv-section">
-        <p className="qv-ed-eyebrow">Jornal do QuizVerso</p>
-        <h2 className="qv-headline-sm mt-3">Novidades</h2>
-        <p className="mt-3 max-w-2xl leading-relaxed text-white/75">
-          O que entrou de verdade no jogo, da matéria mais recente para a mais antiga.
-          Toque numa matéria para ler — ou abra a aba Novidades para ver o feed completo.
-        </p>
-        <div className="mt-10 grid grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-2">
-          {sortedNewsPosts().slice(0, 4).map((post) => (
-            <article key={post.id} className="qv-ed-row pt-6">
-              <button type="button" onClick={() => openNews(post.id)} aria-label={`Ler a matéria: ${post.title}`}
-                className={`group relative block aspect-video w-full overflow-hidden rounded-xl bg-[#0b1020] text-left`}>
-                <img src={post.img} alt={post.imgAlt} loading="lazy" decoding="async"
-                  className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
-                <span className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" aria-hidden="true" />
-                <span className="qv-badge absolute bottom-3 left-3 bg-black/60 text-white ring-1 ring-white/25">{post.category}</span>
-              </button>
-              <div className="pt-4">
-                <p className="qv-meta font-bold">
-                  {newsRelativeLabel(post.date)} • <time dateTime={post.date}>{newsDateLabel(post.date)}</time>
-                </p>
-                <h3 className="mt-2 text-lg font-extrabold leading-snug">
-                  <button type="button" onClick={() => openNews(post.id)} className="text-left text-[#fdf3e3] transition hover:text-white">{post.title}</button>
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-white/75">{post.summary}</p>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <button type="button" onClick={() => openNewsDestination(post)}
-                    aria-label={`${post.destination.label} — destino da matéria: ${post.title}`}
-                    className="qv-btn qv-btn-primary qv-btn-sm">
-                    {post.destination.label}
-                  </button>
-                  <button type="button" onClick={() => openNews(post.id)}
-                    className="qv-btn qv-btn-tertiary">
-                    Ler matéria
-                  </button>
-                </div>
-              </div>
-            </article>
-          ))}
-        </div>
-        <div className="mt-10">
-          <button type="button" onClick={() => openNews()}
-            className="qv-btn qv-btn-primary">
-            Abrir a aba Novidades
-          </button>
-        </div>
-      </section>
-
-      {/* ✨ Funcionalidades de jogo */}
-      <section className="qv-section">
-        <p className="qv-ed-eyebrow">Por que jogar</p>
-        <h2 className="qv-headline-sm mt-3">Funcionalidades de jogo</h2>
-        <p className="mt-3 max-w-2xl leading-relaxed text-white/75">
-          Quer disputar com a família inteira ou treinar sozinho no seu ritmo, o QuizVerso foi feito para você.
-        </p>
-        <div className="mt-10 grid grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-          {featureItems.map((f, fi) => (
-            <div key={f.title} className="qv-ed-row pt-6">
-              <p className="qv-num text-sm font-extrabold tracking-widest" style={{ color: "var(--qv-warm)" }} aria-hidden="true">{String(fi + 1).padStart(2, "0")}</p>
-              <div className={`relative mt-4 aspect-video overflow-hidden rounded-xl bg-[#0b1020]`}>
-                <img src={f.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
-                <span className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" aria-hidden="true" />
-              </div>
-              <div className="pt-4">
-                <h3 className="text-lg font-extrabold">{f.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-white/75">{f.text}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <ConstellationDivider />
-      {/* 🌍 Modos de jogo */}
-      <section id="modos" className="scroll-mt-24 qv-section">
-        <p className="qv-ed-eyebrow">Formas de jogar</p>
-        <h2 className="qv-headline-sm mt-3">Modos de jogo</h2>
-        <p className="mt-3 max-w-2xl leading-relaxed text-white/75">
-          Da sala com todo mundo no celular ao treino sozinho: tem um modo para cada momento da família.
-        </p>
-        <div className="mt-10">
-          {HOME_MODES.map((m, mi) => (
-            <article key={m.id} className="qv-chapter grid grid-cols-1 gap-6 py-8 md:grid-cols-12 md:items-center">
-              <div className="flex items-baseline gap-4 md:col-span-2 md:block">
-                <span className="qv-chapter-num" aria-hidden="true">{String(mi + 1).padStart(2, "0")}</span>
-                <span className="qv-meta font-extrabold uppercase tracking-widest md:mt-3 md:block">{m.badge}</span>
-              </div>
-              <div className="md:col-span-6">
-                <h3 className="qv-headline-sm">{m.title}</h3>
-                <p className="mt-2 font-semibold text-white/90">{m.promise}</p>
-                <p className="mt-2 max-w-md leading-relaxed text-white/75">{modeDetails[m.id]}</p>
-                <button type="button" onClick={() => openMode(m.id)} aria-label={`Entrar no modo ${m.title}`}
-                  className="qv-btn qv-btn-secondary mt-5">
-                  Entrar no modo <span aria-hidden="true">→</span>
-                </button>
-              </div>
-              <div className="relative aspect-video overflow-hidden rounded-xl bg-[#0b1020] md:col-span-4">
-                <img src={m.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
-                <span className="absolute inset-0 bg-gradient-to-t from-black/45 to-transparent" aria-hidden="true" />
-              </div>
-            </article>
-          ))}
-        </div>
-        <p className="mt-4 text-sm text-white/65">
-          Já tem um código?{" "}
-          <button type="button" onClick={() => openRoom(true)} className="font-semibold text-white underline hover:opacity-80">Entrar em uma sala</button>
-        </p>
-      </section>
-
-      {/* 🗂️ Atalhos por categoria: abrem o Treino já filtrado pela busca */}
-      <section className="px-4 pt-12 sm:px-6 lg:px-8" aria-label="Explorar temas por categoria">
-        <p className="qv-ed-eyebrow">Catálogo</p>
-        <h2 className="qv-headline-sm mt-3">Explorar por categoria</h2>
-        <div className="mt-4 flex flex-wrap gap-2">
-          {THEME_CATEGORY_ORDER.map((label) => {
-            const count = entries.filter(([key]) => themeCategory(key) === label).length;
-            return (
-              <button key={label} type="button"
-                onClick={() => { setLocalAgeFilter("todos"); setLocalSearch(label); setLocalSelected(null); openLocalMode("solo"); }}
-                className="qv-btn qv-btn-secondary qv-btn-sm">
-                {label} <span className="font-normal opacity-75">({count})</span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* 🎞️ Fileiras de temas */}
-      <div id="temas" className="scroll-mt-24 pb-4">
-        {themeRows.map((row, ri) => (
-          <div key={row.label} className="mt-2 pt-8">
-            <h2 className="flex items-baseline gap-3 px-4 qv-headline-sm sm:px-6 lg:px-8"><span className="qv-num text-base font-extrabold tracking-widest" style={{ color: "var(--qv-warm)" }} aria-hidden="true">{String(ri + 1).padStart(2, "0")}</span>{row.label}</h2>
-            <div className="mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:px-6 lg:px-8" style={{ scrollbarWidth: "none" }}>
-              {row.items.map(([key, q]) => {
-                const cover = themeCover(key);
-                const best = soloRecordOf(key);
-                return (
-                  <button key={key} type="button" onClick={() => setSelectedTheme(key)} aria-label={`Ver informações do tema ${cleanName(q)}`}
-                    className={`group relative aspect-video w-[78vw] max-w-[340px] shrink-0 snap-start overflow-hidden rounded-xl bg-[#0b1020] text-left ring-1 ring-white/10 transition active:scale-[.98] sm:w-[320px] hover:ring-2 hover:ring-cyan-200/70`}>
-                    <img src={cover.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
-                    <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-transparent" aria-hidden="true" />
-                    <span className="absolute inset-x-0 bottom-0 p-4">
-                      <span className="flex flex-wrap items-center gap-2">
-                        <span className="qv-badge bg-black/55 text-cyan-200 ring-1 ring-white/25">{themeNumberLabel(key)}</span>
-                        <span className={`qv-badge ${ageBadgeHome(q)}`}>{ageLabelHome(q)}</span>
-                      </span>
-                      <span className="mt-2 block text-lg font-extrabold leading-snug drop-shadow">{cleanName(q)}</span>
-                      <span className="qv-num mt-1 flex flex-wrap items-center gap-x-3 text-[13px] font-semibold text-white/80">
-                        <span>{q.questions.length} perguntas</span>
-                        {best > 0 && <span className="font-bold text-amber-200">Recorde {best} pts</span>}
-                      </span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <ConstellationDivider />
-      {/* 📣 Mais uma chamada */}
-      <section className="relative mt-8 overflow-hidden">
-        <img src="assets/hero-horizonte.svg" alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#050814] via-[#050814]/55 to-[#050814]/85" aria-hidden="true" />
-        <div className="relative mx-auto w-full max-w-6xl px-4 py-20 sm:px-6 lg:px-8 sm:py-24">
-          <p className="qv-ed-eyebrow">Última chamada</p>
-          <h2 className="qv-headline mt-4 drop-shadow-lg">Vem todo mundo pra cá!</h2>
-          <p className="mt-4 max-w-xl leading-relaxed text-white/85 drop-shadow">
-            Crie uma sala, mande o QR code no grupo da família e descubra quem responde mais rápido.
-            É fácil de aprender e a diversão começa na primeira pergunta.
-          </p>
-          <button type="button" onClick={() => openRoom(false)}
-            className="qv-btn qv-btn-primary mt-8 px-10 text-lg">
-            Jogar agora
-          </button>
-        </div>
-      </section>
-
-      {/* 🎮 Outros projetos */}
-      <section className="qv-section">
-        <p className="qv-ed-eyebrow">Do mesmo criador</p>
-        <h2 className="qv-headline-sm mt-3">Você também pode gostar</h2>
-        <div className="mt-10 grid max-w-sm grid-cols-1 gap-4">
-          {otherGames.map((g) => (
-            <a key={g.title} href={g.url} target="_blank" rel="noreferrer" aria-label={`${g.title} — abrir em nova aba`}
-              className={`group relative aspect-[3/4] overflow-hidden rounded-xl bg-[#0b1020] ring-1 ring-white/10 transition active:scale-[.99] hover:ring-2 hover:ring-cyan-200/70`}>
-              <img src={g.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
-              <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-transparent" aria-hidden="true" />
-              <span className="absolute inset-x-0 bottom-0 p-4">
-                <span className="block text-xl font-extrabold leading-tight drop-shadow">{g.title}</span>
-                <span className="mt-1 block text-[13px] font-extrabold uppercase tracking-wide text-white/70">{g.type}</span>
-                <span className="mt-2 block text-[13px] leading-snug text-white/80">{g.text}</span>
-              </span>
-            </a>
-          ))}
-        </div>
-      </section>
-
-      {/* 🦶 Rodapé */}
-      <footer className="border-t border-white/10 bg-black/40 px-4 pb-12 pt-12 sm:px-6 lg:px-8">
-        <InstallAppHint />
-        <div className="text-center">
-          <h2 className="qv-h2">Fique conectado</h2>
-          <a href="https://www.instagram.com/thiago.haddad/" target="_blank" rel="noreferrer"
-            className="qv-btn qv-btn-secondary mt-4"
-            aria-label="Instagram do criador, @thiago.haddad — abrir em nova aba">
-            @thiago.haddad no Instagram
-          </a>
-        </div>
-        <nav className="mt-8 flex flex-wrap items-center justify-center gap-x-2 gap-y-2 text-sm font-semibold text-white/75" aria-label="Links úteis">
-          <a href="#como-jogar" className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Como jogar</a>
-          <a href="#modos" className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Modos</a>
-          <a href="#temas" className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Temas</a>
-          <button type="button" onClick={() => openLocalMode("challenges")} className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Desafios</button>
-          <button type="button" onClick={() => openNews()} className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Novidades</button>
-        </nav>
-        <div className="mt-8 flex flex-col items-center justify-between gap-5 border-t border-white/10 pt-7 sm:flex-row">
-          <div className="flex items-center gap-3">
-            <img src="assets/emblema-quizverso.svg" alt="" className="h-12 w-12" aria-hidden="true" />
-            <div className="text-left">
-              <p className="font-extrabold leading-tight">QuizVerso</p>
-              <p className="qv-meta">Quiz multiplayer para jogar com a família • {entries.length} temas</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3" aria-label="Classificação indicativa livre, jogo para toda a família">
-            <span className="grid h-11 w-11 place-items-center rounded-md bg-emerald-500 text-2xl font-extrabold text-white" aria-hidden="true">L</span>
-            <span className="qv-meta text-left leading-tight">Livre<br />para toda a família</span>
-          </div>
-        </div>
-        <p className="qv-meta mt-6 text-center">Feito para reunir a família em volta das perguntas. Treino, Maratona e Desafios sem precisar de sala.</p>
-        <p className="qv-meta mx-auto mt-3 max-w-xl text-center leading-relaxed">Privacidade: usamos medição de uso agregada (Google Analytics) para entender visitas e melhorar o jogo. Não coletamos nome, e-mail nem outros dados pessoais nessa medição.</p>
-      </footer>
-
-      {/* 🧭 Navegação inferior fixa da tela inicial: Jornada, Novidades,
-          Temas e Perfil. Em telas largas vira uma pílula central enxuta;
-          a navegação de seções do desktop continua no topo. */}
-      <nav className="qv-bottom-nav" aria-label="Navegação principal">
-        <button type="button" onClick={openProfile} className="qv-bottom-nav-item">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M15.5 8.5l-2 5-5 2 2-5z" /></svg>
-          <span>Jornada</span>
-        </button>
-        <button type="button" onClick={() => openNews()} className="qv-bottom-nav-item">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true"><path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 3h-15zM10 21a2.2 2.2 0 0 0 4 0" /></svg>
-          <span>Novidades</span>
-        </button>
-        <button type="button" onClick={goThemes} className="qv-bottom-nav-item">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19a2 2 0 0 1 2-2h13" /></svg>
-          <span>Temas</span>
-        </button>
-        <button type="button" onClick={openProfile} className="qv-bottom-nav-item">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true"><circle cx="12" cy="8" r="3.6" /><path d="M5 20c1.4-3.2 4-4.8 7-4.8s5.6 1.6 7 4.8" /></svg>
-          <span>Perfil</span>
-        </button>
-      </nav>
-
-      {/* 🎬 Card de informações do tema (antes de jogar) */}
-      {selTheme && (() => {
-        const q = selTheme.quiz;
-        const cover = themeCover(selTheme.key);
-        const best = soloRecordOf(selTheme.key);
-        return (
-          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={`Informações do tema ${cleanName(q)}`}
-            onClick={() => setSelectedTheme(null)}>
-            <div className="relative max-h-[92svh] w-full max-w-lg overflow-y-auto rounded-[20px] bg-[#0b1020] text-white ring-1 ring-white/15"
-              onClick={(e) => e.stopPropagation()}>
-              <div className={`relative h-48 overflow-hidden bg-[#0b1020] sm:h-56`}>
-                <img src={cover.img} alt="" className="absolute inset-0 h-full w-full object-cover" />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0b1020] via-black/25 to-transparent" aria-hidden="true" />
-                <button type="button" onClick={() => setSelectedTheme(null)} aria-label="Fechar informações do tema"
-                  className="absolute right-3 top-3 grid h-12 w-12 place-items-center rounded-full bg-black/60 text-lg font-extrabold text-white ring-1 ring-white/25 transition hover:bg-black/85 active:scale-[.97]">✕</button>
-                <div className="absolute inset-x-0 bottom-0 p-4 sm:p-6">
-                  <span className="flex flex-wrap items-center gap-2">
-                    <span className="qv-badge bg-black/55 text-cyan-200 ring-1 ring-white/25">{themeNumberLabel(selTheme.key)}</span>
-                    <span className={`qv-badge ${ageBadgeHome(q)}`}>{ageLabelHome(q)}</span>
-                    <span className="qv-badge bg-white/15 text-white ring-1 ring-white/25">{themeCategory(selTheme.key)}</span>
+            <div className="mt-4 border-b border-white/10">
+              {sheetModes.map((m) => (
+                <button key={m.id} type="button"
+                  onClick={() => { setModeSheetOpen(false); m.action(); }}
+                  aria-label={`Entrar no modo ${m.title}`}
+                  className="qv-sheet-row">
+                  <span className="qv-step-num" aria-hidden="true">{m.num}</span>
+                  <span className="min-w-0 flex-1 text-left">
+                    <span className="block text-lg font-extrabold text-[#fdf3e3]">{m.title}</span>
+                    <span className="mt-0.5 block text-sm leading-snug text-white/65">{m.promise}</span>
                   </span>
-                  <h3 className="qv-headline-sm mt-2 drop-shadow">{cleanName(q)}</h3>
-                </div>
-              </div>
-              <div className="p-4 sm:p-6">
-                <p className="qv-num flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-semibold text-white/75">
-                  <span>{q.questions.length} perguntas</span>
-                  <span>15s por pergunta</span>
-                  <span>{ageLabelHome(q)}</span>
-                </p>
-                <p className="mt-3 leading-relaxed text-white/85">
-                  {q.age ? `Tema pensado para ${ageLabelHome(q).toLowerCase()}, com explicação a cada resposta no Treino.` : "Tema para toda a família: jogue sozinho para treinar ou crie uma sala e dispute com todo mundo."}
-                </p>
-                <div className="qv-stat-grid mt-4" style={{ gridTemplateColumns: "repeat(3,1fr)" }}>
-                  <span className="qv-stat"><strong>{q.questions.length}</strong><span>Perguntas</span></span>
-                  <span className="qv-stat"><strong>~5min</strong><span>Duração estimada</span></span>
-                  <span className="qv-stat"><strong className="text-[#f2c078]">{best > 0 ? best : "—"}</strong><span>{best > 0 ? "Seu recorde (pts)" : "Sem recorde ainda"}</span></span>
-                </div>
-                <button type="button" onClick={() => { setSelectedTheme(null); trackEvent("abrir_modo", { modo: "treino" }); startSolo(selTheme.key); }}
-                  className="qv-btn qv-btn-primary qv-btn-block mt-6">
-                  Jogar solo
+                  <span aria-hidden="true" className="text-white/50">→</span>
                 </button>
-                <button type="button" onClick={() => { setSelectedQuizKey(selTheme.key); setAgeFilter(q.age || "geral"); setSelectedTheme(null); openRoom(false); }}
-                  className="qv-btn qv-btn-secondary qv-btn-block mt-2">
-                  Criar sala com este tema
-                </button>
-                <button type="button" onClick={() => setSelectedTheme(null)}
-                  className="qv-btn qv-btn-tertiary qv-btn-block mt-2">
-                  Agora não, voltar para a home
-                </button>
-              </div>
+              ))}
+              <button type="button"
+                onClick={() => { setModeSheetOpen(false); openLocalMode("solo"); }}
+                aria-label="Ver temas e categorias no Treino"
+                className="qv-sheet-row">
+                <span className="qv-step-num" aria-hidden="true">05</span>
+                <span className="min-w-0 flex-1 text-left">
+                  <span className="block text-lg font-extrabold text-[#fdf3e3]">Temas e categorias</span>
+                  <span className="mt-0.5 block text-sm leading-snug text-white/65">Os {entries.length} temas numerados, com busca e filtro por idade, no seletor do Treino.</span>
+                </span>
+                <span aria-hidden="true" className="text-white/50">→</span>
+              </button>
+              <button type="button"
+                onClick={() => { setModeSheetOpen(false); setHowToOpen(true); }}
+                aria-label="Ver como jogar"
+                className="qv-sheet-row">
+                <span className="qv-step-num" aria-hidden="true">06</span>
+                <span className="min-w-0 flex-1 text-left">
+                  <span className="block text-lg font-extrabold text-[#fdf3e3]">Como jogar</span>
+                  <span className="mt-0.5 block text-sm leading-snug text-white/65">Sala por QR code, ranking ao vivo e pontos por rapidez, em três passos.</span>
+                </span>
+                <span aria-hidden="true" className="text-white/50">→</span>
+              </button>
             </div>
+            <button type="button" onClick={() => setModeSheetOpen(false)} className="qv-btn qv-btn-tertiary qv-btn-block mt-3">
+              Agora não, voltar ao início
+            </button>
           </div>
-        );
-      })()}
+        </div>
+      )}
+
+      {/* ❓ Como jogar: três passos e o resumo de cada modo */}
+      {howToOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-6"
+          role="dialog" aria-modal="true" aria-label="Como jogar o QuizVerso"
+          onClick={() => setHowToOpen(false)}>
+          <div className="qv-modal relative max-h-[92svh] w-full max-w-lg overflow-y-auto rounded-t-[20px] p-5 shadow-2xl sm:rounded-[20px] sm:p-6"
+            onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="qv-ed-eyebrow">Como jogar</p>
+                <h2 className="qv-headline-sm mt-2">Entre na sala em três passos</h2>
+              </div>
+              <button type="button" onClick={() => setHowToOpen(false)} aria-label="Fechar como jogar" className="qv-close shrink-0">✕</button>
+            </div>
+            <ol className="mt-4 space-y-3 leading-relaxed text-white/85">
+              <li><strong className="text-[#fdf3e3]">1. Crie a sala.</strong> O anfitrião toca em Jogar agora, escolhe nome, time e tema, e mostra o QR code ou o código da sala.</li>
+              <li><strong className="text-[#fdf3e3]">2. Todo mundo entra.</strong> Cada pessoa entra pelo próprio celular, sem conta, e espera o anfitrião começar.</li>
+              <li><strong className="text-[#fdf3e3]">3. Responda rápido.</strong> Acerto vale de 500 a 1.000 pontos conforme a rapidez, com bônus de sequência. Ranking ao vivo a cada pergunta e pódio no final.</li>
+            </ol>
+            <div className="mt-5 border-t border-white/10 pt-4">
+              <p className="leading-relaxed text-white/75"><strong className="text-white">Treino:</strong> sozinho, no seu ritmo, com explicação a cada resposta e recorde pessoal.</p>
+              <p className="mt-2 leading-relaxed text-white/75"><strong className="text-white">Maratona:</strong> um aparelho só, de 2 a 8 jogadores por nome, avançando no tabuleiro de 20 casas.</p>
+              <p className="mt-2 leading-relaxed text-white/75"><strong className="text-white">Desafios:</strong> lançamentos exclusivos com janela de 1 mês e ranking de recorde — novos desafios em breve.</p>
+            </div>
+            <button type="button" onClick={() => { setHowToOpen(false); openRoom(false); }} className="qv-btn qv-btn-primary qv-btn-block mt-6">
+              Jogar agora
+            </button>
+            <button type="button" onClick={() => setHowToOpen(false)} className="qv-btn qv-btn-tertiary qv-btn-block mt-2">
+              Agora não, voltar ao início
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 })()}
@@ -4788,6 +4645,42 @@ async function shareResult() {
                 </>
               )}
             </div>
+
+            {/* 🎠 Casca do carrossel lateral: desenho inacabado nas
+                bordas com página vizinha, setas no computador e base
+                de 7 ícones com a página atual destacada. */}
+            {carouselIndex !== null && (
+              <>
+                {carouselIndex > 0 && edgeSketch("left")}
+                {carouselIndex < 6 && edgeSketch("right")}
+                {carouselIndex > 0 && (
+                  <button type="button" onClick={() => goCarouselPage(carouselIndex - 1)}
+                    aria-label={`Página anterior: ${carouselPages[carouselIndex - 1].label}`}
+                    className="qv-carousel-arrow qv-carousel-arrow-left">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6" aria-hidden="true"><path d="M14.5 5L8 12l6.5 7" /></svg>
+                  </button>
+                )}
+                {carouselIndex < 6 && (
+                  <button type="button" onClick={() => goCarouselPage(carouselIndex + 1)}
+                    aria-label={`Próxima página: ${carouselPages[carouselIndex + 1].label}`}
+                    className="qv-carousel-arrow qv-carousel-arrow-right">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6" aria-hidden="true"><path d="M9.5 5L16 12l-6.5 7" /></svg>
+                  </button>
+                )}
+                <nav className="qv-bottom-nav qv-carousel-nav" aria-label="Páginas do QuizVerso">
+                  {carouselPages.map((page, i) => (
+                    <button key={page.label} type="button" onClick={() => goCarouselPage(i)}
+                      aria-label={`Ir para a página ${page.label}`}
+                      aria-current={i === carouselIndex ? "page" : undefined}
+                      className={`qv-bottom-nav-item ${i === carouselIndex ? "qv-bottom-nav-on" : ""}`}>
+                      {page.icon}
+                      <span>{page.label}</span>
+                      <span className="qv-nav-dot" aria-hidden="true" />
+                    </button>
+                  ))}
+                </nav>
+              </>
+            )}
 
             {/* 🎉 Popup de subida de nível: parabéns + compartilhar a conquista */}
             {levelUpPopup && (() => {
