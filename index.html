@@ -101,6 +101,57 @@ body { background: var(--qv-bg); }
 .qv-mode-hero .qv-shade { position:absolute; inset:0;
   background:linear-gradient(180deg,rgba(5,8,20,.55),rgba(5,8,20,.18) 45%,var(--qv-bg) 100%),
              linear-gradient(90deg,rgba(5,8,20,.72),transparent 65%); }
+/* ===== Regra de Layout do QuizVerso (30/12/2026) =====
+   Tokens únicos para tirar a cara de jogo programado por IA:
+   espaçamento só da escala 4-64, margem lateral 16/24/32, tipografia
+   em escala fechada, botões em 3 níveis, raio consistente (12/20),
+   cor com função e feedback pontual. Aplicada na home e na tela de
+   pergunta; as próximas telas seguem os mesmos tokens. */
+:root { --qv-text-2:rgba(255,255,255,.75); --qv-text-3:rgba(255,255,255,.60);
+  --qv-accent:#67e8f9; --qv-ok:#34d399; --qv-bad:#fb7185; --qv-warn:#fbbf24; }
+.qv-eyebrow { font-size:.8125rem; letter-spacing:.18em; }
+.qv-h1 { font-size:2rem; line-height:1.1; font-weight:800; }
+@media (min-width:640px){ .qv-h1{ font-size:2.5rem; } }
+.qv-h2 { font-size:1.5rem; line-height:1.2; font-weight:800; }
+.qv-lead { font-size:1rem; line-height:1.55; color:var(--qv-text-2); }
+.qv-meta { font-size:.8125rem; color:var(--qv-text-3); }
+.qv-section { padding:3rem 1rem; }
+@media (min-width:640px){ .qv-section{ padding:3rem 1.5rem; } }
+@media (min-width:1024px){ .qv-section{ padding:3rem 2rem; } }
+.qv-btn { display:inline-flex; align-items:center; justify-content:center; gap:.5rem;
+  min-height:3rem; padding:.75rem 1.5rem; border-radius:.75rem; font-size:1rem;
+  font-weight:800; line-height:1.2; text-align:center; cursor:pointer;
+  transition:background-color .15s ease, border-color .15s ease, transform .1s ease; }
+.qv-btn:active { transform:scale(.98); }
+.qv-btn-primary { min-height:3.5rem; background:#fff; color:#050814; border:1px solid #fff; }
+.qv-btn-primary:hover { background:#cffafe; border-color:#cffafe; }
+.qv-btn-secondary { background:transparent; color:#fff; border:1px solid rgba(255,255,255,.35); }
+.qv-btn-secondary:hover { background:rgba(255,255,255,.10); }
+.qv-btn-tertiary { min-height:3rem; padding:.75rem 1rem; background:transparent; border:0;
+  color:var(--qv-text-2); font-weight:600; text-decoration:underline; text-underline-offset:4px; }
+.qv-btn-tertiary:hover { color:#fff; }
+.qv-btn-sm { min-height:3rem; padding:.75rem 1.25rem; font-size:.9375rem; }
+.qv-btn-block { display:flex; width:100%; }
+.qv-card-sm { border-radius:.75rem; border:1px solid var(--qv-line); background:rgba(255,255,255,.035); }
+.qv-card-lg { border-radius:1.25rem; border:1px solid var(--qv-line); background:rgba(255,255,255,.035); }
+.qv-badge { display:inline-flex; align-items:center; border-radius:.375rem; padding:.25rem .5rem;
+  font-size:.8125rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
+.qv-question { font-size:1.5rem; line-height:1.3; font-weight:800; }
+.qv-alt { display:block; width:100%; min-height:3.5rem; padding:1rem; border-radius:.75rem;
+  border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.04);
+  font-size:1rem; line-height:1.45; text-align:left; cursor:pointer;
+  transition:background-color .12s ease, border-color .12s ease, transform .1s ease; }
+.qv-alt:hover:not(:disabled) { background:rgba(255,255,255,.09); border-color:rgba(255,255,255,.32); }
+.qv-alt:active:not(:disabled) { transform:scale(.99); }
+.qv-alt:disabled { cursor:default; }
+.qv-alt-correct { background:rgba(52,211,153,.16); border-color:var(--qv-ok); }
+.qv-alt-wrong { background:rgba(251,113,133,.16); border-color:var(--qv-bad); }
+.qv-alt-dim { opacity:.55; }
+.qv-timer { height:.5rem; border-radius:999px; background:rgba(255,255,255,.12); overflow:hidden; }
+.qv-timer-fill { height:100%; border-radius:999px; background:var(--qv-accent);
+  transition:width 1s linear, background-color .2s ease; }
+.qv-timer-low { background:var(--qv-warn); }
+.qv-num { font-variant-numeric:tabular-nums; }
     </style>
 
     <!-- React UMD + Babel (no-build) -->
@@ -4294,14 +4345,15 @@ body { background: var(--qv-bg); }
       }
 
       function Card({ children, className = "" }) {
-        return <div className={`qv-card text-white p-6 ${className}`}>{children}</div>;
+        return <div className={`qv-card text-white p-4 sm:p-6 ${className}`}>{children}</div>;
       }
+      // Botões nos 3 níveis da Regra de Layout (30/12/2026): primário
+      // branco dominante, secundário de contorno, terciário só texto.
       function Button({ children, variant = "primary", className = "", ...props }) {
-        const base = "inline-flex items-center justify-center w-full font-semibold px-4 py-3 rounded-lg transition";
-        const styles = variant === "primary" ? "bg-indigo-600 text-white hover:bg-indigo-700"
-          : variant === "secondary" ? "bg-indigo-100 text-indigo-700 hover:bg-indigo-200 text-slate-900"
-          : "bg-gray-100 text-gray-800 hover:bg-gray-200";
-        return <button className={`${base} ${styles} ${className}`} {...props}>{children}</button>;
+        const styles = variant === "primary" ? "qv-btn qv-btn-primary qv-btn-block"
+          : variant === "secondary" ? "qv-btn qv-btn-secondary qv-btn-block"
+          : "qv-btn qv-btn-tertiary qv-btn-block";
+        return <button className={`${styles} ${className}`} {...props}>{children}</button>;
       }
       function Input({ className = "", ...props }) {
         return <input className={`block w-full px-4 py-3 rounded-lg bg-white/10 text-white placeholder:text-white/50 border border-white/20 focus:outline-none focus:ring-4 focus:ring-indigo-300 ${className}`} {...props} />;
@@ -6942,73 +6994,75 @@ async function shareResult() {
           const isMarathon = local.kind === "marathon";
           const turnName = isMarathon ? local.players[local.turn].name : null;
           const nextLabel = isMarathon
-            ? (local.players[local.turn].pos >= 20 ? "Ver o resultado 🏁" : `Passar para ${local.players[(local.turn + 1) % local.players.length].name} ➜`)
-            : (local.index + 1 >= totalLocal ? "Ver meu resultado 🏆" : "Próxima pergunta ➜");
+            ? (local.players[local.turn].pos >= 20 ? "Ver o resultado" : `Passar para ${local.players[(local.turn + 1) % local.players.length].name}`)
+            : (local.index + 1 >= totalLocal ? "Ver meu resultado" : "Próxima pergunta");
           return (
             <div>
-              <div className="mb-3 flex justify-end">
-                <button type="button" onClick={abandonLocal} className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-rose-300/40 bg-rose-500/15 px-3.5 py-1.5 text-sm font-semibold text-rose-100 hover:bg-rose-500/30 active:scale-[.98] transition">
-                  🏳️ Abandonar jogo
+              <div className="mb-4 flex justify-end">
+                <button type="button" onClick={abandonLocal} className="qv-btn qv-btn-tertiary shrink-0 text-rose-200">
+                  Abandonar jogo
                 </button>
               </div>
               {isMarathon && (
-                <div className="mb-4 rounded-2xl border border-cyan-300/40 bg-cyan-500/15 px-5 py-3 text-center">
-                  <span className="text-lg font-extrabold">🎲 Vez de {turnName}</span>
+                <div className="qv-card-lg mb-4 px-4 py-4 text-center">
+                  <span className="text-lg font-extrabold">Vez de {turnName}</span>
                   <span className="block text-sm text-white/70">Passe o aparelho para {turnName} responder. {local.seconds ? "Acerto = avança 2 casas (3 se responder em até 5 segundos)." : "Sem tempo: responda com calma — acerto vale 750 pts (+ bônus de sequência) e avança 2 casas."}</span>
                 </div>
               )}
               {isMarathon && renderMarathonBoard()}
-              <div className="flex items-center justify-between gap-3 mb-3 text-sm text-white/70">
-                <span>{isMarathon ? <>{local.title}{q.themeName && <span className="text-white/50"> • tema: {q.themeName}</span>}</> : `Pergunta ${local.index + 1}/${totalLocal}`}</span>
-                {!isMarathon && <span>{local.correctCount} acertos • {local.points} pts{local.streak >= 2 ? ` • 🔥 x${local.streak}` : ""}</span>}
+              <div className="mb-4 flex items-center justify-between gap-4 text-sm font-semibold text-white/75">
+                <span>{isMarathon ? <>{local.title}{q.themeName && <span className="text-white/60"> • tema: {q.themeName}</span>}</> : `Pergunta ${local.index + 1} de ${totalLocal}`}</span>
+                {!isMarathon && <span className="qv-num">{local.correctCount} acertos • {local.points} pts{local.streak >= 2 ? ` • sequência x${local.streak}` : ""}</span>}
               </div>
               {local.seconds ? (
-                <div className="w-full bg-white/10 h-4 rounded-full mb-5 overflow-hidden relative border border-white/20" role="timer" aria-label={`Tempo restante: ${localTimeLeft} segundos`}>
-                  <div className={`h-full transition-all duration-1000 ease-linear ${localTimeLeft <= 5 ? "bg-red-500" : "bg-emerald-400"}`} style={{ width: `${(localTimeLeft / local.seconds) * 100}%` }} />
-                  <div className="absolute inset-0 flex items-center justify-center text-[10px] font-bold tracking-widest">{localTimeLeft}s</div>
+                <div className="mb-6">
+                  <div className="qv-timer" role="timer" aria-label={`Tempo restante: ${localTimeLeft} segundos`}>
+                    <div className={`qv-timer-fill ${localTimeLeft <= 5 ? "qv-timer-low" : ""}`} style={{ width: `${(localTimeLeft / local.seconds) * 100}%` }} />
+                  </div>
+                  <p className={`qv-num mt-2 text-right text-sm font-bold ${localTimeLeft <= 5 ? "text-amber-300" : "text-white/60"}`}>{localTimeLeft}s</p>
                 </div>
               ) : (
-                <div className="mb-5 text-center"><span className="inline-block rounded-full border border-cyan-300/40 bg-cyan-500/15 px-4 py-1.5 text-sm font-bold text-cyan-100">⏳ Sem tempo — responda com calma</span></div>
+                <div className="mb-6"><span className="qv-badge border border-cyan-300/40 text-cyan-100">Sem tempo — responda com calma</span></div>
               )}
-              <div className="mb-4 text-xl font-semibold">{q.q}</div>
-              {q.imageUrl && <img src={q.imageUrl} alt="Imagem da pergunta" className="mb-4 max-h-64 w-auto mx-auto rounded-xl border border-white/10" />}
+              <h2 className="qv-question mb-6">{q.q}</h2>
+              {q.imageUrl && <img src={q.imageUrl} alt="Imagem da pergunta" className="mb-6 max-h-64 w-auto mx-auto rounded-xl border border-white/10" />}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {q.a.map((alt, i) => {
                   const isPicked = local.picked === i;
                   const isCorrect = local.picked !== null && i === q.c;
                   const shape = SHAPES[i % SHAPES.length];
-                  const state = local.picked === null ? "bg-white/5 hover:bg-white/10 hover:scale-[1.01] border-white/10"
-                    : isCorrect ? "bg-emerald-500/20 border-emerald-400"
-                    : isPicked ? "bg-rose-500/20 border-rose-400" : "bg-white/5 opacity-60 border-white/10";
+                  const state = local.picked === null ? ""
+                    : isCorrect ? "qv-alt-correct"
+                    : isPicked ? "qv-alt-wrong" : "qv-alt-dim";
                   const motion = isCorrect ? "pop-anim" : isPicked && !isCorrect ? "shake-anim" : "";
                   return (
                     <button key={i} type="button" disabled={local.picked !== null} onClick={() => answerLocal(i)} aria-label={`${shape.label}: ${alt}`}
-                      className={`px-4 py-3 rounded-xl border text-left transition transform ${state} ${motion}`}>
+                      className={`qv-alt ${state} ${motion}`}>
                       <div className="flex items-center gap-3">
                         <span className={`shrink-0 w-9 h-9 grid place-items-center rounded-lg text-lg font-bold text-white ${shape.chip}`}>{shape.icon}</span>
                         <span className="flex-1">{alt}</span>
-                        {local.picked !== null && <span className="text-lg">{isCorrect ? "✅" : isPicked ? "❌" : ""}</span>}
+                        {local.picked !== null && (isCorrect || isPicked) && <span className={`shrink-0 text-sm font-extrabold ${isCorrect ? "text-emerald-300" : "text-rose-300"}`}>{isCorrect ? "✓ Certa" : "✕ Sua resposta"}</span>}
                       </div>
                     </button>
                   );
                 })}
               </div>
               {local.picked !== null && (
-                <div role="status" className={`mt-4 rounded-2xl border px-5 py-4 ${local.picked === q.c ? "border-emerald-400/50 bg-emerald-500/15" : "border-rose-400/50 bg-rose-500/15"}`}>
+                <div role="status" className={`mt-6 rounded-[20px] border p-4 sm:p-6 ${local.picked === q.c ? "border-emerald-400/50 bg-emerald-500/10" : "border-rose-400/50 bg-rose-500/10"}`}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-lg font-extrabold">
-                      {local.picked === -1 ? "⏰ O tempo acabou!" : local.picked === q.c ? `✅ ${isMarathon ? turnName + " acertou!" : "Você acertou!"}` : `❌ ${isMarathon ? "Não foi dessa vez, " + turnName + "." : "Não foi dessa vez."}`}
+                      {local.picked === -1 ? "O tempo acabou" : local.picked === q.c ? `✓ ${isMarathon ? turnName + " acertou!" : "Você acertou!"}` : `✕ ${isMarathon ? "Não foi dessa vez, " + turnName + "." : "Não foi dessa vez."}`}
                     </span>
-                    <span className={`font-extrabold ${local.gain > 0 ? "text-emerald-300" : "text-white/50"}`}>{local.gain > 0 ? `+${local.gain} pts` : "+0 pts"}</span>
+                    <span className={`qv-num font-extrabold ${local.gain > 0 ? "text-emerald-300" : "text-white/60"}`}>{local.gain > 0 ? `+${local.gain} pts` : "+0 pts"}</span>
                   </div>
-                  {isMarathon && local.advance > 0 && <p className="mt-1 font-semibold text-cyan-200">🎲 {turnName} avança {local.advance} casas e chega à casa {local.players[local.turn].pos}/20.</p>}
-                  <p className="mt-1.5 text-white/85">
+                  {isMarathon && local.advance > 0 && <p className="mt-2 font-semibold text-cyan-200">{turnName} avança {local.advance} casas e chega à casa {local.players[local.turn].pos} de 20.</p>}
+                  <p className="mt-2 leading-relaxed text-white/85">
                     Resposta certa: <strong className="text-emerald-300">{SHAPES[q.c]?.icon} {q.a[q.c]}</strong>
                     {local.picked >= 0 && local.picked !== q.c && <> — foi marcado <span className="text-rose-200">{SHAPES[local.picked]?.icon} {q.a[local.picked]}</span>.</>}
                   </p>
-                  {q.why && <p className="mt-2 text-white/75 leading-relaxed">💡 {q.why}</p>}
-                  <p className="mt-2 text-sm text-white/55">Leia com calma — só avança quando tocar no botão.</p>
-                  <Button onClick={nextLocal} className="mt-4 rounded-full text-lg py-3.5">{nextLabel}</Button>
+                  {q.why && <p className="mt-3 leading-relaxed text-white/75">{q.why}</p>}
+                  <p className="mt-3 text-sm text-white/60">Leia com calma — só avança quando tocar no botão.</p>
+                  <Button onClick={nextLocal} className="mt-6">{nextLabel}</Button>
                 </div>
               )}
             </div>
@@ -7016,20 +7070,20 @@ async function shareResult() {
         }
 
         const localBackButton = (
-          <button type="button" onClick={exitLocal} className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-white/20 active:scale-[.98] transition">
+          <button type="button" onClick={exitLocal} className="qv-btn qv-btn-secondary qv-btn-sm shrink-0">
             ← Início
           </button>
         );
 
         const quitButton = isHost && screen === "game" ? (
-          <button type="button" onClick={quitMatchHost} className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-500/15 px-3.5 py-1.5 text-sm font-semibold text-amber-100 hover:bg-amber-500/30 active:scale-[.98] transition">
-            🏳️ Desistir da partida
+          <button type="button" onClick={quitMatchHost} className="qv-btn qv-btn-tertiary shrink-0 text-amber-200">
+            Desistir da partida
           </button>
         ) : null;
 
         const leaveButton = (
-          <button type="button" onClick={leaveRoom} className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-rose-300/40 bg-rose-500/15 px-3.5 py-1.5 text-sm font-semibold text-rose-100 hover:bg-rose-500/30 active:scale-[.98] transition">
-            🚪 Sair da sala
+          <button type="button" onClick={leaveRoom} className="qv-btn qv-btn-tertiary shrink-0 text-rose-200">
+            Sair da sala
           </button>
         );
 
@@ -7037,8 +7091,8 @@ async function shareResult() {
         // sala e a partida continua para os outros; anfitrião fecha a sala
         // (diferente de "Desistir da partida", que volta todos à espera).
         const abandonButton = (
-          <button type="button" onClick={leaveRoom} className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-rose-300/40 bg-rose-500/15 px-3.5 py-1.5 text-sm font-semibold text-rose-100 hover:bg-rose-500/30 active:scale-[.98] transition">
-            🏳️ Abandonar jogo
+          <button type="button" onClick={leaveRoom} className="qv-btn qv-btn-tertiary shrink-0 text-rose-200">
+            Abandonar jogo
           </button>
         );
 
@@ -7450,22 +7504,22 @@ async function shareResult() {
   const selTheme = selectedTheme && QUIZZES[selectedTheme] ? { key: selectedTheme, quiz: QUIZZES[selectedTheme] } : null;
   // 🎥 Demonstração visual dos modos (mockups leves, sem vídeo pesado)
   const demoModes = [
-    { id: "sala", emoji: "📱", title: "Arena", text: "O anfitrião cria a sala e mostra o QR code. Cada pessoa entra pelo próprio celular, escolhe nome e time, e todo mundo responde junto, com ranking ao vivo." },
-    { id: "solo", emoji: "🎯", title: "Treino", text: "Treine sozinho no seu ritmo: 20 perguntas do tema, explicação a cada resposta e recorde pessoal para bater na próxima." },
-    { id: "marathon", emoji: "🏁", title: "Maratona", text: "Um aparelho só, de 2 a 8 jogadores por nome. Acerte, avance no tabuleiro de 20 casas e passe o celular para o próximo." },
-    { id: "challenges", emoji: "🏆", title: "Desafios", text: "A vitrine está sendo preparada para uma nova geração de desafios: lançamentos exclusivos, por tempo limitado, com ranking de recorde. Novos desafios em breve." },
+    { id: "sala", title: "Arena", text: "O anfitrião cria a sala e mostra o QR code. Cada pessoa entra pelo próprio celular, escolhe nome e time, e todo mundo responde junto, com ranking ao vivo." },
+    { id: "solo", title: "Treino", text: "Treine sozinho no seu ritmo: 20 perguntas do tema, explicação a cada resposta e recorde pessoal para bater na próxima." },
+    { id: "marathon", title: "Maratona", text: "Um aparelho só, de 2 a 8 jogadores por nome. Acerte, avance no tabuleiro de 20 casas e passe o celular para o próximo." },
+    { id: "challenges", title: "Desafios", text: "A vitrine está sendo preparada para uma nova geração de desafios: lançamentos exclusivos, por tempo limitado, com ranking de recorde. Novos desafios em breve." },
   ];
   const renderDemoMock = (id) => {
     if (id === "sala") return (
       <div className="text-center">
-        <p className="text-xs font-extrabold uppercase tracking-widest text-white/55">Código da sala</p>
+        <p className="text-[13px] font-extrabold uppercase tracking-widest text-white/55">Código da sala</p>
         <p className="mt-1 font-mono text-4xl font-extrabold tracking-[.3em]">4829</p>
         <div className="mx-auto mt-4 grid w-36 grid-cols-7 gap-1 rounded-xl bg-white p-3" aria-hidden="true">
           {[1,1,1,0,1,1,1, 1,0,1,0,1,0,1, 1,1,1,0,0,1,0, 0,0,1,1,0,1,1, 1,0,0,1,1,0,1, 1,0,1,0,1,1,0, 1,1,1,0,1,0,1].map((v, i) => (
             <span key={i} className={`aspect-square rounded-[2px] ${v ? "bg-slate-900" : "bg-white"}`} />
           ))}
         </div>
-        <div className="mt-4 flex flex-wrap justify-center gap-2 text-xs font-bold">
+        <div className="mt-4 flex flex-wrap justify-center gap-2 text-[13px] font-bold">
           <span className="rounded-full bg-sky-500/20 px-3 py-1.5 text-sky-200">● Ana entrou</span>
           <span className="rounded-full bg-emerald-500/20 px-3 py-1.5 text-emerald-200">● Pedro entrou</span>
           <span className="rounded-full bg-white/10 px-3 py-1.5 text-white/70">Vovó entrou</span>
@@ -7475,7 +7529,7 @@ async function shareResult() {
     );
     if (id === "solo") return (
       <div>
-        <p className="flex items-center justify-between text-xs font-bold text-white/60"><span>Pergunta 3 de 20</span><span>⏱ 15s</span></p>
+        <p className="flex items-center justify-between text-[13px] font-bold text-white/60"><span>Pergunta 3 de 20</span><span>⏱ 15s</span></p>
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full w-1/4 rounded-full bg-emerald-400" /></div>
         <p className="mt-4 text-lg font-extrabold leading-snug">Qual é o maior planeta do Sistema Solar?</p>
         <div className="mt-4 grid gap-2 text-sm font-bold">
@@ -7484,38 +7538,38 @@ async function shareResult() {
           <span className="rounded-xl bg-sky-500/85 px-4 py-3">◆ Saturno</span>
           <span className="rounded-xl bg-amber-500/85 px-4 py-3">■ Terra</span>
         </div>
-        <p className="mt-4 rounded-xl border border-emerald-300/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-100">💡 Júpiter é tão grande que caberiam mais de 1.300 Terras dentro dele.</p>
+        <p className="mt-4 rounded-xl border border-emerald-300/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-100">Júpiter é tão grande que caberiam mais de 1.300 Terras dentro dele.</p>
       </div>
     );
     if (id === "marathon") return (
       <div>
-        <p className="rounded-xl bg-violet-600/25 px-4 py-3 text-center font-extrabold text-violet-100">Vez de Ana — passe o aparelho 📱</p>
+        <p className="qv-card-sm px-4 py-3 text-center font-extrabold text-violet-100">Vez de Ana — passe o aparelho</p>
         <div className="mt-4 grid grid-cols-5 gap-1.5" aria-hidden="true">
           {Array.from({ length: 20 }, (_, i) => (
-            <span key={i} className={`grid aspect-square place-items-center rounded-lg text-xs font-extrabold ${i === 6 ? "bg-rose-500 text-white" : i === 11 ? "bg-sky-500 text-white" : i === 19 ? "bg-amber-400 text-black" : "bg-white/10 text-white/45"}`}>
-              {i === 6 ? "A" : i === 11 ? "P" : i === 19 ? "🏁" : i + 1}
+            <span key={i} className={`grid aspect-square place-items-center rounded-lg text-[13px] font-extrabold ${i === 6 ? "bg-rose-500 text-white" : i === 11 ? "bg-sky-500 text-white" : i === 19 ? "bg-amber-400 text-black" : "bg-white/10 text-white/45"}`}>
+              {i === 6 ? "A" : i === 11 ? "P" : i === 19 ? "20" : i + 1}
             </span>
           ))}
         </div>
         <div className="mt-4 grid gap-2 text-sm font-bold">
-          <span className="flex justify-between rounded-xl bg-white/5 px-4 py-2.5"><span>🔴 Ana</span><span>casa 7 • 2.450 pts</span></span>
-          <span className="flex justify-between rounded-xl bg-white/5 px-4 py-2.5"><span>🔵 Pedro</span><span>casa 12 • 3.100 pts</span></span>
+          <span className="flex justify-between rounded-xl bg-white/5 px-4 py-2.5"><span>Ana</span><span>casa 7 • 2.450 pts</span></span>
+          <span className="flex justify-between rounded-xl bg-white/5 px-4 py-2.5"><span>Pedro</span><span>casa 12 • 3.100 pts</span></span>
         </div>
-        <p className="mt-3 text-center text-xs text-white/60">Acerto avança 2 casas — rápido, avança 3.</p>
+        <p className="mt-3 text-center text-[13px] text-white/60">Acerto avança 2 casas — rápido, avança 3.</p>
       </div>
     );
     return (
       <div>
-        <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-rose-600 via-red-800 to-slate-950">
+        <div className="relative overflow-hidden rounded-xl bg-[#0b1020] border border-white/10">
           <img src="assets/hero-horizonte.svg" alt="" loading="lazy" decoding="async" className="h-40 w-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-black/90 to-transparent" aria-hidden="true" />
           <div className="absolute inset-x-0 bottom-0 p-4">
-            <span className="rounded bg-red-600 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-widest text-white">Em breve</span>
+            <span className="rounded bg-red-600 px-2 py-0.5 text-[13px] font-extrabold uppercase tracking-wide text-white">Em breve</span>
             <p className="mt-1.5 text-xl font-extrabold drop-shadow">Novos desafios em breve</p>
           </div>
         </div>
         <div className="mt-4 grid grid-cols-3 gap-2 text-center text-sm">
-          <span className="rounded-xl bg-white/5 px-2 py-3"><strong className="block text-lg">🏆</strong>lançamento exclusivo</span>
+          <span className="rounded-xl bg-white/5 px-2 py-3"><strong className="block text-lg">1 mês</strong>lançamento exclusivo</span>
           <span className="rounded-xl bg-white/5 px-2 py-3"><strong className="block text-lg">⏳</strong>janela de 1 mês</span>
           <span className="rounded-xl bg-white/5 px-2 py-3"><strong className="block text-lg text-amber-200">⭐</strong>ranking de recorde</span>
         </div>
@@ -7524,10 +7578,10 @@ async function shareResult() {
     );
   };
   const featureItems = [
-    { emoji: "👨‍👩‍👧‍👦", title: "Diversão casual", text: "Fácil de aprender para crianças e avós, com profundidade para quem quer bater o recorde.", img: HOME_MODES[0].img, gradient: HOME_MODES[0].gradient },
-    { emoji: "🆓", title: "Grátis e sem conta", text: "Entre pelo QR code ou pelo código da sala. Conta com Google é opcional, só para salvar recordes.", img: HOME_MODES[1].img, gradient: HOME_MODES[1].gradient },
-    { emoji: "⚡", title: "Entre na ação", text: "Sala pronta em segundos, perguntas rápidas e até 1.000 pontos por acerto veloz.", img: COVER("photo-1451187580459-43490279c0fa"), gradient: "from-sky-600 via-blue-800 to-slate-950" },
-    { emoji: "📱", title: "Em qualquer tela", text: "Celular, tablet ou computador — e na Maratona, um aparelho só para todo mundo.", img: HOME_MODES[2].img, gradient: HOME_MODES[2].gradient },
+    { title: "Diversão casual", text: "Fácil de aprender para crianças e avós, com profundidade para quem quer bater o recorde.", img: HOME_MODES[0].img, gradient: HOME_MODES[0].gradient },
+    { title: "Grátis e sem conta", text: "Entre pelo QR code ou pelo código da sala. Conta com Google é opcional, só para salvar recordes.", img: HOME_MODES[1].img, gradient: HOME_MODES[1].gradient },
+    { title: "Entre na ação", text: "Sala pronta em segundos, perguntas rápidas e até 1.000 pontos por acerto veloz.", img: COVER("photo-1451187580459-43490279c0fa"), gradient: "from-sky-600 via-blue-800 to-slate-950" },
+    { title: "Em qualquer tela", text: "Celular, tablet ou computador — e na Maratona, um aparelho só para todo mundo.", img: HOME_MODES[2].img, gradient: HOME_MODES[2].gradient },
   ];
   const modeDetails = {
     sala: "Crie a sala, mostre o QR code e jogue com ranking ao vivo, times Azul e Verde e pódio no final.",
@@ -7544,40 +7598,40 @@ async function shareResult() {
 
       {/* 🧭 Topo fino de página oficial: destinos + conta + Jogar agora */}
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#050814]/92 backdrop-blur">
-        <div className="flex items-center justify-between gap-3 px-5 py-3 sm:px-10 lg:px-16">
+        <div className="flex items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
           <a href="#inicio" className="flex shrink-0 items-center gap-2.5" aria-label="QuizVerso — voltar ao topo">
             <img src="assets/logo-quizverso.svg" alt="QuizVerso" className="h-10 w-auto sm:h-11" />
           </a>
-          <nav className="hidden items-center gap-6 text-sm font-semibold text-white/80 md:flex" aria-label="Seções da página">
-            <a href="#modos" className="transition hover:text-white">Modos</a>
-            <a href="#temas" className="transition hover:text-white">Temas</a>
-            <button type="button" onClick={() => openLocalMode("challenges")} className="transition hover:text-white">Desafios</button>
-            <a href="#como-jogar" className="transition hover:text-white">Como jogar</a>
-            <button type="button" onClick={() => openNews()} className="transition hover:text-white">Novidades</button>
-            <button type="button" onClick={openProfile} className="transition hover:text-white">🌱 Jornada</button>
+          <nav className="hidden items-center gap-2 text-sm font-semibold text-white/80 md:flex" aria-label="Seções da página">
+            <a href="#modos" className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Modos</a>
+            <a href="#temas" className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Temas</a>
+            <button type="button" onClick={() => openLocalMode("challenges")} className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Desafios</button>
+            <a href="#como-jogar" className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Como jogar</a>
+            <button type="button" onClick={() => openNews()} className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Novidades</button>
+            <button type="button" onClick={openProfile} className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Jornada</button>
           </nav>
           <div className="flex shrink-0 items-center gap-3">
             {authReady && user ? (
               <div className="flex items-center gap-2 text-white/85">
                 {user.photoURL && <img src={user.photoURL} alt="" className="h-7 w-7 rounded-full" />}
                 <span className="hidden max-w-[140px] truncate text-sm font-semibold lg:inline">{user.displayName || "Você"}</span>
-                <button type="button" onClick={signOutGoogle} className="hidden text-xs underline hover:opacity-80 sm:inline">Sair da conta</button>
+                <button type="button" onClick={signOutGoogle} className="hidden text-[13px] underline hover:opacity-80 sm:inline">Sair da conta</button>
               </div>
             ) : authReady ? (
-              <button type="button" onClick={signInGoogle} className="hidden rounded-full border border-white/30 bg-white/5 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/15 active:scale-[.98] sm:inline-flex">Entrar com Google</button>
+              <button type="button" onClick={signInGoogle} className="qv-btn qv-btn-secondary qv-btn-sm hidden sm:inline-flex">Entrar com Google</button>
             ) : (
-              <span className="hidden text-xs text-white/50 sm:inline">Verificando login…</span>
+              <span className="hidden qv-meta sm:inline">Verificando login…</span>
             )}
-            <button type="button" onClick={() => openRoom(false)} className="rounded-md bg-violet-600 px-4 py-2.5 text-sm font-extrabold text-white shadow-lg transition hover:bg-violet-500 active:scale-[.98] sm:px-5">Jogar agora</button>
+            <button type="button" onClick={() => openRoom(false)} className="qv-btn qv-btn-primary qv-btn-sm">Jogar agora</button>
           </div>
         </div>
-        <nav className="flex items-center gap-5 overflow-x-auto px-5 pb-3 text-sm font-semibold text-white/80 md:hidden" aria-label="Seções da página" style={{ scrollbarWidth: "none" }}>
-          <a href="#modos" className="shrink-0">Modos</a>
-          <a href="#temas" className="shrink-0">Temas</a>
-          <button type="button" onClick={() => openLocalMode("challenges")} className="shrink-0">Desafios</button>
-          <a href="#como-jogar" className="shrink-0">Como jogar</a>
-          <button type="button" onClick={() => openNews()} className="shrink-0">Novidades</button>
-          <button type="button" onClick={openProfile} className="shrink-0">🌱 Jornada</button>
+        <nav className="flex items-center gap-5 overflow-x-auto px-4 pb-3 sm:px-6 text-sm font-semibold text-white/80 md:hidden" aria-label="Seções da página" style={{ scrollbarWidth: "none" }}>
+          <a href="#modos" className="inline-flex min-h-[48px] shrink-0 items-center">Modos</a>
+          <a href="#temas" className="inline-flex min-h-[48px] shrink-0 items-center">Temas</a>
+          <button type="button" onClick={() => openLocalMode("challenges")} className="inline-flex min-h-[48px] shrink-0 items-center">Desafios</button>
+          <a href="#como-jogar" className="inline-flex min-h-[48px] shrink-0 items-center">Como jogar</a>
+          <button type="button" onClick={() => openNews()} className="inline-flex min-h-[48px] shrink-0 items-center">Novidades</button>
+          <button type="button" onClick={openProfile} className="inline-flex min-h-[48px] shrink-0 items-center">Jornada</button>
         </nav>
       </header>
 
@@ -7586,54 +7640,52 @@ async function shareResult() {
         <img src="assets/hero-horizonte.svg" alt="" className="absolute inset-0 h-full w-full object-cover object-center" loading="eager" fetchpriority="high" />
         <div className="absolute inset-0 bg-gradient-to-b from-[#050814]/60 via-[#050814]/35 to-[#050814]" aria-hidden="true" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(5,8,20,.55)_0%,rgba(5,8,20,.25)_55%,transparent_80%)]" aria-hidden="true" />
-        <div className="relative z-[1] mx-auto flex max-w-3xl flex-col items-center px-5 pb-16 pt-16 text-center sm:pt-24">
+        <div className="relative z-[1] mx-auto flex max-w-3xl flex-col items-center px-4 pb-16 pt-16 sm:px-6 text-center sm:pt-24">
           <img src="assets/logo-quizverso.svg" alt="QuizVerso — os dois cachorros mascotes olhando para as perguntas" className="w-full max-w-md drop-shadow-2xl sm:max-w-xl" />
-          <h1 className="mt-5 text-3xl font-extrabold leading-tight drop-shadow-lg sm:text-5xl">Perguntas rápidas.<br />Família inteira jogando.</h1>
-          <p className="mt-4 text-base font-semibold text-white/85 drop-shadow sm:text-lg">Quiz multiplayer • Grátis para jogar • Sem conta para entrar</p>
+          <h1 className="qv-h1 mt-6 drop-shadow-lg">Perguntas rápidas.<br />Família inteira jogando.</h1>
+          <p className="mt-4 text-base font-semibold text-white/90 drop-shadow">Quiz multiplayer • Grátis para jogar • Sem conta para entrar</p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <button type="button" onClick={() => openRoom(false)} aria-label="Jogar agora criando uma sala"
-              className="inline-flex items-center gap-2.5 rounded-md bg-violet-600 px-10 py-4 text-lg font-extrabold text-white shadow-2xl ring-1 ring-white/30 transition hover:bg-violet-500 active:scale-[.98]">
+            <button type="button" onClick={() => openRoom(false)} aria-label="Jogar agora criando uma sala" className="qv-btn qv-btn-primary px-10 text-lg">
               Jogar agora
             </button>
-            <button type="button" onClick={() => openRoom(true)}
-              className="inline-flex items-center gap-2.5 rounded-md border border-white/40 bg-black/40 px-7 py-4 text-base font-extrabold text-white backdrop-blur transition hover:bg-black/60 active:scale-[.98]">
+            <button type="button" onClick={() => openRoom(true)} className="qv-btn qv-btn-secondary bg-black/40 backdrop-blur">
               Entrar com código
             </button>
           </div>
           {featured ? (
             <p className="mt-6 text-sm text-white/75">
-              <span className="mr-2 inline-flex rounded bg-red-600 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-widest text-white">Quiz em Destaque</span>
+              <span className="qv-badge mr-2 bg-red-600 text-white">Quiz em Destaque</span>
               Hoje: <strong className="text-white">{featured.title.replace(/^Desafio /, "")}</strong> • {featured.count} perguntas • {featured.ageLabel}
-              {featuredBest > 0 && <span className="font-bold text-amber-200"> • 🏆 Recorde: {featuredBest} pts</span>}{" "}
+              {featuredBest > 0 && <span className="font-bold text-amber-200"> • Recorde: {featuredBest} pts</span>}{" "}
               <button type="button" onClick={() => { openLocalMode("challenges"); setSelectedChallenge(featured); }} className="font-bold text-white underline hover:opacity-80">Ver o desafio</button>
             </p>
           ) : (
             <p className="mt-6 text-sm text-white/75">
-              <span className="mr-2 inline-flex rounded bg-red-600 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-widest text-white">Em breve</span>
+              <span className="qv-badge mr-2 bg-red-600 text-white">Em breve</span>
               Novos desafios estão a caminho, com ranking de recorde.{" "}
               <button type="button" onClick={() => openLocalMode("challenges")} className="font-bold text-white underline hover:opacity-80">Ver a vitrine</button>
             </p>
           )}
-          <p className="mt-2 text-sm text-white/60">{entries.length} temas • {entries.reduce((s, [, q]) => s + q.questions.length, 0).toLocaleString("pt-BR")} perguntas • acertar rápido vale até 1.000 pts</p>
+          <p className="qv-meta qv-num mt-3">{entries.length} temas • {entries.reduce((s, [, q]) => s + q.questions.length, 0).toLocaleString("pt-BR")} perguntas • acertar rápido vale até 1.000 pts</p>
         </div>
       </section>
 
       {/* 🌱 Sua jornada: nível, missões e álbum (Bancada Mestra, passo 2) */}
-      <section id="jornada" className="scroll-mt-24 px-5 py-10 sm:px-10 lg:px-16">
-        <div className="mx-auto flex max-w-4xl flex-col items-start justify-between gap-5 rounded-3xl border border-white/12 bg-white/5 p-6 shadow-2xl sm:flex-row sm:items-center">
+      <section id="jornada" className="scroll-mt-24 qv-section">
+        <div className="qv-card-lg mx-auto flex max-w-4xl flex-col items-start justify-between gap-6 p-6 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-extrabold uppercase tracking-[.25em] text-cyan-300">Sua jornada</p>
-            <h2 className="mt-1.5 text-2xl font-extrabold">Nível {levelInfo(profile.xp, profile.levelFloor).level} • {profile.xp.toLocaleString("pt-BR")} XP</h2>
-            <div className="mt-3 h-2.5 max-w-md overflow-hidden rounded-full bg-white/10" aria-hidden="true">
-              <div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-cyan-400" style={{ width: levelInfo(profile.xp, profile.levelFloor).pct + "%" }} />
+            <p className="qv-eyebrow">Sua jornada</p>
+            <h2 className="qv-h2 mt-2 qv-num">Nível {levelInfo(profile.xp, profile.levelFloor).level} • {profile.xp.toLocaleString("pt-BR")} XP</h2>
+            <div className="qv-timer mt-4 max-w-md" aria-hidden="true">
+              <div className="qv-timer-fill" style={{ width: levelInfo(profile.xp, profile.levelFloor).pct + "%" }} />
             </div>
-            <p className="mt-2.5 text-sm leading-relaxed text-white/70">
+            <p className="mt-3 text-sm leading-relaxed text-white/75">
               {profile.matches === 0
                 ? "Conclua a primeira partida e comece a encher o álbum de temas, sem obrigação diária."
                 : profile.matches + (profile.matches === 1 ? " partida concluída" : " partidas concluídas") + " • " + Object.keys(profile.playedThemes).length + " de 69 temas no álbum • faltam " + levelInfo(profile.xp, profile.levelFloor).toNext.toLocaleString("pt-BR") + " XP para o nível " + (levelInfo(profile.xp, profile.levelFloor).level + 1) + " • missões gentis esperando resgate."}
             </p>
           </div>
-          <button type="button" onClick={openProfile} className="shrink-0 rounded-md bg-white px-7 py-3.5 text-base font-extrabold uppercase tracking-wide text-black shadow-2xl transition hover:bg-cyan-100 active:scale-[.98]">
+          <button type="button" onClick={openProfile} className="qv-btn qv-btn-primary shrink-0">
             Ver missões e álbum
           </button>
         </div>
@@ -7641,11 +7693,11 @@ async function shareResult() {
 
       <ConstellationDivider />
       {/* 🎥 Veja como funciona: demonstração visual dos modos (sem vídeo pesado) */}
-      <section id="como-jogar" className="scroll-mt-24 px-5 py-12 sm:px-10 lg:px-16">
+      <section id="como-jogar" className="scroll-mt-24 qv-section">
         <div className="grid items-center gap-8 lg:grid-cols-2">
           <div>
-            <p className="text-xs font-extrabold uppercase tracking-[.25em] text-violet-300">Veja como funciona</p>
-            <h2 className="mt-2 text-3xl font-extrabold leading-tight sm:text-4xl">Entre na sala!</h2>
+            <p className="qv-eyebrow">Veja como funciona</p>
+            <h2 className="qv-h2 mt-2">Entre na sala!</h2>
             <p className="mt-3 max-w-xl leading-relaxed text-white/75">
               Crie uma sala, chame todo mundo pelo QR code e responda rápido para somar até 1.000 pontos por pergunta.
               Sem celular para todo mundo? Passe um aparelho de mão em mão na Maratona. Sozinho, entre no Treino e bata seu recorde tema a tema.
@@ -7653,15 +7705,14 @@ async function shareResult() {
             <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="Demonstração dos modos de jogo">
               {demoModes.map((d, i) => (
                 <button key={d.id} type="button" role="tab" aria-selected={homeDemo === i} onClick={() => setHomeDemo(i)}
-                  className={`rounded-full px-4 py-2.5 text-sm font-extrabold transition active:scale-[.98] ${homeDemo === i ? "bg-white text-black" : "border border-white/25 bg-white/5 text-white/80 hover:bg-white/15"}`}>
-                  {d.emoji} {d.title}
+                  className={`qv-btn qv-btn-sm ${homeDemo === i ? "qv-btn-primary" : "qv-btn-secondary"}`}>
+                  {d.title}
                 </button>
               ))}
             </div>
-            <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/65" aria-live="polite">{demoModes[homeDemo].text}</p>
-            <button type="button" onClick={() => openMode(demoModes[homeDemo].id)}
-              className="mt-5 inline-flex items-center gap-2.5 rounded-md bg-white px-7 py-3.5 text-base font-extrabold uppercase tracking-wide text-black shadow-2xl transition hover:bg-white/85 active:scale-[.98]">
-              <span aria-hidden="true">▶</span> Jogar {demoModes[homeDemo].title}
+            <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/75" aria-live="polite">{demoModes[homeDemo].text}</p>
+            <button type="button" onClick={() => openMode(demoModes[homeDemo].id)} className="qv-btn qv-btn-primary mt-6">
+              Jogar {demoModes[homeDemo].title}
             </button>
             <div className="mt-5 flex gap-1.5" aria-hidden="true">
               {demoModes.map((d, i) => (
@@ -7670,11 +7721,11 @@ async function shareResult() {
             </div>
           </div>
           <div className="relative mx-auto w-full max-w-md">
-            <div className="overflow-hidden rounded-[2rem] border border-white/15 bg-[#0b1020] shadow-2xl ring-1 ring-white/10">
-              <div className="flex items-center justify-between border-b border-white/10 px-5 py-3 text-xs font-bold text-white/70">
-                <span>QuizVerso</span><span>{demoModes[homeDemo].emoji} {demoModes[homeDemo].title}</span>
+            <div className="overflow-hidden rounded-[20px] border border-white/15 bg-[#0b1020] ring-1 ring-white/10">
+              <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 text-sm font-bold text-white/75">
+                <span>QuizVerso</span><span>{demoModes[homeDemo].title}</span>
               </div>
-              <div key={demoModes[homeDemo].id} className="home-demo-fade p-5">
+              <div key={demoModes[homeDemo].id} className="home-demo-fade p-4">
                 {renderDemoMock(demoModes[homeDemo].id)}
               </div>
             </div>
@@ -7683,39 +7734,39 @@ async function shareResult() {
       </section>
 
       {/* 📰 Novidades: prévia do jornal do jogo — a aba Novidades tem o feed completo */}
-      <section id="novidades" className="scroll-mt-24 px-5 py-10 sm:px-10 lg:px-16">
-        <p className="text-center text-xs font-extrabold uppercase tracking-[.25em] text-violet-300">Jornal do QuizVerso</p>
-        <h2 className="mt-2 text-center text-3xl font-extrabold sm:text-4xl">Novidades</h2>
-        <p className="mx-auto mt-3 max-w-2xl text-center leading-relaxed text-white/70">
+      <section id="novidades" className="scroll-mt-24 qv-section">
+        <p className="qv-eyebrow text-center">Jornal do QuizVerso</p>
+        <h2 className="qv-h2 mt-2 text-center">Novidades</h2>
+        <p className="mx-auto mt-3 max-w-2xl text-center leading-relaxed text-white/75">
           O que entrou de verdade no jogo, da matéria mais recente para a mais antiga.
           Toque numa matéria para ler — ou abra a aba Novidades para ver o feed completo.
         </p>
-        <div className="mx-auto mt-7 grid max-w-5xl grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="mx-auto mt-8 grid max-w-5xl grid-cols-1 gap-4 sm:grid-cols-2">
           {sortedNewsPosts().slice(0, 4).map((post) => (
-            <article key={post.id} className="overflow-hidden rounded-2xl border border-white/10 bg-white/[.035] shadow-2xl">
+            <article key={post.id} className="qv-card-lg overflow-hidden">
               <button type="button" onClick={() => openNews(post.id)} aria-label={`Ler a matéria: ${post.title}`}
-                className={`group relative block aspect-video w-full overflow-hidden bg-gradient-to-br ${post.gradient} text-left`}>
+                className={`group relative block aspect-video w-full overflow-hidden bg-[#0b1020] text-left`}>
                 <img src={post.img} alt={post.imgAlt} loading="lazy" decoding="async"
                   className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
                 <span className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" aria-hidden="true" />
-                <span className="absolute bottom-3 left-3 rounded bg-black/60 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-widest text-white ring-1 ring-white/25">{post.category}</span>
+                <span className="qv-badge absolute bottom-3 left-3 bg-black/60 text-white ring-1 ring-white/25">{post.category}</span>
               </button>
-              <div className="p-4 sm:p-5">
-                <p className="text-xs font-bold text-white/55">
+              <div className="p-4 sm:p-6">
+                <p className="qv-meta font-bold">
                   {newsRelativeLabel(post.date)} • <time dateTime={post.date}>{newsDateLabel(post.date)}</time>
                 </p>
-                <h3 className="mt-1.5 text-lg font-extrabold leading-snug">
+                <h3 className="mt-2 text-lg font-extrabold leading-snug">
                   <button type="button" onClick={() => openNews(post.id)} className="text-left transition hover:text-cyan-100">{post.title}</button>
                 </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-white/70">{post.summary}</p>
-                <div className="mt-4 flex flex-wrap gap-2.5">
+                <p className="mt-2 text-sm leading-relaxed text-white/75">{post.summary}</p>
+                <div className="mt-4 flex flex-wrap gap-2">
                   <button type="button" onClick={() => openNewsDestination(post)}
                     aria-label={`${post.destination.label} — destino da matéria: ${post.title}`}
-                    className="inline-flex items-center gap-2 rounded-md bg-white px-5 py-2.5 text-xs font-extrabold uppercase tracking-wide text-black shadow-xl transition hover:bg-cyan-100 active:scale-[.98]">
-                    <span aria-hidden="true">▶</span> {post.destination.label}
+                    className="qv-btn qv-btn-primary qv-btn-sm">
+                    {post.destination.label}
                   </button>
                   <button type="button" onClick={() => openNews(post.id)}
-                    className="inline-flex items-center rounded-md border border-white/30 bg-white/5 px-5 py-2.5 text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-white/15 active:scale-[.98]">
+                    className="qv-btn qv-btn-secondary qv-btn-sm">
                     Ler matéria
                   </button>
                 </div>
@@ -7723,31 +7774,30 @@ async function shareResult() {
             </article>
           ))}
         </div>
-        <div className="mt-7 text-center">
+        <div className="mt-8 text-center">
           <button type="button" onClick={() => openNews()}
-            className="inline-flex items-center gap-2.5 rounded-md bg-violet-600 px-8 py-3.5 text-base font-extrabold text-white shadow-2xl transition hover:bg-violet-500 active:scale-[.98]">
-            📰 Abrir a aba Novidades
+            className="qv-btn qv-btn-primary">
+            Abrir a aba Novidades
           </button>
         </div>
       </section>
 
       {/* ✨ Funcionalidades de jogo */}
-      <section className="px-5 py-10 sm:px-10 lg:px-16">
-        <h2 className="text-center text-3xl font-extrabold sm:text-4xl">Funcionalidades de jogo</h2>
-        <p className="mx-auto mt-3 max-w-2xl text-center leading-relaxed text-white/70">
+      <section className="qv-section">
+        <h2 className="qv-h2 text-center">Funcionalidades de jogo</h2>
+        <p className="mx-auto mt-3 max-w-2xl text-center leading-relaxed text-white/75">
           Quer disputar com a família inteira ou treinar sozinho no seu ritmo, o QuizVerso foi feito para você.
         </p>
-        <div className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {featureItems.map((f) => (
-            <div key={f.title} className="overflow-hidden rounded-xl border border-white/10 bg-white/5 shadow-2xl">
-              <div className={`relative aspect-video overflow-hidden bg-gradient-to-br ${f.gradient}`}>
+            <div key={f.title} className="qv-card-lg overflow-hidden">
+              <div className={`relative aspect-video overflow-hidden bg-[#0b1020]`}>
                 <img src={f.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
                 <span className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" aria-hidden="true" />
-                <span className="absolute bottom-3 left-4 text-3xl drop-shadow" aria-hidden="true">{f.emoji}</span>
               </div>
               <div className="p-4">
-                <h3 className="font-extrabold">{f.title}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-white/70">{f.text}</p>
+                <h3 className="text-lg font-extrabold">{f.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-white/75">{f.text}</p>
               </div>
             </div>
           ))}
@@ -7756,24 +7806,24 @@ async function shareResult() {
 
       <ConstellationDivider />
       {/* 🌍 Modos de jogo */}
-      <section id="modos" className="scroll-mt-24 px-5 py-10 sm:px-10 lg:px-16">
-        <p className="text-center text-xs font-extrabold uppercase tracking-[.25em] text-violet-300">Formas de jogar</p>
-        <h2 className="mt-2 text-center text-3xl font-extrabold sm:text-4xl">Modos de jogo</h2>
-        <p className="mx-auto mt-3 max-w-2xl text-center leading-relaxed text-white/70">
+      <section id="modos" className="scroll-mt-24 qv-section">
+        <p className="qv-eyebrow text-center">Formas de jogar</p>
+        <h2 className="qv-h2 mt-2 text-center">Modos de jogo</h2>
+        <p className="mx-auto mt-3 max-w-2xl text-center leading-relaxed text-white/75">
           Da sala com todo mundo no celular ao treino sozinho: tem um modo para cada momento da família.
         </p>
-        <div className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
           {HOME_MODES.map((m) => (
-            <div key={m.id} className={`group relative overflow-hidden rounded-xl bg-gradient-to-br ${m.gradient} shadow-2xl ring-1 ring-white/10`}>
+            <div key={m.id} className="group qv-card-lg relative overflow-hidden">
               <img src={m.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
               <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/45 to-black/10" aria-hidden="true" />
               <div className="relative flex min-h-[260px] flex-col justify-end p-5">
-                <span className="inline-block w-fit rounded bg-white/90 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-black">{m.badge}</span>
+                <span className="qv-badge w-fit bg-white/90 text-black">{m.badge}</span>
                 <h3 className="mt-2 text-2xl font-extrabold leading-tight drop-shadow">{m.title}</h3>
                 <p className="mt-1 font-semibold text-white/90">{m.promise}</p>
                 <p className="mt-1 max-w-md text-sm leading-relaxed text-white/75">{modeDetails[m.id]}</p>
                 <button type="button" onClick={() => openMode(m.id)} aria-label={`Entrar no modo ${m.title}`}
-                  className="mt-4 inline-flex w-fit items-center gap-2 rounded-md bg-white px-6 py-3 text-sm font-extrabold uppercase tracking-wide text-black shadow-2xl transition hover:bg-white/85 active:scale-[.98]">
+                  className="qv-btn qv-btn-primary qv-btn-sm mt-4 w-fit">
                   <span aria-hidden="true">▶</span> Entrar no modo
                 </button>
               </div>
@@ -7787,15 +7837,15 @@ async function shareResult() {
       </section>
 
       {/* 🗂️ Atalhos por categoria: abrem o Treino já filtrado pela busca */}
-      <section className="px-5 pt-10 sm:px-10 lg:px-16" aria-label="Explorar temas por categoria">
-        <h2 className="text-xl font-extrabold sm:text-2xl">Explorar por categoria</h2>
-        <div className="mt-3 flex flex-wrap gap-2">
+      <section className="px-4 pt-12 sm:px-6 lg:px-8" aria-label="Explorar temas por categoria">
+        <h2 className="qv-h2">Explorar por categoria</h2>
+        <div className="mt-4 flex flex-wrap gap-2">
           {THEME_CATEGORY_ORDER.map((label) => {
             const count = entries.filter(([key]) => themeCategory(key) === label).length;
             return (
               <button key={label} type="button"
                 onClick={() => { setLocalAgeFilter("todos"); setLocalSearch(label); setLocalSelected(null); openLocalMode("solo"); }}
-                className="rounded-full border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white/85 transition hover:bg-white/10 active:scale-[.98]">
+                className="qv-btn qv-btn-secondary qv-btn-sm">
                 {label} <span className="font-normal opacity-75">({count})</span>
               </button>
             );
@@ -7807,25 +7857,25 @@ async function shareResult() {
       <div id="temas" className="scroll-mt-24 pb-4">
         {themeRows.map((row) => (
           <div key={row.label} className="mt-2 pt-6">
-            <h2 className="px-5 text-xl font-extrabold sm:px-10 sm:text-2xl lg:px-16">{row.label}</h2>
-            <div className="mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 sm:px-10 lg:px-16" style={{ scrollbarWidth: "none" }}>
+            <h2 className="px-4 qv-h2 sm:px-6 lg:px-8">{row.label}</h2>
+            <div className="mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:px-6 lg:px-8" style={{ scrollbarWidth: "none" }}>
               {row.items.map(([key, q]) => {
                 const cover = themeCover(key);
                 const best = soloRecordOf(key);
                 return (
                   <button key={key} type="button" onClick={() => setSelectedTheme(key)} aria-label={`Ver informações do tema ${cleanName(q)}`}
-                    className={`group relative aspect-video w-[78vw] max-w-[340px] shrink-0 snap-start overflow-hidden rounded-lg bg-gradient-to-br ${cover.gradient} text-left shadow-2xl ring-1 ring-white/10 transition active:scale-[.98] sm:w-[320px] hover:ring-2 hover:ring-white/60`}>
+                    className={`group relative aspect-video w-[78vw] max-w-[340px] shrink-0 snap-start overflow-hidden rounded-xl bg-[#0b1020] text-left ring-1 ring-white/10 transition active:scale-[.98] sm:w-[320px] hover:ring-2 hover:ring-cyan-200/70`}>
                     <img src={cover.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
                     <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-transparent" aria-hidden="true" />
                     <span className="absolute inset-x-0 bottom-0 p-4">
                       <span className="flex flex-wrap items-center gap-2">
-                        <span className="inline-block rounded bg-black/55 px-2 py-0.5 text-[11px] font-extrabold text-cyan-200 ring-1 ring-white/25">{themeNumberLabel(key)}</span>
-                        <span className={`inline-block rounded px-2 py-0.5 text-[11px] font-extrabold ${ageBadgeHome(q)}`}>{ageLabelHome(q)}</span>
+                        <span className="qv-badge bg-black/55 text-cyan-200 ring-1 ring-white/25">{themeNumberLabel(key)}</span>
+                        <span className={`qv-badge ${ageBadgeHome(q)}`}>{ageLabelHome(q)}</span>
                       </span>
-                      <span className="mt-1.5 block text-lg font-extrabold leading-snug drop-shadow">{cleanName(q)}</span>
-                      <span className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[13px] font-medium text-white/75">
+                      <span className="mt-2 block text-lg font-extrabold leading-snug drop-shadow">{cleanName(q)}</span>
+                      <span className="qv-num mt-1 flex flex-wrap items-center gap-x-3 text-[13px] font-semibold text-white/80">
                         <span>{q.questions.length} perguntas</span>
-                        {best > 0 && <span className="font-bold text-amber-200">🏆 {best} pts</span>}
+                        {best > 0 && <span className="font-bold text-amber-200">Recorde {best} pts</span>}
                       </span>
                     </span>
                   </button>
@@ -7841,33 +7891,33 @@ async function shareResult() {
       <section className="relative mt-8 overflow-hidden">
         <img src="assets/hero-horizonte.svg" alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-b from-[#050814] via-[#050814]/55 to-[#050814]/85" aria-hidden="true" />
-        <div className="relative mx-auto max-w-3xl px-5 py-16 text-center sm:py-20">
-          <h2 className="text-3xl font-extrabold leading-tight drop-shadow-lg sm:text-5xl">Vem todo mundo pra cá!</h2>
+        <div className="relative mx-auto max-w-3xl px-4 py-16 text-center sm:px-6 sm:py-20">
+          <h2 className="qv-h1 drop-shadow-lg">Vem todo mundo pra cá!</h2>
           <p className="mx-auto mt-4 max-w-xl leading-relaxed text-white/85 drop-shadow">
             Crie uma sala, mande o QR code no grupo da família e descubra quem responde mais rápido.
             É fácil de aprender e a diversão começa na primeira pergunta.
           </p>
           <button type="button" onClick={() => openRoom(false)}
-            className="mt-7 inline-flex items-center gap-2.5 rounded-md bg-violet-600 px-10 py-4 text-lg font-extrabold text-white shadow-2xl ring-1 ring-white/30 transition hover:bg-violet-500 active:scale-[.98]">
+            className="qv-btn qv-btn-primary mt-8 px-10 text-lg">
             Jogar agora
           </button>
         </div>
       </section>
 
       {/* 🎮 Outros projetos */}
-      <section className="px-5 py-12 sm:px-10 lg:px-16">
-        <p className="text-center text-xs font-extrabold uppercase tracking-[.25em] text-violet-300">Do mesmo criador</p>
-        <h2 className="mt-2 text-center text-3xl font-extrabold sm:text-4xl">Você também pode gostar</h2>
-        <div className="mx-auto mt-7 grid max-w-sm grid-cols-1 gap-4">
+      <section className="qv-section">
+        <p className="qv-eyebrow text-center">Do mesmo criador</p>
+        <h2 className="qv-h2 mt-2 text-center">Você também pode gostar</h2>
+        <div className="mx-auto mt-8 grid max-w-sm grid-cols-1 gap-4">
           {otherGames.map((g) => (
             <a key={g.title} href={g.url} target="_blank" rel="noreferrer" aria-label={`${g.title} — abrir em nova aba`}
-              className={`group relative aspect-[3/4] overflow-hidden rounded-xl bg-gradient-to-br ${g.gradient} shadow-2xl ring-1 ring-white/10 transition active:scale-[.99] hover:ring-2 hover:ring-white/60`}>
+              className={`group relative aspect-[3/4] overflow-hidden rounded-xl bg-[#0b1020] ring-1 ring-white/10 transition active:scale-[.99] hover:ring-2 hover:ring-cyan-200/70`}>
               <img src={g.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
               <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-transparent" aria-hidden="true" />
               <span className="absolute inset-x-0 bottom-0 p-4">
                 <span className="block text-xl font-extrabold leading-tight drop-shadow">{g.title}</span>
-                <span className="mt-1 block text-[11px] font-extrabold uppercase tracking-widest text-white/70">{g.type}</span>
-                <span className="mt-1.5 block text-[13px] leading-snug text-white/80">{g.text}</span>
+                <span className="mt-1 block text-[13px] font-extrabold uppercase tracking-wide text-white/70">{g.type}</span>
+                <span className="mt-2 block text-[13px] leading-snug text-white/80">{g.text}</span>
               </span>
             </a>
           ))}
@@ -7875,37 +7925,37 @@ async function shareResult() {
       </section>
 
       {/* 🦶 Rodapé */}
-      <footer className="border-t border-white/10 bg-black/40 px-5 pb-10 pt-10 sm:px-10 lg:px-16">
+      <footer className="border-t border-white/10 bg-black/40 px-4 pb-12 pt-12 sm:px-6 lg:px-8">
         <div className="text-center">
-          <h2 className="text-xl font-extrabold">Fique conectado!</h2>
+          <h2 className="qv-h2">Fique conectado</h2>
           <a href="https://www.instagram.com/thiago.haddad/" target="_blank" rel="noreferrer"
-            className="mt-4 inline-flex items-center gap-2.5 rounded-full border border-white/25 bg-white/5 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-white/15 active:scale-[.98]"
+            className="qv-btn qv-btn-secondary mt-4"
             aria-label="Instagram do criador, @thiago.haddad — abrir em nova aba">
-            <span aria-hidden="true">📷</span> @thiago.haddad no Instagram
+            @thiago.haddad no Instagram
           </a>
         </div>
-        <nav className="mt-8 flex flex-wrap items-center justify-center gap-x-7 gap-y-2 text-sm font-semibold text-white/75" aria-label="Links úteis">
-          <a href="#como-jogar" className="transition hover:text-white">Como jogar</a>
-          <a href="#modos" className="transition hover:text-white">Modos</a>
-          <a href="#temas" className="transition hover:text-white">Temas</a>
-          <button type="button" onClick={() => openLocalMode("challenges")} className="transition hover:text-white">Desafios</button>
-          <button type="button" onClick={() => openNews()} className="transition hover:text-white">Novidades</button>
+        <nav className="mt-8 flex flex-wrap items-center justify-center gap-x-2 gap-y-2 text-sm font-semibold text-white/75" aria-label="Links úteis">
+          <a href="#como-jogar" className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Como jogar</a>
+          <a href="#modos" className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Modos</a>
+          <a href="#temas" className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Temas</a>
+          <button type="button" onClick={() => openLocalMode("challenges")} className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Desafios</button>
+          <button type="button" onClick={() => openNews()} className="inline-flex min-h-[48px] items-center px-3 transition hover:text-white">Novidades</button>
         </nav>
         <div className="mt-8 flex flex-col items-center justify-between gap-5 border-t border-white/10 pt-7 sm:flex-row">
           <div className="flex items-center gap-3">
             <img src="assets/emblema-quizverso.svg" alt="" className="h-12 w-12" aria-hidden="true" />
             <div className="text-left">
               <p className="font-extrabold leading-tight">QuizVerso</p>
-              <p className="text-xs text-white/55">Quiz multiplayer para jogar com a família • {entries.length} temas</p>
+              <p className="qv-meta">Quiz multiplayer para jogar com a família • {entries.length} temas</p>
             </div>
           </div>
           <div className="flex items-center gap-3" aria-label="Classificação indicativa livre, jogo para toda a família">
-            <span className="grid h-11 w-11 place-items-center rounded-md bg-emerald-500 text-2xl font-extrabold text-white shadow-lg" aria-hidden="true">L</span>
-            <span className="text-left text-xs leading-tight text-white/65">Livre<br />para toda a família</span>
+            <span className="grid h-11 w-11 place-items-center rounded-md bg-emerald-500 text-2xl font-extrabold text-white" aria-hidden="true">L</span>
+            <span className="qv-meta text-left leading-tight">Livre<br />para toda a família</span>
           </div>
         </div>
-        <p className="mt-6 text-center text-xs text-white/40">Feito para reunir a família em volta das perguntas. Treino, Maratona e Desafios sem precisar de sala.</p>
-        <p className="mx-auto mt-3 max-w-xl text-center text-xs leading-relaxed text-white/40">Privacidade: usamos medição de uso agregada (Google Analytics) para entender visitas e melhorar o jogo. Não coletamos nome, e-mail nem outros dados pessoais nessa medição.</p>
+        <p className="qv-meta mt-6 text-center">Feito para reunir a família em volta das perguntas. Treino, Maratona e Desafios sem precisar de sala.</p>
+        <p className="qv-meta mx-auto mt-3 max-w-xl text-center leading-relaxed">Privacidade: usamos medição de uso agregada (Google Analytics) para entender visitas e melhorar o jogo. Não coletamos nome, e-mail nem outros dados pessoais nessa medição.</p>
       </footer>
 
       {/* 🎬 Card de informações do tema (antes de jogar) */}
@@ -7914,57 +7964,57 @@ async function shareResult() {
         const cover = themeCover(selTheme.key);
         const best = soloRecordOf(selTheme.key);
         return (
-          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={`Informações do tema ${cleanName(q)}`}
+          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={`Informações do tema ${cleanName(q)}`}
             onClick={() => setSelectedTheme(null)}>
-            <div className="relative max-h-[92svh] w-full max-w-lg overflow-y-auto rounded-2xl bg-[#0b1020] text-white shadow-2xl ring-1 ring-white/15"
+            <div className="relative max-h-[92svh] w-full max-w-lg overflow-y-auto rounded-[20px] bg-[#0b1020] text-white ring-1 ring-white/15"
               onClick={(e) => e.stopPropagation()}>
-              <div className={`relative h-48 overflow-hidden bg-gradient-to-br ${cover.gradient} sm:h-56`}>
+              <div className={`relative h-48 overflow-hidden bg-[#0b1020] sm:h-56`}>
                 <img src={cover.img} alt="" className="absolute inset-0 h-full w-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0b1020] via-black/25 to-transparent" aria-hidden="true" />
                 <button type="button" onClick={() => setSelectedTheme(null)} aria-label="Fechar informações do tema"
-                  className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full bg-black/60 text-lg font-extrabold text-white ring-1 ring-white/25 transition hover:bg-black/85 active:scale-[.97]">✕</button>
-                <div className="absolute inset-x-0 bottom-0 p-5">
+                  className="absolute right-3 top-3 grid h-12 w-12 place-items-center rounded-full bg-black/60 text-lg font-extrabold text-white ring-1 ring-white/25 transition hover:bg-black/85 active:scale-[.97]">✕</button>
+                <div className="absolute inset-x-0 bottom-0 p-4 sm:p-6">
                   <span className="flex flex-wrap items-center gap-2">
-                    <span className="inline-block rounded bg-black/55 px-2 py-0.5 text-[11px] font-extrabold text-cyan-200 ring-1 ring-white/25">{themeNumberLabel(selTheme.key)}</span>
-                    <span className={`inline-block rounded px-2 py-0.5 text-[11px] font-extrabold ${ageBadgeHome(q)}`}>{ageLabelHome(q)}</span>
-                    <span className="inline-block rounded bg-white/15 px-2 py-0.5 text-[11px] font-extrabold text-white ring-1 ring-white/25">{themeCategory(selTheme.key)}</span>
+                    <span className="qv-badge bg-black/55 text-cyan-200 ring-1 ring-white/25">{themeNumberLabel(selTheme.key)}</span>
+                    <span className={`qv-badge ${ageBadgeHome(q)}`}>{ageLabelHome(q)}</span>
+                    <span className="qv-badge bg-white/15 text-white ring-1 ring-white/25">{themeCategory(selTheme.key)}</span>
                   </span>
-                  <h3 className="mt-2 text-3xl font-extrabold leading-tight drop-shadow">{cleanName(q)}</h3>
+                  <h3 className="qv-h1 mt-2 drop-shadow">{cleanName(q)}</h3>
                 </div>
               </div>
-              <div className="p-5">
-                <p className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm font-medium text-white/75">
-                  <span>◷ {q.questions.length} perguntas</span>
-                  <span>⏱ 15s por pergunta</span>
-                  <span>🧒 {ageLabelHome(q)}</span>
+              <div className="p-4 sm:p-6">
+                <p className="qv-num flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-semibold text-white/75">
+                  <span>{q.questions.length} perguntas</span>
+                  <span>15s por pergunta</span>
+                  <span>{ageLabelHome(q)}</span>
                 </p>
                 <p className="mt-3 leading-relaxed text-white/85">
                   {q.age ? `Tema pensado para ${ageLabelHome(q).toLowerCase()}, com explicação a cada resposta no Treino.` : "Tema para toda a família: jogue sozinho para treinar ou crie uma sala e dispute com todo mundo."}
                 </p>
                 <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-                  <div className="rounded-xl border border-white/10 bg-white/5 px-2 py-3">
+                  <div className="qv-card-sm px-2 py-3">
                     <div className="text-xl font-extrabold">{q.questions.length}</div>
-                    <div className="text-[11px] uppercase tracking-wide text-white/55">Perguntas</div>
+                    <div className="text-[13px] font-semibold uppercase tracking-wide text-white/60">Perguntas</div>
                   </div>
-                  <div className="rounded-xl border border-white/10 bg-white/5 px-2 py-3">
+                  <div className="qv-card-sm px-2 py-3">
                     <div className="text-xl font-extrabold">~5min</div>
-                    <div className="text-[11px] uppercase tracking-wide text-white/55">Duração estimada</div>
+                    <div className="text-[13px] font-semibold uppercase tracking-wide text-white/60">Duração estimada</div>
                   </div>
-                  <div className="rounded-xl border border-white/10 bg-white/5 px-2 py-3">
+                  <div className="qv-card-sm px-2 py-3">
                     <div className="text-xl font-extrabold text-amber-200">{best > 0 ? best : "—"}</div>
-                    <div className="text-[11px] uppercase tracking-wide text-white/55">{best > 0 ? "Seu recorde (pts)" : "Sem recorde ainda"}</div>
+                    <div className="text-[13px] font-semibold uppercase tracking-wide text-white/60">{best > 0 ? "Seu recorde (pts)" : "Sem recorde ainda"}</div>
                   </div>
                 </div>
                 <button type="button" onClick={() => { setSelectedTheme(null); trackEvent("abrir_modo", { modo: "treino" }); startSolo(selTheme.key); }}
-                  className="mt-5 flex w-full items-center justify-center gap-2.5 rounded-md bg-white px-8 py-4 text-base font-extrabold uppercase tracking-wide text-black shadow-2xl transition hover:bg-white/85 active:scale-[.98]">
-                  <span aria-hidden="true">▶</span> Jogar solo
+                  className="qv-btn qv-btn-primary qv-btn-block mt-6">
+                  Jogar solo
                 </button>
                 <button type="button" onClick={() => { setSelectedQuizKey(selTheme.key); setAgeFilter(q.age || "geral"); setSelectedTheme(null); openRoom(false); }}
-                  className="mt-2 flex w-full items-center justify-center gap-2.5 rounded-md border border-white/30 bg-white/10 px-8 py-3.5 text-sm font-extrabold uppercase tracking-wide text-white transition hover:bg-white/20 active:scale-[.98]">
+                  className="qv-btn qv-btn-secondary qv-btn-block mt-2">
                   Criar sala com este tema
                 </button>
                 <button type="button" onClick={() => setSelectedTheme(null)}
-                  className="mt-2 w-full rounded-md px-8 py-3 text-sm font-semibold text-white/70 underline transition hover:text-white">
+                  className="qv-btn qv-btn-tertiary qv-btn-block mt-2">
                   Agora não, voltar para a home
                 </button>
               </div>
@@ -8476,9 +8526,9 @@ async function shareResult() {
                   <h3 className="text-xl font-semibold mt-6 mb-2">Jogadores na Sala: <span className="text-white/60">({players.length})</span></h3>
                   <ul className="space-y-2">
                     {players.map((p) => (
-                      <li key={p.id} className="flex items-center justify-between bg-white/5 rounded-lg px-4 py-2 border border-white/10">
+                      <li key={p.id} className="qv-card-sm flex min-h-[48px] items-center justify-between px-4 py-3">
                         <span className="font-medium inline-flex items-center gap-2">{p.team && <span className={`w-2.5 h-2.5 rounded-full ${TEAMS[p.team]?.dot || "bg-white/40"}`} />}{p.name}</span>
-                        <span className="text-sm text-white/70">{p.points} pts</span>
+                        <span className="qv-num text-sm font-semibold text-white/75">{p.points} pts</span>
                       </li>
                     ))}
                   </ul>
@@ -8584,26 +8634,26 @@ async function shareResult() {
               {screen === "game" && phase === "countdown" && (
                 <Card className="text-center py-10">
                   <div className="flex flex-wrap justify-end gap-2 mb-2">{quitButton}{abandonButton}</div>
-                  <div className="text-white/60 uppercase tracking-[0.3em] text-sm mb-4">{quiz?.name} • Pergunta {qid + 1}/{total}</div>
-                  <div key={countdown} className="pop-anim text-8xl font-extrabold gradient-title">{countdown > 0 ? countdown : "Vai!"}</div>
-                  <div className="text-white/60 mt-4">Prepare-se… acertar rápido vale mais pontos!</div>
+                  <div className="qv-eyebrow mb-4 text-white/70">{quiz?.name} • Pergunta {qid + 1} de {total}</div>
+                  <div key={countdown} className="pop-anim qv-num text-8xl font-extrabold text-white">{countdown > 0 ? countdown : "Vai!"}</div>
+                  <div className="mt-4 text-white/75">Prepare-se — acertar rápido vale mais pontos.</div>
                 </Card>
               )}
 
               {screen === "game" && phase === "ranking" && (
                 <Card>
                   <div className="flex items-start justify-between gap-3">
-                    <h2 className="text-2xl font-bold mb-1">Ranking parcial</h2>
+                    <h2 className="qv-h2 mb-2">Ranking parcial</h2>
                     <div className="flex flex-wrap justify-end gap-2">{quitButton}{abandonButton}</div>
                   </div>
-                  <p className="text-white/60 text-sm mb-4">Depois da pergunta {qid + 1} de {total}{current ? <> • resposta certa: <span className="text-emerald-300 font-semibold">{SHAPES[current.c]?.icon} {current.a[current.c]}</span></> : null}</p>
-                  {current?.why && <p className="mb-4 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/80 leading-relaxed">💡 {current.why}</p>}
+                  <p className="mb-4 text-sm text-white/75">Depois da pergunta {qid + 1} de {total}{current ? <> • resposta certa: <span className="text-emerald-300 font-semibold">{SHAPES[current.c]?.icon} {current.a[current.c]}</span></> : null}</p>
+                  {current?.why && <p className="qv-card-sm mb-4 px-4 py-3 leading-relaxed text-white/85">{current.why}</p>}
                   {(players.some(p => p.team)) && (
                     <div className="grid grid-cols-2 gap-3 mb-4">
                       {["azul","verde"].map(t => (
                         <div key={t} className={`rounded-xl border px-4 py-3 text-center ${TEAMS[t].ring}`}>
                           <div className={`font-bold ${TEAMS[t].text}`}>{TEAMS[t].label}</div>
-                          <div className="text-2xl font-extrabold">{players.filter(p => p.team === t).reduce((acc,p)=>acc+p.points,0)} pts</div>
+                          <div className="qv-num text-2xl font-extrabold">{players.filter(p => p.team === t).reduce((acc,p)=>acc+p.points,0)} pts</div>
                         </div>
                       ))}
                     </div>
@@ -8613,7 +8663,7 @@ async function shareResult() {
                       const prev = prevPositions[p.id];
                       const delta = prev ? prev - (i + 1) : 0;
                       return (
-                        <li key={p.id} className="flex items-center justify-between bg-white/5 rounded-lg px-4 py-2 border border-white/10">
+                        <li key={p.id} className="qv-card-sm flex min-h-[48px] items-center justify-between px-4 py-3">
                           <div className="flex items-center gap-3">
                             <span className="w-6 text-center font-bold">{i+1}</span>
                             {p.team && <span className={`w-2.5 h-2.5 rounded-full ${TEAMS[p.team]?.dot}`} />}
@@ -8621,16 +8671,16 @@ async function shareResult() {
                             {delta > 0 && <span className="text-emerald-300 text-sm font-bold">▲ {delta}</span>}
                             {delta < 0 && <span className="text-rose-300 text-sm font-bold">▼ {Math.abs(delta)}</span>}
                           </div>
-                          <span className="text-sm text-white/70">{p.points} pts</span>
+                          <span className="qv-num text-sm font-semibold text-white/75">{p.points} pts</span>
                         </li>
                       );
                     })}
                   </ul>
                   <div className="mt-6 text-center">
                     {isHost ? (
-                      <Button onClick={nextFromRanking} className="rounded-full">{qid + 1 >= total ? "Ver o pódio 🏆" : "Próxima pergunta ➜"}</Button>
+                      <Button onClick={nextFromRanking}>{qid + 1 >= total ? "Ver o pódio" : "Próxima pergunta"}</Button>
                     ) : (
-                      <div className="text-sm text-white/60">Aguardando o anfitrião avançar…</div>
+                      <div className="text-sm text-white/75">Aguardando o anfitrião avançar…</div>
                     )}
                   </div>
                 </Card>
@@ -8640,41 +8690,43 @@ async function shareResult() {
                 <Card>
                   <div className="flex items-start justify-between gap-3 mb-4">
                     <div>
-                      <div className="text-sm font-medium text-white/60">{quiz?.name}</div>
-                      <div className="text-lg font-bold">Pergunta <span>{qid + 1}</span>/<span>{total}</span></div>
+                      <div className="text-sm font-semibold text-white/75">{quiz?.name}</div>
+                      <div className="text-lg font-extrabold">Pergunta {qid + 1} de {total}</div>
                     </div>
                     <div className="flex flex-wrap items-center justify-end gap-2">
-                      {streak >= 2 && <div className="text-orange-300 font-extrabold text-lg" aria-label={`Sequência de ${streak} acertos`}>🔥 x{streak}</div>}
+                      {streak >= 2 && <div className="qv-num font-extrabold text-amber-300" aria-label={`Sequência de ${streak} acertos`}>Sequência x{streak}</div>}
                       {quitButton}
                       {abandonButton}
                     </div>
                   </div>
 
                   {/* Barra de tempo */}
-                  <div className="w-full bg-white/10 h-4 rounded-full mb-6 overflow-hidden relative border border-white/20" role="timer" aria-label={`Tempo restante: ${timeLeft} segundos`}>
-                    <div className={`h-full transition-all duration-1000 ease-linear ${timeLeft <= 5 ? "bg-red-500 shadow-[0_0_15px_rgba(239,68,68,0.8)]" : "bg-emerald-400"}`} style={{ width: `${(timeLeft / 15) * 100}%` }} />
-                    <div className="absolute inset-0 flex items-center justify-center text-[10px] font-bold tracking-widest">{timeLeft}s</div>
+                  <div className="mb-6">
+                    <div className="qv-timer" role="timer" aria-label={`Tempo restante: ${timeLeft} segundos`}>
+                      <div className={`qv-timer-fill ${timeLeft <= 5 ? "qv-timer-low" : ""}`} style={{ width: `${(timeLeft / 15) * 100}%` }} />
+                    </div>
+                    <p className={`qv-num mt-2 text-right text-sm font-bold ${timeLeft <= 5 ? "text-amber-300" : "text-white/60"}`}>{timeLeft}s</p>
                   </div>
 
-                  <div className="mb-4 text-xl font-semibold">{current?.q || "Carregando pergunta..."}</div>
-                  {current?.imageUrl && <img src={current.imageUrl} alt="Imagem da pergunta" className="mb-4 max-h-64 w-auto mx-auto rounded-xl border border-white/10" />}
+                  <h2 className="qv-question mb-6">{current?.q || "Carregando pergunta..."}</h2>
+                  {current?.imageUrl && <img src={current.imageUrl} alt="Imagem da pergunta" className="mb-6 max-h-64 w-auto mx-auto rounded-xl border border-white/10" />}
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {current?.a?.map((alt, i) => {
                       const isPicked = picked === i;
                       const isCorrect = picked !== null && i === current.c;
                       const shape = SHAPES[i % SHAPES.length];
-                      const base = "px-4 py-3 rounded-xl border text-left transition transform";
-                      const state = picked === null ? "bg-white/5 hover:bg-white/10 hover:scale-[1.01] border-white/10"
-                        : isCorrect ? "bg-emerald-500/20 border-emerald-400"
-                        : isPicked ? "bg-rose-500/20 border-rose-400" : "bg-white/5 opacity-60 border-white/10";
+                      const base = "qv-alt";
+                      const state = picked === null ? ""
+                        : isCorrect ? "qv-alt-correct"
+                        : isPicked ? "qv-alt-wrong" : "qv-alt-dim";
                       const motion = isCorrect ? "pop-anim" : isPicked && !isCorrect ? "shake-anim" : "";
                       return (
                         <button key={i} className={`${base} ${state} ${motion}`} onClick={() => chooseAnswer(i)} aria-label={`${shape.label}: ${alt}`}>
                           <div className="flex items-center gap-3">
                             <span className={`shrink-0 w-9 h-9 grid place-items-center rounded-lg text-lg font-bold text-white ${shape.chip}`}>{shape.icon}</span>
                             <span className="flex-1">{alt}</span>
-                            {picked !== null && (<span className="text-lg">{isCorrect ? "✅" : isPicked ? "❌" : ""}</span>)}
+                            {picked !== null && (isCorrect || isPicked) && (<span className={`shrink-0 text-sm font-extrabold ${isCorrect ? "text-emerald-300" : "text-rose-300"}`}>{isCorrect ? "✓ Certa" : "✕ Sua resposta"}</span>)}
                           </div>
                         </button>
                       );
@@ -8682,10 +8734,10 @@ async function shareResult() {
                   </div>
                   {/* Feedback com tempo de leitura: nada avança sozinho */}
                   {picked !== null && current && (
-                    <div role="status" className={`mt-4 rounded-2xl border px-5 py-4 ${picked === current.c ? "border-emerald-400/50 bg-emerald-500/15" : "border-rose-400/50 bg-rose-500/15"}`}>
+                    <div role="status" className={`mt-6 rounded-[20px] border p-4 sm:p-6 ${picked === current.c ? "border-emerald-400/50 bg-emerald-500/10" : "border-rose-400/50 bg-rose-500/10"}`}>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-lg font-extrabold">
-                          {picked === -1 ? "⏰ O tempo acabou!" : picked === current.c ? "✅ Você acertou!" : "❌ Não foi dessa vez."}
+                          {picked === -1 ? "O tempo acabou" : picked === current.c ? "✓ Você acertou!" : "✕ Não foi dessa vez."}
                         </span>
                         {lastGain !== null && (
                           <span className={`font-extrabold ${lastGain > 0 ? "text-emerald-300" : "text-white/50"}`}>
@@ -8693,26 +8745,26 @@ async function shareResult() {
                           </span>
                         )}
                       </div>
-                      <p className="mt-1.5 text-white/85">
+                      <p className="mt-2 leading-relaxed text-white/85">
                         Resposta certa: <strong className="text-emerald-300">{SHAPES[current.c]?.icon} {current.a[current.c]}</strong>
                         {picked >= 0 && picked !== current.c && <> — você marcou <span className="text-rose-200">{SHAPES[picked]?.icon} {current.a[picked]}</span>.</>}
                       </p>
-                      {current.why && <p className="mt-2 text-white/75 leading-relaxed">💡 {current.why}</p>}
-                      <p className="mt-2 text-sm text-white/55">Leia com calma — a próxima etapa só vem quando o anfitrião avançar.</p>
+                      {current.why && <p className="mt-3 leading-relaxed text-white/75">{current.why}</p>}
+                      <p className="mt-3 text-sm text-white/60">Leia com calma — a próxima etapa só vem quando o anfitrião avançar.</p>
                     </div>
                   )}
 
                   <div className="mt-6">
-                    <h4 className="text-lg font-semibold mb-2">Ranking (ao vivo)</h4>
+                    <h3 className="mb-3 text-lg font-extrabold">Ranking ao vivo</h3>
                     <ul className="space-y-2">
                       {players.slice().sort((a,b)=> b.points - a.points).map((p, i) => (
-                        <li key={p.id} className="flex items-center justify-between bg-white/5 rounded-lg px-4 py-2 border border-white/10">
+                        <li key={p.id} className="qv-card-sm flex min-h-[48px] items-center justify-between px-4 py-3">
                           <div className="flex items-center gap-3">
                             <span className="w-6 text-center font-bold">{i+1}</span>
                             {p.team && <span className={`w-2.5 h-2.5 rounded-full ${TEAMS[p.team]?.dot}`} />}
                             <span className="font-medium">{p.name}</span>
                           </div>
-                          <span className="text-sm text-white/70">{p.points} pts</span>
+                          <span className="qv-num text-sm font-semibold text-white/75">{p.points} pts</span>
                         </li>
                       ))}
                     </ul>
@@ -8720,24 +8772,24 @@ async function shareResult() {
 
                   <div className="mt-6">
                     <div className="relative w-full h-2 bg-white/10 rounded-full overflow-hidden">
-                      <div className="h-2 bg-indigo-400 rounded-full transition-all" style={{ width: `${pct}%` }} />
+                      <div className="h-2 bg-cyan-300 rounded-full transition-all" style={{ width: `${pct}%` }} />
                     </div>
-                    <div className="text-xs text-white/60 mt-1">Progresso: {pct}% • acertar rápido vale até 1000 pts + bônus de sequência 🔥</div>
+                    <div className="qv-meta qv-num mt-2">Progresso: {pct}% • acertar rápido vale até 1.000 pts + bônus de sequência</div>
                   </div>
 
                   <div className="mt-6 text-center">
                     {isHost ? (
                       <div className="space-y-2">
-                        <Button onClick={showRanking} className="rounded-full">
+                        <Button onClick={showRanking}>
                           {answeredCount >= players.length && players.length > 0
                             ? "Todos responderam — ver ranking parcial"
                             : `Ver ranking parcial (${answeredCount} de ${players.length} responderam)`}
                         </Button>
-                        <div className="text-xs text-white/50">Você controla o ritmo: avance só quando todo mundo tiver lido o feedback.</div>
+                        <div className="qv-meta">Você controla o ritmo: avance só quando todo mundo tiver lido o feedback.</div>
                       </div>
                     ) : (
                       <div className="text-sm text-white/60" aria-live="polite">
-                        {picked !== null ? "Aguardando o anfitrião avançar…" : "Responda tocando na forma/cor da alternativa."}
+                        {picked !== null ? "Aguardando o anfitrião avançar…" : "Responda tocando na alternativa."}
                       </div>
                     )}
                   </div>
@@ -8758,7 +8810,7 @@ async function shareResult() {
                         {["azul","verde"].map(t => (
                           <div key={t} className={`rounded-xl border px-4 py-3 ${TEAMS[t].ring}`}>
                             <div className={`font-bold ${TEAMS[t].text}`}>{TEAMS[t].label}</div>
-                            <div className="text-2xl font-extrabold">{players.filter(p => p.team === t).reduce((acc,p)=>acc+p.points,0)} pts</div>
+                            <div className="qv-num text-2xl font-extrabold">{players.filter(p => p.team === t).reduce((acc,p)=>acc+p.points,0)} pts</div>
                           </div>
                         ))}
                       </div>
@@ -8768,7 +8820,7 @@ async function shareResult() {
                       {players.slice().sort((a,b)=> b.points - a.points).map((p, i) => (
                         <li key={p.id + i} className="flex items-center justify-between bg-white/5 rounded-lg px-4 py-2 border border-white/10">
                           <span className="font-medium inline-flex items-center gap-2">{["🥇","🥈","🥉"][i] || `${i + 1}.`} {p.team && <span className={`w-2.5 h-2.5 rounded-full ${TEAMS[p.team]?.dot}`} />}{p.name}</span>
-                          <span className="text-sm text-white/70">{p.points} pts</span>
+                          <span className="qv-num text-sm font-semibold text-white/75">{p.points} pts</span>
                         </li>
                       ))}
                     </ul>
