@@ -4389,15 +4389,18 @@ body { background: var(--qv-bg); }
         verde: { label: "Time Verde", dot: "bg-emerald-400", text: "text-emerald-300", ring: "border-emerald-400 bg-emerald-500/20" },
       };
 
-      // 🏆 Desafios curados: pacotes fechados usando temas existentes (sem perguntas novas)
-      const CHALLENGES = [
-        { id: "bichos-8-12", emoji: "🦜", title: "Desafio Bichos do Brasil", theme: "kids8-bichos-brasil", count: 15, seconds: 20, ageLabel: "8 a 12 anos", desc: "Araras, onças, tucanos e os bichos mais incríveis do Brasil esperam por você nesta aventura pela natureza.", img: "https://images.unsplash.com/photo-1549608276-5786777e6587?auto=format&fit=crop&w=1200&q=75" , gradient: "from-emerald-600 via-teal-700 to-slate-900" },
-        { id: "matematica-8-12", emoji: "🧮", title: "Desafio Matemática Divertida", theme: "kids8-matematica-divertida", count: 15, seconds: 20, ageLabel: "8 a 12 anos", desc: "Contas, lógica e truques com números para quem gosta de pensar rápido e acertar em cheio.", img: "https://images.unsplash.com/photo-1453733190371-0a9bedd82893?auto=format&fit=crop&w=1200&q=75" , gradient: "from-violet-600 via-indigo-700 to-slate-900" },
-        { id: "espaco-10-14", emoji: "🚀", title: "Desafio Espaço e Planetas", theme: "kids-espaco-planetas", count: 15, seconds: 15, ageLabel: "10 a 14 anos", desc: "Planetas, estrelas e os mistérios do universo em uma viagem para muito além da Terra.", img: "https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1200&q=75" , gradient: "from-sky-600 via-blue-800 to-slate-950" },
-        { id: "brasil-10-14", emoji: "🗺️", title: "Desafio Geografia do Brasil", theme: "kids-geografia-brasil", count: 15, seconds: 15, ageLabel: "10 a 14 anos", desc: "Do Oiapoque ao Chuí: cidades, rios, capitais e os lugares que fazem o Brasil ser o Brasil.", img: "https://images.unsplash.com/photo-1543059080-f9b1272213d5?auto=format&fit=crop&w=1200&q=75" , gradient: "from-lime-600 via-emerald-700 to-slate-900" },
-        { id: "conhecimentos-gerais", emoji: "🧠", title: "Desafio Conhecimentos Gerais", theme: "geral", count: 15, seconds: 15, ageLabel: "Geral", desc: "Um pouco de tudo — ciência, cultura, esporte e curiosidades — para testar o repertório da família inteira.", img: "https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&w=1200&q=75" , gradient: "from-amber-500 via-orange-700 to-slate-900" },
-        { id: "historia-do-brasil", emoji: "📜", title: "Desafio História do Brasil", theme: "historia_brasil", count: 15, seconds: 15, ageLabel: "Geral", desc: "Dos povos originários aos dias de hoje: os fatos e personagens que construíram o Brasil.", img: "https://images.unsplash.com/photo-1518639192441-8fce0a366e2e?auto=format&fit=crop&w=1200&q=75" , gradient: "from-rose-600 via-red-800 to-slate-950" },
-      ];
+      // 🏆 Desafios: vitrine esvaziada em 29/12/2026 por decisão do Thiago,
+      // preparando a nova arquitetura (lançamentos exclusivos com janela de
+      // 1 mês e ranking de recorde; depois, o quiz entra no modo sala).
+      // Os 6 pacotes curados antigos saíram da vitrine, mas nenhum tema ou
+      // pergunta foi apagado: os temas seguem em Treino, Maratona e Arena.
+      // A infraestrutura (card de informações, recorde, abandonar) fica
+      // pronta para os próximos lançamentos — basta voltar a preencher.
+      const CHALLENGES = [];
+      // Ids dos desafios removidos, só para preservar/migrar os recordes já
+      // salvos dos jogadores (aparelho, leaderboards e espelho). Não são
+      // exibidos em nenhuma tela nem ranking.
+      const LEGACY_CHALLENGE_IDS = ["bichos-8-12", "matematica-8-12", "espaco-10-14", "brasil-10-14", "conhecimentos-gerais", "historia-do-brasil"];
       // 🏠 HOME nova (catálogo): modos como mundos, com capa própria
       const HOME_MODES = [
         { id: "sala", title: "Arena", promise: "Cada um no seu celular, todo mundo na mesma partida.", badge: "Multiplayer • PIN + QR",
@@ -4406,7 +4409,7 @@ body { background: var(--qv-bg); }
           img: "https://images.unsplash.com/photo-1481627834876-b7833e8f5570?auto=format&fit=crop&w=1000&q=70", gradient: "from-violet-600 via-indigo-700 to-slate-950" },
         { id: "marathon", title: "Maratona", promise: "Um aparelho, todo mundo junto, tabuleiro de 20 casas.", badge: "Passa e joga",
           img: "https://images.unsplash.com/photo-1610890716171-6b1bb98ffd09?auto=format&fit=crop&w=1000&q=70", gradient: "from-emerald-600 via-teal-700 to-slate-950" },
-        { id: "challenges", title: "Desafios", promise: "Capas, pacotes fechados e recorde para bater.", badge: "Recordes",
+        { id: "challenges", title: "Desafios", promise: "Lançamentos exclusivos com ranking de recorde — novos desafios em breve.", badge: "Em breve",
           img: "https://images.unsplash.com/photo-1518639192441-8fce0a366e2e?auto=format&fit=crop&w=1000&q=70", gradient: "from-rose-600 via-red-800 to-slate-950" },
       ];
       // Capas dos temas: conjunto enxuto de fotos por grupo (sem baixar 69 fotos),
@@ -4510,6 +4513,7 @@ body { background: var(--qv-bg); }
       }
       // Destaque do dia: mesma regra na home e na vitrine de Desafios
       function featuredChallengeOfDay() {
+        if (!CHALLENGES.length) return null; // vitrine vazia: sem destaque do dia
         return CHALLENGES[Math.floor(Date.now() / 86400000) % CHALLENGES.length];
       }
       const MARATHON_COLORS = ["bg-rose-500", "bg-sky-500", "bg-emerald-500", "bg-amber-500", "bg-violet-500", "bg-orange-500", "bg-cyan-500", "bg-pink-500"];
@@ -4632,12 +4636,11 @@ body { background: var(--qv-bg); }
         const rotating = [
           { id: "tema-novo", title: "Jogue um tema novo", desc: "Conclua uma partida num tema que você ainda não jogou.", goal: 1, progress: d.newThemes || 0 },
           { id: "arena-hoje", title: "Desafie alguém na Arena", desc: "Conclua uma partida na Arena com outra pessoa.", goal: 1, progress: d.arena || 0 },
-          { id: "desafio-hoje", title: "Complete um Desafio", desc: "Termine um pacote da vitrine de Desafios.", goal: 1, progress: d.challenge || 0 },
           { id: "maratona-hoje", title: "Jogue uma Maratona", desc: "Passe o aparelho e termine uma Maratona em família.", goal: 1, progress: d.marathon || 0 },
         ];
         const pick = rotating[Math.floor(new Date(today + "T12:00:00").getTime() / 86400000) % rotating.length];
         const daily = [
-          { id: "partida-hoje", title: "Conclua 1 partida hoje", desc: "Qualquer modo conta: Arena, Treino, Maratona ou Desafios.", goal: 1, progress: d.matches || 0 },
+          { id: "partida-hoje", title: "Conclua 1 partida hoje", desc: "Qualquer modo conta: Arena, Treino ou Maratona.", goal: 1, progress: d.matches || 0 },
           { id: "acertos-hoje", title: "Acerte 10 perguntas hoje", desc: "Somando todas as partidas do dia, sem pressa.", goal: 10, progress: d.correct || 0 },
           pick,
         ].map((m) => ({ ...m, period: "dia", periodKey: today, xp: 30, claimId: today + ":" + m.id }));
@@ -4656,7 +4659,7 @@ body { background: var(--qv-bg); }
           { id: "vitoria-arena", emoji: "👑", title: "Vitória na Arena", desc: "Terminar no topo de uma partida da Arena.", done: profile.arenaWins >= 1, progress: Math.min(profile.arenaWins, 1) + "/1" },
           { id: "recordista-5", emoji: "🏆", title: "Recordista", desc: "Ter recorde salvo em 5 temas.", done: recordThemes >= 5, progress: Math.min(recordThemes, 5) + "/5" },
           { id: "explorador-10", emoji: "🧭", title: "Explorador", desc: "Jogar 10 temas diferentes do álbum.", done: played >= 10, progress: Math.min(played, 10) + "/10" },
-          { id: "desafiante", emoji: "⭐", title: "Desafiante", desc: "Concluir um Desafio da vitrine.", done: (profile.modeCounts.desafios || 0) >= 1, progress: Math.min(profile.modeCounts.desafios || 0, 1) + "/1" },
+          { id: "desafiante", emoji: "⭐", title: "Desafiante", desc: "Concluir um desafio da vitrine — quem já concluiu mantém a conquista.", done: (profile.modeCounts.desafios || 0) >= 1, progress: Math.min(profile.modeCounts.desafios || 0, 1) + "/1" },
           { id: "maratonista", emoji: "🎲", title: "Maratonista", desc: "Concluir uma Maratona em família.", done: (profile.modeCounts.maratona || 0) >= 1, progress: Math.min(profile.modeCounts.maratona || 0, 1) + "/1" },
           { id: "tres-dias", emoji: "🌙", title: "Três dias de jogo", desc: "Jogar em 3 dias seguidos, sem obrigação.", done: profile.bestStreakDays >= 3, progress: Math.min(profile.bestStreakDays, 3) + "/3" },
         ];
@@ -4994,7 +4997,7 @@ const playSound = (type) => {
               setUserBest(map);
               setChallengeBest((prev) => {
                 const next = { ...prev };
-                CHALLENGES.forEach((c) => { next[c.id] = Math.max(next[c.id] || 0, bests["desafio-" + c.id] | 0); });
+                Object.keys(bests).forEach((k) => { if (k.startsWith("desafio-")) { const id = k.slice(8); next[id] = Math.max(next[id] || 0, bests[k] | 0); } });
                 saveLocalJSON("quizverso_challenge_best", next);
                 return next;
               });
@@ -5009,10 +5012,10 @@ const playSound = (type) => {
               try {
                 const themes = Object.keys(QUIZZES);
                 const snaps = await Promise.all(themes.map((t) => db.ref(`leaderboards/${t}/${u.uid}`).once("value")));
-                const cSnaps = await Promise.all(CHALLENGES.map((c) => db.ref(`leaderboards/desafio-${c.id}/${u.uid}`).once("value")));
+                const cSnaps = await Promise.all(LEGACY_CHALLENGE_IDS.map((id) => db.ref(`leaderboards/desafio-${id}/${u.uid}`).once("value")));
                 bests = {};
                 themes.forEach((t, i) => { const v = snaps[i].val(); if (v?.points) bests[t] = v.points | 0; });
-                CHALLENGES.forEach((c, i) => { const v = cSnaps[i].val(); if (v?.points) bests["desafio-" + c.id] = v.points | 0; });
+                LEGACY_CHALLENGE_IDS.forEach((id, i) => { const v = cSnaps[i].val(); if (v?.points) bests["desafio-" + id] = v.points | 0; });
               } catch (e) { bests = {}; }
               // recordes só locais (jogados sem conta) maiores que os do servidor sobem agora
               const localSolo = loadLocalJSON("quizverso_solo_best", {});
@@ -5020,9 +5023,9 @@ const playSound = (type) => {
                 if (QUIZZES[t] && (pts | 0) > (bests[t] | 0)) { bests[t] = pts | 0; saveRecordFirebase(t, pts | 0, u); }
               });
               const localCh = loadLocalJSON("quizverso_challenge_best", {});
-              CHALLENGES.forEach((c) => {
-                const pts = localCh[c.id] | 0;
-                if (pts > (bests["desafio-" + c.id] | 0)) { bests["desafio-" + c.id] = pts; saveRecordFirebase("desafio-" + c.id, pts, u); }
+              Object.entries(localCh).forEach(([id, rawPts]) => {
+                const pts = rawPts | 0;
+                if (pts > (bests["desafio-" + id] | 0)) { bests["desafio-" + id] = pts; saveRecordFirebase("desafio-" + id, pts, u); }
               });
               // grava o espelho (com as regras atuais isso é negado em silêncio e a
               // leitura legada se repete no próximo login; com as regras novas, passa
@@ -6668,7 +6671,7 @@ async function shareResult() {
 
 {screen === "lobby" && !restoring && lobbyStep === "home" && (() => {
   const featured = featuredChallengeOfDay();
-  const featuredBest = challengeBest[featured.id] || 0;
+  const featuredBest = featured ? (challengeBest[featured.id] || 0) : 0;
   const entries = Object.entries(QUIZZES);
   const dayOffset = Math.floor(Date.now() / 86400000);
   const rotate = (arr, n) => { const k = arr.length ? dayOffset % arr.length : 0; return arr.slice(k).concat(arr.slice(0, k)).slice(0, n); };
@@ -6688,7 +6691,7 @@ async function shareResult() {
     { id: "sala", emoji: "📱", title: "Arena", text: "O anfitrião cria a sala e mostra o QR code. Cada pessoa entra pelo próprio celular, escolhe nome e time, e todo mundo responde junto, com ranking ao vivo." },
     { id: "solo", emoji: "🎯", title: "Treino", text: "Treine sozinho no seu ritmo: 20 perguntas do tema, explicação a cada resposta e recorde pessoal para bater na próxima." },
     { id: "marathon", emoji: "🏁", title: "Maratona", text: "Um aparelho só, de 2 a 8 jogadores por nome. Acerte, avance no tabuleiro de 20 casas e passe o celular para o próximo." },
-    { id: "challenges", emoji: "🏆", title: "Desafios", text: "Pacotes fechados com capa, tempo definido e recorde pessoal — do Bichos do Brasil ao História do Brasil." },
+    { id: "challenges", emoji: "🏆", title: "Desafios", text: "A vitrine está sendo preparada para uma nova geração de desafios: lançamentos exclusivos, por tempo limitado, com ranking de recorde. Novos desafios em breve." },
   ];
   const renderDemoMock = (id) => {
     if (id === "sala") return (
@@ -6741,20 +6744,20 @@ async function shareResult() {
     );
     return (
       <div>
-        <div className={`relative overflow-hidden rounded-xl bg-gradient-to-br ${CHALLENGES[0].gradient}`}>
-          <img src={CHALLENGES[0].img} alt="" loading="lazy" decoding="async" className="h-40 w-full object-cover" />
+        <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-rose-600 via-red-800 to-slate-950">
+          <img src="assets/hero-horizonte.svg" alt="" loading="lazy" decoding="async" className="h-40 w-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-black/90 to-transparent" aria-hidden="true" />
           <div className="absolute inset-x-0 bottom-0 p-4">
-            <span className="rounded bg-emerald-500 px-2 py-0.5 text-[11px] font-extrabold text-white">8 a 12 anos</span>
-            <p className="mt-1.5 text-xl font-extrabold drop-shadow">Bichos do Brasil</p>
+            <span className="rounded bg-red-600 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-widest text-white">Em breve</span>
+            <p className="mt-1.5 text-xl font-extrabold drop-shadow">Novos desafios em breve</p>
           </div>
         </div>
         <div className="mt-4 grid grid-cols-3 gap-2 text-center text-sm">
-          <span className="rounded-xl bg-white/5 px-2 py-3"><strong className="block text-lg">15</strong>perguntas</span>
-          <span className="rounded-xl bg-white/5 px-2 py-3"><strong className="block text-lg">20s</strong>por pergunta</span>
-          <span className="rounded-xl bg-white/5 px-2 py-3"><strong className="block text-lg text-amber-200">🏆</strong>seu recorde</span>
+          <span className="rounded-xl bg-white/5 px-2 py-3"><strong className="block text-lg">🏆</strong>lançamento exclusivo</span>
+          <span className="rounded-xl bg-white/5 px-2 py-3"><strong className="block text-lg">⏳</strong>janela de 1 mês</span>
+          <span className="rounded-xl bg-white/5 px-2 py-3"><strong className="block text-lg text-amber-200">⭐</strong>ranking de recorde</span>
         </div>
-        <p className="mt-4 rounded-xl bg-white px-4 py-3 text-center font-extrabold uppercase tracking-wide text-black">▶ Começar desafio</p>
+        <p className="mt-4 rounded-xl border border-white/20 bg-white/5 px-4 py-3 text-center font-extrabold uppercase tracking-wide text-white/85">Vitrine em preparação</p>
       </div>
     );
   };
@@ -6762,13 +6765,13 @@ async function shareResult() {
   const newsItems = [
     { date: "Dezembro de 2026", title: "Sua jornada chegou", text: "Nível e XP, missões gentis, conquistas e álbum com os 69 temas — sem obrigação diária.", img: HOME_MODES[1].img, gradient: HOME_MODES[1].gradient,
       action: () => openProfile() },
-    { date: "Dezembro de 2026", title: "Temas novos para 8 a 12 anos", text: "Bichos do Brasil, Matemática Divertida, Corpo Humano e mais — 6 jogos com explicação.", img: CHALLENGES[0].img, gradient: CHALLENGES[0].gradient,
+    { date: "Dezembro de 2026", title: "Temas novos para 8 a 12 anos", text: "Bichos do Brasil, Matemática Divertida, Corpo Humano e mais — 6 jogos com explicação.", img: COVER("photo-1549608276-5786777e6587"), gradient: "from-emerald-600 via-teal-700 to-slate-950",
       action: () => { setLocalAgeFilter("8-12"); openLocalMode("solo"); } },
-    { date: "Dezembro de 2026", title: "Temas novos para 10 a 14 anos", text: "Espaço e Planetas, Geografia do Brasil, Ciência Divertida e mais 3 jogos.", img: CHALLENGES[2].img, gradient: CHALLENGES[2].gradient,
+    { date: "Dezembro de 2026", title: "Temas novos para 10 a 14 anos", text: "Espaço e Planetas, Geografia do Brasil, Ciência Divertida e mais 3 jogos.", img: COVER("photo-1451187580459-43490279c0fa"), gradient: "from-sky-600 via-blue-800 to-slate-950",
       action: () => { setLocalAgeFilter("10-14"); openLocalMode("solo"); } },
     { date: "Dezembro de 2026", title: "Maratona por categoria", text: "Perguntas de todos os jogos da faixa misturadas, com 15s, 30s ou sem tempo.", img: HOME_MODES[2].img, gradient: HOME_MODES[2].gradient,
       action: () => openLocalMode("marathon") },
-    { date: "Dezembro de 2026", title: "Desafios estilo catálogo", text: "Vitrine com destaque do dia, capas e card de informações antes de começar.", img: HOME_MODES[3].img, gradient: HOME_MODES[3].gradient,
+    { date: "Dezembro de 2026", title: "Novos desafios em breve", text: "A vitrine foi esvaziada para a nova arquitetura: lançamentos exclusivos com janela de 1 mês e ranking de recorde.", img: HOME_MODES[3].img, gradient: HOME_MODES[3].gradient,
       action: () => openLocalMode("challenges") },
     { date: "Dezembro de 2026", title: "Abandonar jogo e home nova", text: "Saia de qualquer partida com confirmação — e conheça a nova página inicial.", img: HOME_MODES[0].img, gradient: HOME_MODES[0].gradient,
       action: () => { const el = document.getElementById("modos"); if (el) el.scrollIntoView({ behavior: "smooth" }); } },
@@ -6776,14 +6779,14 @@ async function shareResult() {
   const featureItems = [
     { emoji: "👨‍👩‍👧‍👦", title: "Diversão casual", text: "Fácil de aprender para crianças e avós, com profundidade para quem quer bater o recorde.", img: HOME_MODES[0].img, gradient: HOME_MODES[0].gradient },
     { emoji: "🆓", title: "Grátis e sem conta", text: "Entre pelo QR code ou pelo código da sala. Conta com Google é opcional, só para salvar recordes.", img: HOME_MODES[1].img, gradient: HOME_MODES[1].gradient },
-    { emoji: "⚡", title: "Entre na ação", text: "Sala pronta em segundos, perguntas rápidas e até 1.000 pontos por acerto veloz.", img: CHALLENGES[2].img, gradient: CHALLENGES[2].gradient },
+    { emoji: "⚡", title: "Entre na ação", text: "Sala pronta em segundos, perguntas rápidas e até 1.000 pontos por acerto veloz.", img: COVER("photo-1451187580459-43490279c0fa"), gradient: "from-sky-600 via-blue-800 to-slate-950" },
     { emoji: "📱", title: "Em qualquer tela", text: "Celular, tablet ou computador — e na Maratona, um aparelho só para todo mundo.", img: HOME_MODES[2].img, gradient: HOME_MODES[2].gradient },
   ];
   const modeDetails = {
     sala: "Crie a sala, mostre o QR code e jogue com ranking ao vivo, times Azul e Verde e pódio no final.",
     solo: "20 perguntas do tema escolhido, explicação a cada resposta e recorde pessoal salvo no aparelho ou na conta.",
     marathon: "De 2 a 8 jogadores por nome, perguntas de toda a categoria e tabuleiro de 20 casas até a chegada.",
-    challenges: "Seis pacotes fechados por faixa etária, com capa, tempo definido e recorde para superar.",
+    challenges: "Vitrine em preparação para lançamentos exclusivos: janela de 1 mês com ranking de recorde e, depois, o quiz entra no modo sala.",
   };
   const otherGames = [
     { title: "História de Cantores", type: "Site • Música brasileira", text: "Vinicius, Chico, Caetano e Toquinho: fases, discografias e vídeos.", url: "https://thiagoogestor.github.io/historiadecantores/", img: COVER("photo-1470225620780-dba8ba36b745"), gradient: "from-purple-600 via-violet-800 to-slate-950" },
@@ -6850,12 +6853,20 @@ async function shareResult() {
               Entrar com código
             </button>
           </div>
-          <p className="mt-6 text-sm text-white/75">
-            <span className="mr-2 inline-flex rounded bg-red-600 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-widest text-white">Quiz em Destaque</span>
-            Hoje: <strong className="text-white">{featured.title.replace(/^Desafio /, "")}</strong> • {featured.count} perguntas • {featured.ageLabel}
-            {featuredBest > 0 && <span className="font-bold text-amber-200"> • 🏆 Recorde: {featuredBest} pts</span>}{" "}
-            <button type="button" onClick={() => { openLocalMode("challenges"); setSelectedChallenge(featured); }} className="font-bold text-white underline hover:opacity-80">Ver o desafio</button>
-          </p>
+          {featured ? (
+            <p className="mt-6 text-sm text-white/75">
+              <span className="mr-2 inline-flex rounded bg-red-600 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-widest text-white">Quiz em Destaque</span>
+              Hoje: <strong className="text-white">{featured.title.replace(/^Desafio /, "")}</strong> • {featured.count} perguntas • {featured.ageLabel}
+              {featuredBest > 0 && <span className="font-bold text-amber-200"> • 🏆 Recorde: {featuredBest} pts</span>}{" "}
+              <button type="button" onClick={() => { openLocalMode("challenges"); setSelectedChallenge(featured); }} className="font-bold text-white underline hover:opacity-80">Ver o desafio</button>
+            </p>
+          ) : (
+            <p className="mt-6 text-sm text-white/75">
+              <span className="mr-2 inline-flex rounded bg-red-600 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-widest text-white">Em breve</span>
+              Novos desafios estão a caminho, com ranking de recorde.{" "}
+              <button type="button" onClick={() => openLocalMode("challenges")} className="font-bold text-white underline hover:opacity-80">Ver a vitrine</button>
+            </p>
+          )}
           <p className="mt-2 text-sm text-white/60">{entries.length} temas • {entries.reduce((s, [, q]) => s + q.questions.length, 0).toLocaleString("pt-BR")} perguntas • acertar rápido vale até 1.000 pts</p>
         </div>
       </section>
@@ -6890,7 +6901,7 @@ async function shareResult() {
             <h2 className="mt-2 text-3xl font-extrabold leading-tight sm:text-4xl">Entre na sala!</h2>
             <p className="mt-3 max-w-xl leading-relaxed text-white/75">
               Crie uma sala, chame todo mundo pelo QR code e responda rápido para somar até 1.000 pontos por pergunta.
-              Sem celular para todo mundo? Passe um aparelho de mão em mão na Maratona. Sozinho, entre no Treino e bata seu recorde nos Desafios.
+              Sem celular para todo mundo? Passe um aparelho de mão em mão na Maratona. Sozinho, entre no Treino e bata seu recorde tema a tema.
             </p>
             <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="Demonstração dos modos de jogo">
               {demoModes.map((d, i) => (
@@ -6929,17 +6940,31 @@ async function shareResult() {
         <p className="text-center text-xs font-extrabold uppercase tracking-[.25em] text-violet-300">Últimos acontecimentos</p>
         <h2 className="mt-2 text-center text-3xl font-extrabold sm:text-4xl">Novidades</h2>
         <div className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <button type="button" onClick={() => { openLocalMode("challenges"); setSelectedChallenge(featured); }}
-            className={`group relative overflow-hidden rounded-xl bg-gradient-to-br ${featured.gradient} text-left shadow-2xl ring-1 ring-white/10 transition active:scale-[.99] hover:ring-2 hover:ring-white/60 sm:col-span-2 lg:row-span-2 lg:min-h-[420px]`}>
-            <img src={featured.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
-            <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent" aria-hidden="true" />
-            <span className="relative flex h-full min-h-[260px] flex-col justify-end p-5 lg:min-h-[420px]">
-              <span className="inline-flex w-fit rounded bg-red-600 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-widest text-white">Quiz em Destaque • hoje</span>
-              <span className="mt-2.5 block text-3xl font-extrabold leading-tight drop-shadow">{featured.title.replace(/^Desafio /, "")}</span>
-              <span className="mt-1.5 block max-w-lg text-sm leading-relaxed text-white/85">{featured.desc}</span>
-              <span className="mt-3 text-sm font-bold text-white">◷ {featured.count} perguntas • ⏱ {featured.seconds}s por pergunta • {featured.ageLabel}{featuredBest > 0 ? ` • 🏆 ${featuredBest} pts` : ""}</span>
-            </span>
-          </button>
+          {featured ? (
+            <button type="button" onClick={() => { openLocalMode("challenges"); setSelectedChallenge(featured); }}
+              className={`group relative overflow-hidden rounded-xl bg-gradient-to-br ${featured.gradient} text-left shadow-2xl ring-1 ring-white/10 transition active:scale-[.99] hover:ring-2 hover:ring-white/60 sm:col-span-2 lg:row-span-2 lg:min-h-[420px]`}>
+              <img src={featured.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+              <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent" aria-hidden="true" />
+              <span className="relative flex h-full min-h-[260px] flex-col justify-end p-5 lg:min-h-[420px]">
+                <span className="inline-flex w-fit rounded bg-red-600 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-widest text-white">Quiz em Destaque • hoje</span>
+                <span className="mt-2.5 block text-3xl font-extrabold leading-tight drop-shadow">{featured.title.replace(/^Desafio /, "")}</span>
+                <span className="mt-1.5 block max-w-lg text-sm leading-relaxed text-white/85">{featured.desc}</span>
+                <span className="mt-3 text-sm font-bold text-white">◷ {featured.count} perguntas • ⏱ {featured.seconds}s por pergunta • {featured.ageLabel}{featuredBest > 0 ? ` • 🏆 ${featuredBest} pts` : ""}</span>
+              </span>
+            </button>
+          ) : (
+            <button type="button" onClick={() => openLocalMode("challenges")} aria-label="Novos desafios em breve — ver a vitrine"
+              className="group relative overflow-hidden rounded-xl bg-gradient-to-br from-rose-600 via-red-800 to-slate-950 text-left shadow-2xl ring-1 ring-white/10 transition active:scale-[.99] hover:ring-2 hover:ring-white/60 sm:col-span-2 lg:row-span-2 lg:min-h-[420px]">
+              <img src="assets/hero-horizonte.svg" alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+              <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent" aria-hidden="true" />
+              <span className="relative flex h-full min-h-[260px] flex-col justify-end p-5 lg:min-h-[420px]">
+                <span className="inline-flex w-fit rounded bg-red-600 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-widest text-white">Em breve</span>
+                <span className="mt-2.5 block text-3xl font-extrabold leading-tight drop-shadow">Novos desafios em breve</span>
+                <span className="mt-1.5 block max-w-lg text-sm leading-relaxed text-white/85">A vitrine está sendo preparada para lançamentos exclusivos, com janela de 1 mês e ranking de recorde. Enquanto isso, os 69 temas seguem jogáveis na Arena, no Treino e na Maratona.</span>
+                <span className="mt-3 text-sm font-bold text-white">Ver a vitrine →</span>
+              </span>
+            </button>
+          )}
           {newsItems.map((n) => (
             <button key={n.title} type="button" onClick={n.action} aria-label={`Novidade: ${n.title}`}
               className={`group relative min-h-[190px] overflow-hidden rounded-xl bg-gradient-to-br ${n.gradient} text-left shadow-2xl ring-1 ring-white/10 transition active:scale-[.99] hover:ring-2 hover:ring-white/60`}>
@@ -7487,6 +7512,54 @@ async function shareResult() {
                     <div className="bg-[#050814] text-white">
                       {errorMsg && <div role="alert" className="m-4 rounded-xl border border-rose-400/50 bg-rose-500/15 px-4 py-3 text-sm text-rose-100">{errorMsg}</div>}
                       {(() => {
+                        if (!CHALLENGES.length) {
+                          return (
+                            <div>
+                              {/* 🎬 Hero cinematográfico: vitrine em preparação */}
+                              <section className="relative w-full overflow-hidden bg-gradient-to-br from-rose-600 via-red-800 to-slate-950" style={{ height: "min(68svh, 600px)", minHeight: 430 }}>
+                                <img src="assets/hero-horizonte.svg" alt="" className="absolute inset-0 h-full w-full object-cover" loading="eager" />
+                                <div className="absolute inset-0 bg-gradient-to-r from-[#050814]/95 via-[#050814]/55 to-transparent" aria-hidden="true" />
+                                <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#050814] to-transparent" aria-hidden="true" />
+                                <div className="relative z-[1] flex h-full max-w-2xl flex-col justify-end px-5 pb-10 pt-20 sm:px-10 sm:pb-14 lg:px-16">
+                                  <span className="inline-flex w-fit items-center rounded bg-red-600 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-widest text-white shadow-lg">Em breve</span>
+                                  <h2 className="mt-4 text-4xl font-extrabold leading-[1.05] drop-shadow-lg sm:text-6xl">Novos desafios em breve</h2>
+                                  <p className="mt-3 max-w-xl text-base leading-relaxed text-white/85 drop-shadow sm:text-lg">Estamos preparando uma nova geração de desafios: lançamentos exclusivos nesta vitrine, com janela de 1 mês para pontuar no ranking de recorde — depois, o quiz entra também no modo sala.</p>
+                                  <div className="mt-6 flex flex-wrap gap-3">
+                                    <button type="button" onClick={() => openLocalMode("solo")} aria-label="Jogar agora no Treino"
+                                      className="inline-flex items-center gap-2.5 rounded-md bg-white px-8 py-3.5 text-base font-extrabold uppercase tracking-wide text-black shadow-2xl transition hover:bg-white/85 active:scale-[.98]">
+                                      <span aria-hidden="true">▶</span> Jogar no Treino
+                                    </button>
+                                    <button type="button" onClick={() => openRoom(false)} aria-label="Criar uma sala na Arena"
+                                      className="inline-flex items-center gap-2.5 rounded-md border border-white/40 bg-black/40 px-7 py-3.5 text-base font-extrabold uppercase tracking-wide text-white backdrop-blur transition hover:bg-black/60 active:scale-[.98]">
+                                      Criar sala na Arena
+                                    </button>
+                                  </div>
+                                </div>
+                              </section>
+                              <section className="px-5 pb-10 pt-6 sm:px-10 lg:px-16" aria-label="Como vão funcionar os novos desafios">
+                                <h3 className="text-xl font-extrabold sm:text-2xl">Como vai funcionar</h3>
+                                <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                                  <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
+                                    <p className="text-2xl" aria-hidden="true">🏆</p>
+                                    <h4 className="mt-2 font-extrabold">Lançamento exclusivo</h4>
+                                    <p className="mt-1.5 text-sm leading-relaxed text-white/70">Cada desafio novo nasce só aqui na vitrine, com capa, tempo definido e recorde para bater.</p>
+                                  </div>
+                                  <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
+                                    <p className="text-2xl" aria-hidden="true">⏳</p>
+                                    <h4 className="mt-2 font-extrabold">Janela de 1 mês</h4>
+                                    <p className="mt-1.5 text-sm leading-relaxed text-white/70">Durante o primeiro mês, vale o ranking de recorde do desafio. Quem chega cedo, pontua cedo.</p>
+                                  </div>
+                                  <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
+                                    <p className="text-2xl" aria-hidden="true">📱</p>
+                                    <h4 className="mt-2 font-extrabold">Depois, no modo sala</h4>
+                                    <p className="mt-1.5 text-sm leading-relaxed text-white/70">Encerrada a janela, o quiz entra na Arena para jogar em grupo, cada um no seu celular.</p>
+                                  </div>
+                                </div>
+                                <p className="mt-5 text-sm leading-relaxed text-white/55">Enquanto os novos desafios não chegam, nenhum tema saiu do jogo: os 69 temas e as 1.380 perguntas seguem jogáveis na Arena, no Treino e na Maratona. Os recordes já salvos dos desafios antigos ficam guardados na sua conta e neste aparelho.</p>
+                              </section>
+                            </div>
+                          );
+                        }
                         const featured = featuredChallengeOfDay();
                         const featuredBest = challengeBest[featured.id] || 0;
                         const rows = [
