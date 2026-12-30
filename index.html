@@ -4562,20 +4562,73 @@ body { background: var(--qv-bg); }
       // acerto (teto de 100 XP de acertos); 300 XP por nível; missão diária
       // resgatada = 30 XP, semanal = 80 XP. Sem sorte, sem pagar para ganhar.
       const PROFILE_KEY = "quizverso_profile_v1";
-      function profileDayKey(d) {
+      // 🕐 Período das missões em America/Sao_Paulo (29/12/2026): dia e semana
+      // (segunda a domingo) viram no horário de São Paulo para todo mundo, e o
+      // relógio da jornada conta até essa mesma virada. As chaves continuam
+      // "AAAA-MM-DD" — para quem já jogava no fuso de São Paulo nada muda;
+      // claims, progresso, XP e sequência salvos ficam intactos.
+      function saoPauloParts(d) {
         const x = d ? new Date(d) : new Date();
-        return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0");
+        try {
+          const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(x);
+          const get = (t) => Number((parts.find((p) => p.type === t) || {}).value);
+          return { year: get("year"), month: get("month"), day: get("day"), hour: get("hour") % 24, minute: get("minute"), second: get("second") };
+        } catch (e) {
+          return { year: x.getFullYear(), month: x.getMonth() + 1, day: x.getDate(), hour: x.getHours(), minute: x.getMinutes(), second: x.getSeconds() };
+        }
       }
-      function profileWeekKey(d) {
-        const x = d ? new Date(d) : new Date();
-        const day = (x.getDay() + 6) % 7; // segunda = 0
-        x.setDate(x.getDate() - day);
-        return profileDayKey(x);
+      function dayKeyFromParts(y, m, d) {
+        return y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+      }
+      function profileDayKey(d) {
+        const p = saoPauloParts(d);
+        return dayKeyFromParts(p.year, p.month, p.day);
       }
       function profileShiftDay(key, delta) {
-        const x = new Date(key + "T12:00:00");
-        x.setDate(x.getDate() + delta);
-        return profileDayKey(x);
+        const [y, m, d] = String(key).split("-").map(Number);
+        const x = new Date(Date.UTC(y, m - 1, d + delta));
+        return dayKeyFromParts(x.getUTCFullYear(), x.getUTCMonth() + 1, x.getUTCDate());
+      }
+      function profileWeekKey(d) {
+        const today = profileDayKey(d);
+        const [y, m, dd] = today.split("-").map(Number);
+        const day = (new Date(Date.UTC(y, m - 1, dd)).getUTCDay() + 6) % 7; // segunda = 0
+        return profileShiftDay(today, -day);
+      }
+      // Instante (ms) da meia-noite de São Paulo na data de parede y-m-d.
+      function saoPauloMidnightMs(y, m, d) {
+        const wallAsUtc = Date.UTC(y, m - 1, d, 0, 0, 0);
+        const offsetAt = (ms) => {
+          const p = saoPauloParts(new Date(ms));
+          return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000;
+        };
+        let instant = wallAsUtc - offsetAt(wallAsUtc);
+        instant = wallAsUtc - offsetAt(instant); // refina caso o offset mude na virada
+        return instant;
+      }
+      // Quando as missões renovam: diárias na próxima meia-noite de São Paulo;
+      // semanais na próxima segunda-feira 00:00 de São Paulo.
+      function missionExpiryMs(kind, now) {
+        const p = saoPauloParts(now);
+        if (kind === "semana") {
+          const dow = new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay(); // 0=domingo
+          const days = ((8 - dow) % 7) || 7; // até a próxima segunda
+          const x = new Date(Date.UTC(p.year, p.month - 1, p.day + days));
+          return saoPauloMidnightMs(x.getUTCFullYear(), x.getUTCMonth() + 1, x.getUTCDate());
+        }
+        const x = new Date(Date.UTC(p.year, p.month - 1, p.day + 1));
+        return saoPauloMidnightMs(x.getUTCFullYear(), x.getUTCMonth() + 1, x.getUTCDate());
+      }
+      function formatMissionRemaining(ms, withSeconds) {
+        const totalSec = Math.max(0, Math.floor(ms / 1000));
+        const days = Math.floor(totalSec / 86400);
+        const hours = Math.floor((totalSec % 86400) / 3600);
+        const mins = Math.floor((totalSec % 3600) / 60);
+        const secs = totalSec % 60;
+        if (days >= 1) return days + (days === 1 ? " dia" : " dias") + (hours ? " e " + hours + "h" : "");
+        if (hours >= 1) return hours + "h " + String(mins).padStart(2, "0") + "min";
+        if (withSeconds && mins < 10) return mins + "min " + String(secs).padStart(2, "0") + "s";
+        return Math.max(1, mins) + "min";
       }
       function emptyProfile() {
         return { version: 1, xp: 0, matches: 0, arenaWins: 0, modeCounts: {}, playedThemes: {},
@@ -4633,17 +4686,39 @@ body { background: var(--qv-bg); }
       function missionDefs(profile, now) {
         const today = profileDayKey(now), week = profileWeekKey(now);
         const d = profile.days[today] || {}, w = profile.weeks[week] || {};
+        // 🎯 Rotativa só solo (29/12/2026): Arena e Maratona saíram das missões
+        // porque dependem de outra pessoa (na Maratona, do mesmo aparelho).
+        // Entram equivalentes cumpríveis sozinho a qualquer hora, mesmo XP.
+        // Arena e Maratona continuam contando para as missões gerais de
+        // partida/acertos e para o XP de partida — só não são mais exigidas.
+        // Treino de hoje: contador próprio, com reserva derivada dos
+        // contadores antigos (partidas − arena − maratona − desafios) para
+        // quem já jogou Treino hoje antes da atualização não perder progresso.
+        const treinoHoje = Math.max(d.treino || 0, (d.matches || 0) - (d.arena || 0) - (d.marathon || 0) - (d.challenge || 0), 0);
         const rotating = [
           { id: "tema-novo", title: "Jogue um tema novo", desc: "Conclua uma partida num tema que você ainda não jogou.", goal: 1, progress: d.newThemes || 0 },
-          { id: "arena-hoje", title: "Desafie alguém na Arena", desc: "Conclua uma partida na Arena com outra pessoa.", goal: 1, progress: d.arena || 0 },
-          { id: "maratona-hoje", title: "Jogue uma Maratona", desc: "Passe o aparelho e termine uma Maratona em família.", goal: 1, progress: d.marathon || 0 },
+          { id: "treino-hoje", title: "Jogue um Treino", desc: "Conclua uma partida no Treino, sozinho e no seu ritmo.", goal: 1, progress: treinoHoje },
+          { id: "duas-partidas-hoje", title: "Conclua 2 partidas hoje", desc: "Duas partidas curtas no Treino já cumprem — sem depender de ninguém.", goal: 2, progress: d.matches || 0 },
         ];
-        const pick = rotating[Math.floor(new Date(today + "T12:00:00").getTime() / 86400000) % rotating.length];
+        const [ty, tm, td] = today.split("-").map(Number);
+        const dayIndex = Math.floor(Date.UTC(ty, tm - 1, td) / 86400000) % rotating.length;
+        let pick = rotating[dayIndex];
+        // Migração do dia da troca (até 31/12/2026): quem já cumpriu a rotativa
+        // antiga de hoje (Arena/Maratona) e ainda não resgatou mantém o resgate
+        // de hoje; quem já resgatou não resgata a missão nova de novo no mesmo
+        // dia. Depois dessa data, a rotativa antiga não aparece mais.
+        if (today <= "2026-12-31" && dayIndex > 0) {
+          const legacy = dayIndex === 1
+            ? { id: "arena-hoje", title: "Desafie alguém na Arena", desc: "Conclua uma partida na Arena com outra pessoa.", goal: 1, progress: d.arena || 0 }
+            : { id: "maratona-hoje", title: "Jogue uma Maratona", desc: "Passe o aparelho e termine uma Maratona em família.", goal: 1, progress: d.marathon || 0 };
+          if (profile.claimed[today + ":" + legacy.id]) pick = { ...pick, claimId: today + ":" + legacy.id };
+          else if (legacy.progress >= legacy.goal) pick = legacy;
+        }
         const daily = [
           { id: "partida-hoje", title: "Conclua 1 partida hoje", desc: "Qualquer modo conta: Arena, Treino ou Maratona.", goal: 1, progress: d.matches || 0 },
           { id: "acertos-hoje", title: "Acerte 10 perguntas hoje", desc: "Somando todas as partidas do dia, sem pressa.", goal: 10, progress: d.correct || 0 },
           pick,
-        ].map((m) => ({ ...m, period: "dia", periodKey: today, xp: 30, claimId: today + ":" + m.id }));
+        ].map((m) => ({ ...m, period: "dia", periodKey: today, xp: 30, claimId: m.claimId || today + ":" + m.id }));
         const weekly = [
           { id: "partidas-semana", title: "Conclua 5 partidas na semana", desc: "No seu ritmo: faltar um dia não tira nada de você.", goal: 5, progress: w.matches || 0 },
           { id: "temas-semana", title: "Jogue 3 temas diferentes", desc: "Explore o álbum e descubra um assunto novo.", goal: 3, progress: Object.keys(w.themes || {}).length },
@@ -4652,7 +4727,7 @@ body { background: var(--qv-bg); }
       }
       function achievementDefs(profile, recordThemes) {
         const played = Object.keys(profile.playedThemes || {}).length;
-        return [
+        const defs = [
           { id: "primeira-partida", emoji: "🌱", title: "Primeira partida", desc: "Concluir a primeira partida no QuizVerso.", done: profile.matches >= 1, progress: Math.min(profile.matches, 1) + "/1" },
           { id: "dez-partidas", emoji: "🎯", title: "10 partidas", desc: "Concluir 10 partidas em qualquer modo.", done: profile.matches >= 10, progress: Math.min(profile.matches, 10) + "/10" },
           { id: "vinte-cinco-partidas", emoji: "🏁", title: "25 partidas", desc: "Concluir 25 partidas em qualquer modo.", done: profile.matches >= 25, progress: Math.min(profile.matches, 25) + "/25" },
@@ -4660,9 +4735,17 @@ body { background: var(--qv-bg); }
           { id: "recordista-5", emoji: "🏆", title: "Recordista", desc: "Ter recorde salvo em 5 temas.", done: recordThemes >= 5, progress: Math.min(recordThemes, 5) + "/5" },
           { id: "explorador-10", emoji: "🧭", title: "Explorador", desc: "Jogar 10 temas diferentes do álbum.", done: played >= 10, progress: Math.min(played, 10) + "/10" },
           { id: "desafiante", emoji: "⭐", title: "Desafiante", desc: "Concluir um desafio da vitrine — quem já concluiu mantém a conquista.", done: (profile.modeCounts.desafios || 0) >= 1, progress: Math.min(profile.modeCounts.desafios || 0, 1) + "/1" },
-          { id: "maratonista", emoji: "🎲", title: "Maratonista", desc: "Concluir uma Maratona em família.", done: (profile.modeCounts.maratona || 0) >= 1, progress: Math.min(profile.modeCounts.maratona || 0, 1) + "/1" },
+          { id: "primeiro-treino", emoji: "🧠", title: "Primeiro Treino", desc: "Concluir uma partida no Treino, sozinho e no seu ritmo.", done: (profile.modeCounts.treino || 0) >= 1, progress: Math.min(profile.modeCounts.treino || 0, 1) + "/1" },
           { id: "tres-dias", emoji: "🌙", title: "Três dias de jogo", desc: "Jogar em 3 dias seguidos, sem obrigação.", done: profile.bestStreakDays >= 3, progress: Math.min(profile.bestStreakDays, 3) + "/3" },
         ];
+        // 🎲 Maratonista virou conquista histórica (29/12/2026): saiu do caminho
+        // de progresso porque a Maratona depende de outra pessoa no mesmo
+        // aparelho, mas quem já conquistou mantém o selo para sempre — ele só
+        // aparece para quem já tem, nunca bloqueia missão, XP ou nível.
+        if (profile.achievements.maratonista || (profile.modeCounts.maratona || 0) >= 1) {
+          defs.push({ id: "maratonista", emoji: "🎲", title: "Maratonista", desc: "Conquista histórica: concluir uma Maratona em família. Quem já conquistou mantém para sempre.", done: true, progress: "1/1", legacy: true });
+        }
+        return defs;
       }
       function applyMatchToProfile(rawProfile, match, recordThemes, now) {
         const profile = normalizeProfile(JSON.parse(JSON.stringify(rawProfile || {})));
@@ -4675,8 +4758,10 @@ body { background: var(--qv-bg); }
         profile.modeCounts[match.mode] = (profile.modeCounts[match.mode] || 0) + 1;
         if (match.arenaWin) profile.arenaWins += 1;
         if (match.themeKey) profile.playedThemes[match.themeKey] = (profile.playedThemes[match.themeKey] || 0) + 1;
-        const d = profile.days[today] || { matches: 0, correct: 0, arena: 0, challenge: 0, marathon: 0, newThemes: 0 };
+        const d = profile.days[today] || { matches: 0, correct: 0, arena: 0, challenge: 0, marathon: 0, treino: 0, newThemes: 0 };
+        d.treino = d.treino || 0; // dias salvos antes de 29/12/2026 não têm o contador
         d.matches += 1; d.correct += correct;
+        if (match.mode === "treino") d.treino += 1;
         if (match.mode === "arena") d.arena += 1;
         if (match.mode === "desafios") d.challenge += 1;
         if (match.mode === "maratona") d.marathon += 1;
@@ -4705,6 +4790,29 @@ body { background: var(--qv-bg); }
         profile.xp += mission.xp;
         profile.updatedAt = Date.now();
         return { profile, xpGain: mission.xp };
+      }
+      // ⏳ Relógio discreto das missões (29/12/2026): texto parado, sem girar
+      // nem piscar, contando até a renovação em America/Sao_Paulo. Atualiza a
+      // cada segundo por dentro, mas o texto só muda por minuto — segundos
+      // aparecem só nos últimos 10 minutos (e nem isso com reduced-motion).
+      function MissionCountdown({ kind }) {
+        const [nowMs, setNowMs] = React.useState(() => Date.now());
+        const reducedMotion = React.useMemo(() => {
+          try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; }
+        }, []);
+        React.useEffect(() => {
+          const t = setInterval(() => setNowMs(Date.now()), 1000);
+          return () => clearInterval(t);
+        }, []);
+        const remaining = missionExpiryMs(kind, new Date(nowMs)) - nowMs;
+        const label = kind === "semana" ? "para as missões da semana renovarem" : "para as missões de hoje renovarem";
+        const urgent = remaining < 2 * 3600000;
+        return (
+          <p className={`mt-3 inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-bold ${urgent ? "border-amber-300/40 bg-amber-400/10 text-amber-100" : "border-white/15 bg-white/5 text-white/75"}`} role="timer" aria-label={`Faltam ${formatMissionRemaining(remaining, false)} ${label}`}>
+            <span aria-hidden="true">⏳</span>
+            <span>Faltam {formatMissionRemaining(remaining, !reducedMotion)} {label} — sem pressa, nada se perde.</span>
+          </p>
+        );
       }
       function QrCode({ text, size = 168 }) {
         const svg = React.useMemo(() => {
@@ -6525,7 +6633,7 @@ async function shareResult() {
   const info = levelInfo(profile.xp);
   const missions = missionDefs(profile);
   const achievements = achievementDefs(profile, recordThemesCount());
-  const unlockedCount = achievements.filter((a) => profile.achievements[a.id]).length;
+  const unlockedCount = achievements.filter((a) => profile.achievements[a.id] || (a.legacy && a.done)).length;
   const playedCount = Object.keys(profile.playedThemes).length;
   const today = profileDayKey();
   const streakText = profile.lastPlayedDay === today
@@ -6606,9 +6714,11 @@ async function shareResult() {
       </section>
       <section className="mx-auto max-w-4xl px-5 pb-4 sm:px-10">
         <h2 className="text-2xl font-extrabold sm:text-3xl">Missões de hoje</h2>
-        <p className="mt-1 text-white/65">Gentis, para dar um motivo para voltar — nunca uma cobrança.</p>
+        <p className="mt-1 text-white/65">Gentis, para dar um motivo para voltar — nunca uma cobrança. Todas dá para cumprir sozinho, a qualquer hora.</p>
+        <MissionCountdown kind="dia" />
         <div className="mt-5 grid gap-3">{missions.daily.map(renderMission)}</div>
         <h2 className="mt-10 text-2xl font-extrabold sm:text-3xl">Missões da semana</h2>
+        <MissionCountdown kind="semana" />
         <div className="mt-5 grid gap-3">{missions.weekly.map(renderMission)}</div>
       </section>
       <section className="mx-auto max-w-4xl px-5 py-10 sm:px-10">
@@ -6616,7 +6726,7 @@ async function shareResult() {
         <p className="mt-1 text-white/65">Marcos reais do seu jogo, sem sorte e sem pagar para ganhar.</p>
         <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {achievements.map((a) => {
-            const got = !!profile.achievements[a.id];
+            const got = !!profile.achievements[a.id] || (a.legacy && a.done);
             return (
               <div key={a.id} className={`rounded-2xl border p-4 ${got ? "border-amber-300/40 bg-amber-500/10" : "border-white/10 bg-white/5 opacity-75"}`}>
                 <p className="text-3xl" aria-hidden="true">{a.emoji}</p>
