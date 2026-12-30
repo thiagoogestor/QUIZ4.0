@@ -239,3 +239,61 @@ body { background: var(--qv-bg); }
 /* Confete de fim de partida: uma queda só, sem loop contínuo
    (Regra de Layout: nada de animação contínua). */
 .confetti-piece { animation-iteration-count:1; animation-fill-mode:forwards; }
+
+/* ===== Tela inicial de jogo (30/12/2026) =====
+   Conceito aprovado pelo Thiago: topo do jogador, recompensa de
+   retorno, cachorros + nome no centro, botão gigante de jogar,
+   modos 01-04 em grade 2x2 e navegação inferior fixa. Estrutura
+   aprendida de tela inicial de jogo mobile; arte, cores e textos
+   são do Horizonte Calmo. Sem animação contínua; espaçamentos da
+   escala da Regra de Layout; nenhuma regra da vitrine de Desafios. */
+.qv-return-band { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  gap:1rem; border:1px solid rgba(242,192,120,.35); border-radius:1.25rem;
+  background:rgba(11,16,32,.88); padding:1rem; }
+@media (min-width:640px){ .qv-return-band{ padding:1.5rem; } }
+.qv-btn-return { min-height:3.5rem; padding:.75rem 2rem; border-radius:999px;
+  background:var(--qv-warm); border:1px solid var(--qv-warm); color:#050814;
+  font-size:1rem; font-weight:800; cursor:pointer;
+  transition:background-color .15s ease, transform .1s ease; }
+.qv-btn-return:hover:not(:disabled){ background:#f7d29a; }
+.qv-btn-return:active:not(:disabled){ transform:scale(.98); }
+.qv-btn-return:disabled { background:transparent; border-color:rgba(255,255,255,.25);
+  color:rgba(255,255,255,.55); cursor:default; }
+.qv-trail-dot { display:grid; place-items:center; width:2rem; height:2rem; border-radius:999px;
+  border:1px solid rgba(255,255,255,.25); color:rgba(255,255,255,.55);
+  font-size:.875rem; font-weight:800; font-variant-numeric:tabular-nums; }
+.qv-trail-done { border-color:var(--qv-warm); background:rgba(242,192,120,.16); color:var(--qv-warm); }
+.qv-trail-today { border-color:var(--qv-warm); background:var(--qv-warm); color:#050814;
+  box-shadow:0 0 0 4px rgba(242,192,120,.18); }
+.qv-btn-play { display:inline-flex; align-items:center; justify-content:center; gap:1rem;
+  min-height:4.5rem; width:min(100%,26rem); padding:1rem 2rem; border-radius:999px;
+  background:var(--qv-cream); border:1px solid var(--qv-cream); color:#050814;
+  font-size:1.5rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase;
+  cursor:pointer; box-shadow:0 18px 48px rgba(0,0,0,.5);
+  transition:background-color .15s ease, transform .1s ease; }
+.qv-btn-play:hover { background:#fff; }
+.qv-btn-play:active { transform:scale(.98); }
+.qv-btn-play-icon { display:grid; place-items:center; width:3rem; height:3rem; flex:none;
+  border-radius:999px; border:1px solid rgba(5,8,20,.25); font-size:1.125rem; }
+.qv-mode-tile { display:block; width:100%; min-height:9rem; text-align:left;
+  border:1px solid rgba(255,255,255,.14); border-radius:1.25rem;
+  background:rgba(11,16,32,.88); padding:1rem; cursor:pointer;
+  transition:border-color .15s ease, background-color .15s ease, transform .1s ease; }
+@media (min-width:640px){ .qv-mode-tile{ padding:1.5rem; } }
+.qv-mode-tile:hover { border-color:rgba(242,192,120,.55); background:rgba(255,255,255,.05); }
+.qv-mode-tile:active { transform:scale(.99); }
+.qv-bottom-nav { position:fixed; left:0; right:0; bottom:0; z-index:40;
+  display:flex; justify-content:space-around; gap:.5rem;
+  border-top:1px solid rgba(255,255,255,.12);
+  background:rgba(5,8,20,.94); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+  padding:.5rem 1rem calc(.5rem + env(safe-area-inset-bottom, 0px)); }
+.qv-bottom-nav-item { display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:.25rem; min-height:3.5rem; min-width:4rem; padding:.5rem .75rem; border:0; border-radius:.75rem;
+  background:transparent; color:rgba(255,255,255,.75); font-size:.8125rem; font-weight:700;
+  cursor:pointer; transition:color .15s ease, background-color .15s ease; }
+.qv-bottom-nav-item:hover { color:var(--qv-cream); background:rgba(255,255,255,.06); }
+@media (min-width:1024px){
+  .qv-bottom-nav { left:50%; right:auto; bottom:1rem; transform:translateX(-50%);
+    border:1px solid rgba(255,255,255,.14); border-radius:999px;
+    padding:.5rem 1rem; box-shadow:0 18px 48px rgba(0,0,0,.5); }
+}
