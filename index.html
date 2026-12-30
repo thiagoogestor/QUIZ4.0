@@ -4436,6 +4436,145 @@ body { background: var(--qv-bg); }
       function themeCover(key) {
         return THEME_COVERS.find((c) => c.match.test(key)) || THEME_COVER_DEFAULT;
       }
+
+      // 📰 Aba Novidades (30/12/2026): jornal oficial do jogo em feed
+      // cronológico (formato Fortnite adaptado, decisão do Thiago): capa
+      // larga, manchete, tempo relativo + data, resumo curto e botão
+      // principal para o destino anunciado dentro do jogo. Sem reações,
+      // comentários ou seguidores. Matéria abre em página própria dentro
+      // do jogo, com texto completo, botão de ação e relacionadas no fim.
+      // Só fato real, sem número nem data inventados: as datas são as de
+      // entrada de cada novidade (identidade e catálogo auditado em
+      // 28/12/2026; conquistas lendárias e nova arquitetura de Desafios
+      // em 29/12/2026). Para publicar matéria nova, basta acrescentar um
+      // item aqui com destino interno válido (home, jornada, treino ou
+      // desafios) — o feed ordena da mais recente para a mais antiga.
+      const NEWS_POSTS = [
+        {
+          id: "novos-desafios-a-caminho",
+          category: "Desafios",
+          date: "2026-12-29",
+          title: "Novos desafios a caminho, com janela de 1 mês e ranking",
+          summary: "A vitrine de Desafios foi esvaziada para uma nova geração: lançamentos exclusivos, com 1 mês para pontuar no ranking de recorde. Sem data anunciada — e nenhum tema saiu do jogo.",
+          img: HOME_MODES[3].img,
+          gradient: HOME_MODES[3].gradient,
+          imgAlt: "Capa da matéria sobre os novos desafios do QuizVerso",
+          destination: { type: "desafios", label: "Ver a vitrine de Desafios" },
+          body: [
+            { heading: "O que mudou", paragraphs: [
+              "Os desafios antigos saíram da vitrine de Desafios. A aba continua no jogo, em estado de preparação, porque o formato novo é outro: em vez de pacotes fixos sempre abertos, cada desafio vai nascer como um lançamento exclusivo da vitrine.",
+              "Nenhum tema ou pergunta foi apagado nessa troca. Os temas que alimentavam os desafios antigos continuam jogáveis na Arena, no Treino e na Maratona, e os recordes já salvos dos desafios antigos ficam guardados na sua conta e neste aparelho.",
+            ] },
+            { heading: "Como vai funcionar", paragraphs: [
+              "Cada desafio novo terá uma janela de 1 mês para pontuar no ranking de recorde: quem chega cedo, pontua cedo, e o recorde da janela fica registrado. Encerrada a janela, o quiz do desafio entra também no modo sala, para jogar em grupo na Arena, cada um no seu celular.",
+              "Ainda não há data de lançamento anunciada. Quando o primeiro desafio da nova geração chegar, ele aparece na vitrine — e a notícia sai aqui, na aba Novidades, com botão direto para jogar.",
+            ] },
+            { heading: "Enquanto isso", paragraphs: [
+              "Os 69 temas e as 1.380 perguntas seguem jogáveis nos outros modos. Dá para treinar sozinho, reunir a família na Arena ou passar o aparelho de mão em mão na Maratona, e ir enchendo a sua jornada enquanto a vitrine se prepara.",
+            ] },
+          ],
+        },
+        {
+          id: "jornada-missoes-conquistas-lendarias",
+          category: "Sua jornada",
+          date: "2026-12-29",
+          title: "Sua jornada ganhou missões gentis e conquistas lendárias",
+          summary: "Nível e XP, missões que dá para cumprir sozinho, álbum com os 69 temas e uma camada de conquistas lendárias para o longo prazo — sem obrigação diária e sem punição por faltar.",
+          img: "assets/treino-horizonte.svg",
+          gradient: "from-violet-600 via-indigo-700 to-slate-950",
+          imgAlt: "Arte Horizonte Calmo da matéria sobre a jornada do jogador",
+          destination: { type: "jornada", label: "Abrir Sua jornada" },
+          body: [
+            { heading: "Uma jornada sem cobrança", paragraphs: [
+              "Sua jornada chegou para guardar o caminho de quem joga: nível e XP a cada partida concluída, missões diárias e semanais com resgate de XP, conquistas e um álbum com os 69 temas para ir colecionando os que você já jogou. Faltar um dia não tira nada: a jornada espera por você.",
+              "As missões foram pensadas para caber na vida real. Nenhuma depende de outra pessoa: a missão rotativa do dia gira entre jogar um tema novo, jogar um Treino e concluir 2 partidas hoje — tudo cumprível sozinho, a qualquer hora, no seu ritmo.",
+            ] },
+            { heading: "Conquistas lendárias", paragraphs: [
+              "Para quem joga há muito tempo, entrou uma camada de conquistas lendárias: raras, de longo prazo e com selo próprio na página da jornada. São metas como alcançar o nível 25, jogar os 69 temas do álbum, ter recorde salvo em 50 temas, jogar em 100 dias seguidos, concluir 500 partidas e fazer 3 partidas perfeitas seguidas.",
+              "Elas são um diferencial para grandes jogadores, não uma trava: não bloqueiam missões, XP, nível nem o caminho normal de progresso. Quem está começando não perde nada; quem já joga muito ganha um horizonte distante para mirar.",
+            ] },
+            { heading: "Onde ver a sua", paragraphs: [
+              "A página Sua jornada mostra seu nível, quanto falta para o próximo, as missões de hoje e da semana com o relógio de renovação, suas conquistas e o álbum de temas. A jornada fica salva neste aparelho e, entrando com Google, também na sua conta.",
+            ] },
+          ],
+        },
+        {
+          id: "catalogo-auditado-69-temas",
+          category: "Catálogo",
+          date: "2026-12-28",
+          title: "Catálogo auditado: 69 temas e 1.380 perguntas",
+          summary: "Todos os temas do QuizVerso passaram por auditoria, leva a leva, sem excluir nenhum: são 69 temas numerados de 01 a 69, com 20 perguntas cada, organizados por categoria e com busca.",
+          img: COVER("photo-1507842217343-583bb7270b66"),
+          gradient: "from-indigo-600 via-slate-800 to-slate-950",
+          imgAlt: "Capa da matéria sobre o catálogo auditado de temas do QuizVerso",
+          destination: { type: "treino", label: "Explorar os 69 temas" },
+          body: [
+            { heading: "Auditoria encerrada, nenhum tema excluído", paragraphs: [
+              "O catálogo inteiro do QuizVerso foi auditado tema a tema: respostas marcadas erradas foram corrigidas, perguntas com duas respostas certas foram refeitas, fatos e critérios foram precisados e o português foi revisado. No fim do processo, nenhum tema foi excluído.",
+              "O resultado é o catálogo atual: 69 temas e 1.380 perguntas, com 20 perguntas por tema. Tem tema de história, geografia e bandeiras, ciências, espaço e natureza, esportes, música, cinema e cultura pop, literatura e mitologia, além dos temas para crianças de 8 a 12 e de 10 a 14 anos, com explicação a cada resposta.",
+            ] },
+            { heading: "Achar o tema ficou fácil", paragraphs: [
+              "Cada tema ganhou um número estável no catálogo, de nº 01 a nº 69, e uma categoria principal. Na escolha de tema do Treino dá para filtrar por idade e pesquisar por nome, categoria ou número — sem se preocupar com acento.",
+              "Um limite honesto: nem toda pergunta antiga tem explicação cadastrada ainda. As explicações das perguntas antigas são o próximo passo do trabalho de conteúdo, em levas, sem tirar nenhum tema do ar enquanto isso.",
+            ] },
+            { heading: "Por onde começar", paragraphs: [
+              "Abra o Treino e explore o catálogo no seu ritmo: toque num tema, veja as informações e o seu recorde, e comece. Cada tema jogado entra também no álbum da sua jornada.",
+            ] },
+          ],
+        },
+        {
+          id: "identidade-horizonte-calmo",
+          category: "Bastidores",
+          date: "2026-12-28",
+          title: "Nova identidade: Horizonte Calmo, com os cachorros no horizonte",
+          summary: "O QuizVerso ganhou cara própria: azul-marinho quase preto, constelação fina e os dois cachorros mascotes na colina olhando o horizonte. Refinada, sem espalhafato e sem animação girando.",
+          img: "assets/hero-horizonte.svg",
+          gradient: "from-indigo-700 via-slate-900 to-slate-950",
+          imgAlt: "Arte Horizonte Calmo: os dois cachorros mascotes na colina, sob constelações, olhando ilhas distantes",
+          destination: { type: "home", label: "Ver a nova identidade" },
+          body: [
+            { heading: "Os cachorros viraram mascotes", paragraphs: [
+              "A identidade do QuizVerso nasceu de uma foto de casa: os dois cachorros na colina, olhando o horizonte. Eles viraram os mascotes do jogo e aparecem na logo, no emblema e na arte principal da página inicial, de costas para quem olha, mirando as ilhas distantes dos temas.",
+              "Ao redor deles, o sistema visual é contido: fundo azul-marinho quase preto, branco, roxo e ciano só como acento, e uma constelação fina como assinatura entre as seções. Uma arte por página, com espaço para respirar.",
+            ] },
+            { heading: "Calma também no movimento", paragraphs: [
+              "Horizonte Calmo é regra para toda página nova do jogo — inclusive esta aba Novidades. Nada de animação contínua girando na tela: o movimento fica só no feedback pontual, e quem prefere menos movimento no aparelho é respeitado.",
+              "A ideia é a mesma do jogo: reunir a família em volta das perguntas, sem barulho visual competindo com a partida. A cara nova já está na home, nos modos e na sua jornada.",
+            ] },
+          ],
+        },
+      ];
+      // Feed cronológico: da matéria mais recente para a mais antiga
+      // (empate de data mantém a ordem editorial da lista acima).
+      function sortedNewsPosts() {
+        return NEWS_POSTS.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+      }
+      function newsDateLabel(iso) {
+        const parts = String(iso || "").split("-").map(Number);
+        if (parts.length !== 3 || parts.some((n) => !n)) return "";
+        return new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]))
+          .toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+      }
+      function newsRelativeLabel(iso) {
+        const parts = String(iso || "").split("-").map(Number);
+        if (parts.length !== 3 || parts.some((n) => !n)) return "";
+        let todayParts;
+        try {
+          todayParts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" })
+            .format(new Date()).split("-").map(Number);
+        } catch (e) {
+          const now = new Date();
+          todayParts = [now.getFullYear(), now.getMonth() + 1, now.getDate()];
+        }
+        const days = Math.round((Date.UTC(todayParts[0], todayParts[1] - 1, todayParts[2]) - Date.UTC(parts[0], parts[1] - 1, parts[2])) / 86400000);
+        if (days <= 0) return "hoje";
+        if (days === 1) return "ontem";
+        if (days < 7) return "há " + days + " dias";
+        if (days < 30) { const w = Math.floor(days / 7); return w === 1 ? "há 1 semana" : "há " + w + " semanas"; }
+        if (days < 365) { const m = Math.floor(days / 30); return m <= 1 ? "há 1 mês" : "há " + m + " meses"; }
+        const y = Math.floor(days / 365);
+        return y === 1 ? "há 1 ano" : "há " + y + " anos";
+      }
       // 🗂️ Categorias de assunto dos 69 temas (uma principal por tema) + número
       // estável no catálogo (ordem de QUIZZES: nº 01 a 69) + busca sem acento.
       const THEME_CATEGORY_ORDER = [
@@ -4965,6 +5104,7 @@ const playSound = (type) => {
           try { return new URLSearchParams(window.location.search).get("sala") ? "room" : "home"; } catch (e) { return "home"; }
         }); // home | room
         const [selectedTheme, setSelectedTheme] = useState(null); // card de informações do tema na home
+        const [newsArticleId, setNewsArticleId] = useState(null); // 📰 matéria aberta na aba Novidades (null = feed)
         const [homeDemo, setHomeDemo] = useState(0); // demonstração visual dos modos na home
         const [restoring, setRestoring] = useState(() => { try { return !!localStorage.getItem("quizverso_session"); } catch (e) { return false; } }); // reconectando à sala após atualizar
         // 🎬 Vitrine de Desafios em tela cheia (sem o fundo roxo do app)
@@ -4972,7 +5112,7 @@ const playSound = (type) => {
         const isHomeCatalog = screen === "lobby" && lobbyStep === "home" && !restoring;
         const isModePage = (screen === "lobby" && lobbyStep === "room" && !restoring)
           || ((screen === "solo" || screen === "marathon") && (!local || (local.kind !== "solo" && local.kind !== "marathon")));
-        const isCatalog = isChallengesCatalog || isHomeCatalog || isModePage || screen === "profile";
+        const isCatalog = isChallengesCatalog || isHomeCatalog || isModePage || screen === "profile" || screen === "news";
         useEffect(() => {
           if (!selectedChallenge && !selectedTheme) return;
           const onKey = (e) => { if (e.key === "Escape") { setSelectedChallenge(null); setSelectedTheme(null); } };
@@ -6386,6 +6526,30 @@ async function shareResult() {
           trackEvent("abrir_jornada", {});
           setScreen("profile");
         }
+        // 📰 Aba Novidades: feed cronológico e matéria em página própria.
+        // openNews() abre o feed; openNews(id) abre direto a matéria.
+        function scrollToTopNow() { try { window.scrollTo({ top: 0, behavior: "auto" }); } catch (e) {} }
+        function openNews(articleId) {
+          setLocal(null); setErrorMsg("");
+          setNewsArticleId(articleId || null);
+          if (articleId) trackEvent("abrir_materia", { materia: articleId });
+          else trackEvent("abrir_novidades", {});
+          setScreen("news");
+          scrollToTopNow();
+        }
+        // Botão principal da matéria: leva ao destino anunciado dentro do jogo.
+        function openNewsDestination(post) {
+          if (!post || !post.destination) return;
+          trackEvent("novidade_destino", { materia: post.id, destino: post.destination.type });
+          if (post.destination.type === "jornada") { openProfile(); scrollToTopNow(); return; }
+          if (post.destination.type === "desafios") { openLocalMode("challenges"); scrollToTopNow(); return; }
+          if (post.destination.type === "treino") {
+            setLocalAgeFilter("todos"); setLocalSearch(""); setLocalSelected(null);
+            openLocalMode("solo"); scrollToTopNow(); return;
+          }
+          // home: página inicial no topo, onde mora a identidade nova
+          setLocal(null); setErrorMsg(""); setScreen("lobby"); setLobbyStep("home"); scrollToTopNow();
+        }
         function startLocalQuestion(base) {
           localStartedAtRef.current = Date.now();
           setLocalTimeLeft(base.seconds || 0);
@@ -6883,7 +7047,7 @@ async function shareResult() {
              {!isCatalog && <BackdropFX />}
             <div className={isCatalog ? "w-full" : "w-full max-w-5xl"}>
               {/* Header (só dentro da sala/jogo; a tela inicial é limpa) */}
-              {screen !== "lobby" && screen !== "profile" && !isModePage && (
+              {screen !== "lobby" && screen !== "profile" && screen !== "news" && !isModePage && (
                 <div className={isChallengesCatalog ? "absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-3 bg-gradient-to-b from-black/70 via-black/35 to-transparent px-5 pb-8 pt-4 text-white/85 sm:px-10 lg:px-16" : "flex items-center justify-between mb-4 text-white/80"}>
                   <div className="flex items-center gap-3 text-xs">{isChallengesCatalog && localBackButton}{screen === "solo" ? "🎯 Treino" : screen === "marathon" ? "🏁 Maratona" : screen === "challenges" ? <span className="hidden sm:inline">🏆 Desafios</span> : <>Sala: <span className="font-mono font-bold tracking-widest">{room || "—"}</span></>}</div>
                   {authReady && user ? (
@@ -7111,6 +7275,162 @@ async function shareResult() {
   );
 })()}
 
+{screen === "news" && (() => {
+  const posts = sortedNewsPosts();
+  const article = newsArticleId ? posts.find((post) => post.id === newsArticleId) || null : null;
+  const related = article ? posts.filter((post) => post.id !== article.id).slice(0, 3) : [];
+  const metaLine = (post) => (
+    <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs font-bold text-white/60">
+      <span className="rounded-full bg-cyan-400/15 px-2.5 py-1 font-extrabold uppercase tracking-widest text-cyan-200 ring-1 ring-cyan-300/30">{post.category}</span>
+      <span>{newsRelativeLabel(post.date)}</span>
+      <span aria-hidden="true">•</span>
+      <time dateTime={post.date}>{newsDateLabel(post.date)}</time>
+      <span aria-hidden="true">•</span>
+      <span>Equipe QuizVerso</span>
+    </p>
+  );
+  const destinationButton = (post, extraClass) => (
+    <button type="button" onClick={() => openNewsDestination(post)}
+      aria-label={`${post.destination.label} — destino da matéria: ${post.title}`}
+      className={`inline-flex items-center justify-center gap-2.5 rounded-md bg-white px-7 py-3.5 text-sm font-extrabold uppercase tracking-wide text-black shadow-2xl transition hover:bg-cyan-100 active:scale-[.98] ${extraClass || ""}`}>
+      <span aria-hidden="true">▶</span> {post.destination.label}
+    </button>
+  );
+  return (
+    <div className="bg-[#050814] text-white">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#050814]/92 backdrop-blur">
+        <div className="flex items-center justify-between gap-3 px-5 py-3 sm:px-10 lg:px-16">
+          {article ? (
+            <button type="button" onClick={() => openNews()} className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 text-sm font-semibold hover:bg-white/20 active:scale-[.98] transition">← Novidades</button>
+          ) : (
+            <button type="button" onClick={() => { setScreen("lobby"); setLobbyStep("home"); scrollToTopNow(); }} className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3.5 py-1.5 text-sm font-semibold hover:bg-white/20 active:scale-[.98] transition">← Início</button>
+          )}
+          <span className="text-sm font-extrabold uppercase tracking-widest text-white/70">📰 Novidades</span>
+          <img src="assets/emblema-quizverso.svg" alt="" className="h-10 w-10" />
+        </div>
+      </header>
+
+      {!article && (
+        <main>
+          {/* Jornal oficial do jogo: feed cronológico, sem reações/comentários/seguidores */}
+          <section className="relative overflow-hidden">
+            <img src="assets/hero-horizonte.svg" alt="" className="absolute inset-0 h-full w-full object-cover opacity-45" loading="eager" />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#050814]/70 via-[#050814]/55 to-[#050814]" aria-hidden="true" />
+            <div className="relative mx-auto max-w-3xl px-5 pb-10 pt-12 text-center sm:pt-16">
+              <p className="qv-eyebrow">Jornal do QuizVerso</p>
+              <h1 className="mt-3 text-4xl font-extrabold leading-tight drop-shadow-lg sm:text-5xl">Novidades</h1>
+              <p className="mx-auto mt-3 max-w-xl leading-relaxed text-white/80">
+                Atualizações do jogo, da mais recente para a mais antiga. Cada matéria anuncia algo real
+                e leva direto ao lugar anunciado, dentro do jogo.
+              </p>
+            </div>
+          </section>
+
+          <ConstellationDivider />
+
+          <section className="mx-auto w-full max-w-3xl px-5 pb-16 pt-4 sm:px-8" aria-label="Matérias de novidades, da mais recente para a mais antiga">
+            <div className="grid gap-8">
+              {posts.map((post) => (
+                <article key={post.id} className="overflow-hidden rounded-3xl border border-white/10 bg-white/[.035] shadow-2xl">
+                  <button type="button" onClick={() => openNews(post.id)} aria-label={`Ler a matéria: ${post.title}`}
+                    className={`group relative block aspect-video w-full overflow-hidden bg-gradient-to-br ${post.gradient} text-left`}>
+                    <img src={post.img} alt={post.imgAlt} loading="lazy" decoding="async"
+                      className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+                    <span className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" aria-hidden="true" />
+                    <span className="absolute bottom-4 left-4 rounded bg-black/60 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-widest text-white ring-1 ring-white/25">{post.category}</span>
+                  </button>
+                  <div className="p-5 sm:p-7">
+                    {metaLine(post)}
+                    <h2 className="mt-3 text-2xl font-extrabold leading-tight sm:text-3xl">
+                      <button type="button" onClick={() => openNews(post.id)} className="text-left transition hover:text-cyan-100">{post.title}</button>
+                    </h2>
+                    <p className="mt-2.5 leading-relaxed text-white/75">{post.summary}</p>
+                    <div className="mt-5 flex flex-wrap items-center gap-3">
+                      {destinationButton(post)}
+                      <button type="button" onClick={() => openNews(post.id)}
+                        className="inline-flex items-center justify-center rounded-md border border-white/30 bg-white/5 px-6 py-3.5 text-sm font-extrabold uppercase tracking-wide text-white transition hover:bg-white/15 active:scale-[.98]">
+                        Ler matéria
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+            <p className="mt-10 text-center text-sm text-white/50">
+              Matéria nova entra aqui quando algo novo chegar ao jogo. Enquanto isso, bora jogar?
+            </p>
+            <div className="mt-4 text-center">
+              <button type="button" onClick={() => openRoom(false)}
+                className="inline-flex items-center gap-2.5 rounded-md bg-violet-600 px-8 py-3.5 text-base font-extrabold text-white shadow-2xl transition hover:bg-violet-500 active:scale-[.98]">
+                Jogar agora
+              </button>
+            </div>
+          </section>
+        </main>
+      )}
+
+      {article && (
+        <main className="mx-auto w-full max-w-3xl px-5 pb-16 pt-8 sm:px-8 sm:pt-12">
+          <article>
+            {metaLine(article)}
+            <h1 className="mt-4 text-3xl font-extrabold leading-tight sm:text-5xl">{article.title}</h1>
+            <p className="mt-4 text-lg leading-relaxed text-white/80">{article.summary}</p>
+            <figure className={`relative mt-7 aspect-video overflow-hidden rounded-3xl bg-gradient-to-br ${article.gradient} shadow-2xl ring-1 ring-white/10`}>
+              <img src={article.img} alt={article.imgAlt} className="absolute inset-0 h-full w-full object-cover" loading="eager" />
+              <span className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" aria-hidden="true" />
+            </figure>
+            <div className="mt-7">{destinationButton(article)}</div>
+            {article.body.map((section) => (
+              <section key={section.heading} className="mt-9">
+                <h2 className="text-2xl font-extrabold leading-tight">{section.heading}</h2>
+                {section.paragraphs.map((paragraph, i) => (
+                  <p key={i} className="mt-3.5 leading-[1.75] text-white/85">{paragraph}</p>
+                ))}
+              </section>
+            ))}
+            <div className="mt-10 rounded-3xl border border-white/10 bg-white/[.035] p-6 text-center shadow-2xl">
+              <p className="font-extrabold">Quer ver de perto?</p>
+              <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-white/70">O botão abaixo leva direto ao destino anunciado nesta matéria, dentro do jogo.</p>
+              <div className="mt-4">{destinationButton(article)}</div>
+            </div>
+          </article>
+
+          <ConstellationDivider />
+
+          <section aria-label="Matérias relacionadas">
+            <h2 className="text-2xl font-extrabold">Continue lendo</h2>
+            <div className="mt-5 grid gap-4 sm:grid-cols-3">
+              {related.map((post) => (
+                <article key={post.id} className="overflow-hidden rounded-2xl border border-white/10 bg-white/[.035] shadow-xl">
+                  <button type="button" onClick={() => openNews(post.id)} aria-label={`Ler a matéria relacionada: ${post.title}`}
+                    className={`group relative block aspect-video w-full overflow-hidden bg-gradient-to-br ${post.gradient} text-left`}>
+                    <img src={post.img} alt={post.imgAlt} loading="lazy" decoding="async"
+                      className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+                    <span className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" aria-hidden="true" />
+                  </button>
+                  <div className="p-4">
+                    <p className="text-[11px] font-extrabold uppercase tracking-widest text-cyan-200">{post.category} • {newsRelativeLabel(post.date)}</p>
+                    <h3 className="mt-1.5 font-extrabold leading-snug">
+                      <button type="button" onClick={() => openNews(post.id)} className="text-left transition hover:text-cyan-100">{post.title}</button>
+                    </h3>
+                    <p className="mt-1 text-xs font-semibold text-white/50"><time dateTime={post.date}>{newsDateLabel(post.date)}</time></p>
+                  </div>
+                </article>
+              ))}
+            </div>
+            <div className="mt-8 text-center">
+              <button type="button" onClick={() => openNews()}
+                className="inline-flex items-center justify-center rounded-md border border-white/30 bg-white/5 px-7 py-3.5 text-sm font-extrabold uppercase tracking-wide text-white transition hover:bg-white/15 active:scale-[.98]">
+                ← Todas as novidades
+              </button>
+            </div>
+          </section>
+        </main>
+      )}
+    </div>
+  );
+})()}
+
 {screen === "lobby" && !restoring && lobbyStep === "home" && (() => {
   const featured = featuredChallengeOfDay();
   const featuredBest = featured ? (challengeBest[featured.id] || 0) : 0;
@@ -7203,21 +7523,6 @@ async function shareResult() {
       </div>
     );
   };
-  // 📰 Novidades reais do jogo (sem número inventado)
-  const newsItems = [
-    { date: "Dezembro de 2026", title: "Sua jornada chegou", text: "Nível e XP, missões gentis, conquistas e álbum com os 69 temas — sem obrigação diária.", img: HOME_MODES[1].img, gradient: HOME_MODES[1].gradient,
-      action: () => openProfile() },
-    { date: "Dezembro de 2026", title: "Temas novos para 8 a 12 anos", text: "Bichos do Brasil, Matemática Divertida, Corpo Humano e mais — 6 jogos com explicação.", img: COVER("photo-1549608276-5786777e6587"), gradient: "from-emerald-600 via-teal-700 to-slate-950",
-      action: () => { setLocalAgeFilter("8-12"); openLocalMode("solo"); } },
-    { date: "Dezembro de 2026", title: "Temas novos para 10 a 14 anos", text: "Espaço e Planetas, Geografia do Brasil, Ciência Divertida e mais 3 jogos.", img: COVER("photo-1451187580459-43490279c0fa"), gradient: "from-sky-600 via-blue-800 to-slate-950",
-      action: () => { setLocalAgeFilter("10-14"); openLocalMode("solo"); } },
-    { date: "Dezembro de 2026", title: "Maratona por categoria", text: "Perguntas de todos os jogos da faixa misturadas, com 15s, 30s ou sem tempo.", img: HOME_MODES[2].img, gradient: HOME_MODES[2].gradient,
-      action: () => openLocalMode("marathon") },
-    { date: "Dezembro de 2026", title: "Novos desafios em breve", text: "A vitrine foi esvaziada para a nova arquitetura: lançamentos exclusivos com janela de 1 mês e ranking de recorde.", img: HOME_MODES[3].img, gradient: HOME_MODES[3].gradient,
-      action: () => openLocalMode("challenges") },
-    { date: "Dezembro de 2026", title: "Abandonar jogo e home nova", text: "Saia de qualquer partida com confirmação — e conheça a nova página inicial.", img: HOME_MODES[0].img, gradient: HOME_MODES[0].gradient,
-      action: () => { const el = document.getElementById("modos"); if (el) el.scrollIntoView({ behavior: "smooth" }); } },
-  ];
   const featureItems = [
     { emoji: "👨‍👩‍👧‍👦", title: "Diversão casual", text: "Fácil de aprender para crianças e avós, com profundidade para quem quer bater o recorde.", img: HOME_MODES[0].img, gradient: HOME_MODES[0].gradient },
     { emoji: "🆓", title: "Grátis e sem conta", text: "Entre pelo QR code ou pelo código da sala. Conta com Google é opcional, só para salvar recordes.", img: HOME_MODES[1].img, gradient: HOME_MODES[1].gradient },
@@ -7248,7 +7553,7 @@ async function shareResult() {
             <a href="#temas" className="transition hover:text-white">Temas</a>
             <button type="button" onClick={() => openLocalMode("challenges")} className="transition hover:text-white">Desafios</button>
             <a href="#como-jogar" className="transition hover:text-white">Como jogar</a>
-            <a href="#novidades" className="transition hover:text-white">Novidades</a>
+            <button type="button" onClick={() => openNews()} className="transition hover:text-white">Novidades</button>
             <button type="button" onClick={openProfile} className="transition hover:text-white">🌱 Jornada</button>
           </nav>
           <div className="flex shrink-0 items-center gap-3">
@@ -7271,7 +7576,7 @@ async function shareResult() {
           <a href="#temas" className="shrink-0">Temas</a>
           <button type="button" onClick={() => openLocalMode("challenges")} className="shrink-0">Desafios</button>
           <a href="#como-jogar" className="shrink-0">Como jogar</a>
-          <a href="#novidades" className="shrink-0">Novidades</a>
+          <button type="button" onClick={() => openNews()} className="shrink-0">Novidades</button>
           <button type="button" onClick={openProfile} className="shrink-0">🌱 Jornada</button>
         </nav>
       </header>
@@ -7377,48 +7682,52 @@ async function shareResult() {
         </div>
       </section>
 
-      {/* 📰 Novidades: o que entrou de verdade no jogo */}
+      {/* 📰 Novidades: prévia do jornal do jogo — a aba Novidades tem o feed completo */}
       <section id="novidades" className="scroll-mt-24 px-5 py-10 sm:px-10 lg:px-16">
-        <p className="text-center text-xs font-extrabold uppercase tracking-[.25em] text-violet-300">Últimos acontecimentos</p>
+        <p className="text-center text-xs font-extrabold uppercase tracking-[.25em] text-violet-300">Jornal do QuizVerso</p>
         <h2 className="mt-2 text-center text-3xl font-extrabold sm:text-4xl">Novidades</h2>
-        <div className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {featured ? (
-            <button type="button" onClick={() => { openLocalMode("challenges"); setSelectedChallenge(featured); }}
-              className={`group relative overflow-hidden rounded-xl bg-gradient-to-br ${featured.gradient} text-left shadow-2xl ring-1 ring-white/10 transition active:scale-[.99] hover:ring-2 hover:ring-white/60 sm:col-span-2 lg:row-span-2 lg:min-h-[420px]`}>
-              <img src={featured.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
-              <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent" aria-hidden="true" />
-              <span className="relative flex h-full min-h-[260px] flex-col justify-end p-5 lg:min-h-[420px]">
-                <span className="inline-flex w-fit rounded bg-red-600 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-widest text-white">Quiz em Destaque • hoje</span>
-                <span className="mt-2.5 block text-3xl font-extrabold leading-tight drop-shadow">{featured.title.replace(/^Desafio /, "")}</span>
-                <span className="mt-1.5 block max-w-lg text-sm leading-relaxed text-white/85">{featured.desc}</span>
-                <span className="mt-3 text-sm font-bold text-white">◷ {featured.count} perguntas • ⏱ {featured.seconds}s por pergunta • {featured.ageLabel}{featuredBest > 0 ? ` • 🏆 ${featuredBest} pts` : ""}</span>
-              </span>
-            </button>
-          ) : (
-            <button type="button" onClick={() => openLocalMode("challenges")} aria-label="Novos desafios em breve — ver a vitrine"
-              className="group relative overflow-hidden rounded-xl bg-gradient-to-br from-rose-600 via-red-800 to-slate-950 text-left shadow-2xl ring-1 ring-white/10 transition active:scale-[.99] hover:ring-2 hover:ring-white/60 sm:col-span-2 lg:row-span-2 lg:min-h-[420px]">
-              <img src="assets/hero-horizonte.svg" alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
-              <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/30 to-transparent" aria-hidden="true" />
-              <span className="relative flex h-full min-h-[260px] flex-col justify-end p-5 lg:min-h-[420px]">
-                <span className="inline-flex w-fit rounded bg-red-600 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-widest text-white">Em breve</span>
-                <span className="mt-2.5 block text-3xl font-extrabold leading-tight drop-shadow">Novos desafios em breve</span>
-                <span className="mt-1.5 block max-w-lg text-sm leading-relaxed text-white/85">A vitrine está sendo preparada para lançamentos exclusivos, com janela de 1 mês e ranking de recorde. Enquanto isso, os 69 temas seguem jogáveis na Arena, no Treino e na Maratona.</span>
-                <span className="mt-3 text-sm font-bold text-white">Ver a vitrine →</span>
-              </span>
-            </button>
-          )}
-          {newsItems.map((n) => (
-            <button key={n.title} type="button" onClick={n.action} aria-label={`Novidade: ${n.title}`}
-              className={`group relative min-h-[190px] overflow-hidden rounded-xl bg-gradient-to-br ${n.gradient} text-left shadow-2xl ring-1 ring-white/10 transition active:scale-[.99] hover:ring-2 hover:ring-white/60`}>
-              <img src={n.img} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105" />
-              <span className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/35 to-transparent" aria-hidden="true" />
-              <span className="relative flex h-full min-h-[190px] flex-col justify-end p-4">
-                <span className="text-[11px] font-extrabold uppercase tracking-widest text-white/70">{n.date}</span>
-                <span className="mt-1 block text-lg font-extrabold leading-snug drop-shadow">{n.title}</span>
-                <span className="mt-0.5 block text-[13px] leading-snug text-white/80">{n.text}</span>
-              </span>
-            </button>
+        <p className="mx-auto mt-3 max-w-2xl text-center leading-relaxed text-white/70">
+          O que entrou de verdade no jogo, da matéria mais recente para a mais antiga.
+          Toque numa matéria para ler — ou abra a aba Novidades para ver o feed completo.
+        </p>
+        <div className="mx-auto mt-7 grid max-w-5xl grid-cols-1 gap-4 sm:grid-cols-2">
+          {sortedNewsPosts().slice(0, 4).map((post) => (
+            <article key={post.id} className="overflow-hidden rounded-2xl border border-white/10 bg-white/[.035] shadow-2xl">
+              <button type="button" onClick={() => openNews(post.id)} aria-label={`Ler a matéria: ${post.title}`}
+                className={`group relative block aspect-video w-full overflow-hidden bg-gradient-to-br ${post.gradient} text-left`}>
+                <img src={post.img} alt={post.imgAlt} loading="lazy" decoding="async"
+                  className="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+                <span className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" aria-hidden="true" />
+                <span className="absolute bottom-3 left-3 rounded bg-black/60 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-widest text-white ring-1 ring-white/25">{post.category}</span>
+              </button>
+              <div className="p-4 sm:p-5">
+                <p className="text-xs font-bold text-white/55">
+                  {newsRelativeLabel(post.date)} • <time dateTime={post.date}>{newsDateLabel(post.date)}</time>
+                </p>
+                <h3 className="mt-1.5 text-lg font-extrabold leading-snug">
+                  <button type="button" onClick={() => openNews(post.id)} className="text-left transition hover:text-cyan-100">{post.title}</button>
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-white/70">{post.summary}</p>
+                <div className="mt-4 flex flex-wrap gap-2.5">
+                  <button type="button" onClick={() => openNewsDestination(post)}
+                    aria-label={`${post.destination.label} — destino da matéria: ${post.title}`}
+                    className="inline-flex items-center gap-2 rounded-md bg-white px-5 py-2.5 text-xs font-extrabold uppercase tracking-wide text-black shadow-xl transition hover:bg-cyan-100 active:scale-[.98]">
+                    <span aria-hidden="true">▶</span> {post.destination.label}
+                  </button>
+                  <button type="button" onClick={() => openNews(post.id)}
+                    className="inline-flex items-center rounded-md border border-white/30 bg-white/5 px-5 py-2.5 text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-white/15 active:scale-[.98]">
+                    Ler matéria
+                  </button>
+                </div>
+              </div>
+            </article>
           ))}
+        </div>
+        <div className="mt-7 text-center">
+          <button type="button" onClick={() => openNews()}
+            className="inline-flex items-center gap-2.5 rounded-md bg-violet-600 px-8 py-3.5 text-base font-extrabold text-white shadow-2xl transition hover:bg-violet-500 active:scale-[.98]">
+            📰 Abrir a aba Novidades
+          </button>
         </div>
       </section>
 
@@ -7580,7 +7889,7 @@ async function shareResult() {
           <a href="#modos" className="transition hover:text-white">Modos</a>
           <a href="#temas" className="transition hover:text-white">Temas</a>
           <button type="button" onClick={() => openLocalMode("challenges")} className="transition hover:text-white">Desafios</button>
-          <a href="#novidades" className="transition hover:text-white">Novidades</a>
+          <button type="button" onClick={() => openNews()} className="transition hover:text-white">Novidades</button>
         </nav>
         <div className="mt-8 flex flex-col items-center justify-between gap-5 border-t border-white/10 pt-7 sm:flex-row">
           <div className="flex items-center gap-3">
