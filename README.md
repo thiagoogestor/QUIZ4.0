@@ -482,3 +482,17 @@ Pedido e conceito aprovados pelo Thiago: tirar a rolagem da tela inicial e later
 - Build sem erro (`npm run build`, selo novo no `index.html`/`sw.js`); catálogo idêntico: 69 temas/1.380 perguntas, 280 com explicação; `CHALLENGES` segue vazio; segmento da vitrine de Desafios conferido idêntico byte a byte antes e depois.
 - Simulação em jsdom com o app compilado e Firebase falso: Centro em tela única com os 7 ícones na ordem e Início ativo, folha de modos e como jogar abrindo/fechando, deslize Centro → Arena e Treino, deslize vertical sem trocar de página, teclas de seta por Desafios/Maratona/Perfil, resgate de retorno no Perfil (+10 XP uma vez), ícones diretos para Notícias/Ranking vazio/Centro, seta do computador até o Treino, Ranking com recordes reais ordenados (pódio + classificação) e Jogar agora abrindo o fluxo de sala.
 - **Não testado em aparelho real:** o gesto de deslize no celular, a base de ícones sobre o conteúdo de cada página e as setas no computador só se confirmam no uso. Roteiro: (1) no celular, deslizar do Centro para os dois lados até Notícias e Perfil, conferindo o desenho inacabado só na borda com página vizinha; (2) tocar em cada ícone da base; (3) no computador, trocar de página pelas setas das bordas e pelas teclas ←/→; (4) resgatar a recompensa de retorno no Perfil; (5) abrir Desafios e conferir a vitrine como sempre foi.
+
+## Escala tipográfica do conceito do carrossel (30/12/2026)
+
+Feedback do Thiago usando o app: letras ainda muito grandes, exageradas. Pedido: diminuir significativamente o tamanho médio e copiar o carrossel conceito aprovado, deixando as páginas iguais às imagens de conceito.
+
+- **Escala medida no conceito** (imagem de 1152px de largura ≈ celular de 390px): título de página de 40px para **30px** (desktop 56→40px), título de seção de 32px para **20px** (desktop 24px), manchete do Centro de 28px para **20px** (desktop 56→32px), texto base herdado de 16px para **14px**, texto de apoio 14→13px (metadado), etiquetas 13→11px, botões 16→14px, Jogar agora 20→16px mantendo 56px de altura e o domínio visual, chips 15→13px, selos 13→11px, números de capítulo 56→36px, estatísticas 24→18px, rótulos da base de ícones 12→11px com ícones de 20px, como no conceito.
+- **Respiro proporcional:** seções e linhas das páginas do carrossel com padding menor, na escala da Regra de Layout, para caber mais conteúdo por tela como nas imagens.
+- **Onde vale:** só nas 7 páginas do carrossel, exceto Desafios (página 4), cuja vitrine segue intocada byte a byte. Telas de partida, sala, pergunta e pódio não mudaram. Toque mínimo de 48px, leitura mínima de 14px, contraste e regra de jogo intactos.
+
+### Validação desta leva
+
+- Build sem erro (`npm run build`, selo novo); catálogo idêntico: 69 temas/1.380 perguntas, 280 com explicação; `CHALLENGES` segue vazio; segmento da vitrine de Desafios conferido idêntico byte a byte (mesmo hash antes e depois).
+- Simulação em jsdom do carrossel passou inteira: Centro, folha de modos, deslizes, teclas, Desafios, Maratona, Perfil com resgate, Notícias, Ranking e Jogar agora.
+- **Não testado em aparelho real:** a proporção final no celular do Thiago só se confirma no uso. Roteiro: abrir o app, passar pelas 7 páginas e comparar com as imagens de conceito; se ainda estiver grande ou pequeno demais, reajustar a escala.

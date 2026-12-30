@@ -3023,7 +3023,7 @@ async function shareResult() {
         );
 
         return (
-          <div className={isCatalog ? `relative min-h-[100svh] w-full bg-[#050814] ${carouselIndex !== null ? "qv-carousel-active" : ""}` : "min-h-[100svh] p-4 md:p-6 flex items-center justify-center"}
+          <div className={isCatalog ? `relative min-h-[100svh] w-full bg-[#050814] ${carouselIndex !== null ? "qv-carousel-active qv-page-" + carouselIndex : ""}` : "min-h-[100svh] p-4 md:p-6 flex items-center justify-center"}
             onTouchStart={carouselIndex !== null ? carouselTouchStart : undefined}
             onTouchEnd={carouselIndex !== null ? carouselTouchEnd : undefined}>
              {!isCatalog && <BackdropFX />}

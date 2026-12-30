@@ -383,3 +383,51 @@ body { background: var(--qv-bg); }
   transition:background-color .15s ease; }
 .qv-sheet-row:hover { background:rgba(255,255,255,.05); }
 .qv-sheet-row:active { background:rgba(255,255,255,.09); }
+
+/* ===== Escala do conceito do carrossel (30/12/2026) =====
+   Feedback do Thiago no app: letras exageradas; copiar a proporção
+   das imagens de conceito aprovadas. Medido no conceito (1152px de
+   largura ~ celular de 390px): título de página ~30px, seção ~20px,
+   texto 14px, metadado 13px, etiqueta 11px, botão 14-16px, ícone da
+   base 20px. Vale só nas páginas do carrossel, exceto Desafios
+   (página 4, vitrine intocável). Toque mínimo de 48px preservado. */
+.qv-carousel-active:not(.qv-page-4) { font-size:.875rem; line-height:1.45; }
+.qv-carousel-active:not(.qv-page-4) .qv-headline { font-size:1.875rem; line-height:1.08; }
+.qv-carousel-active:not(.qv-page-4) .qv-headline-sm { font-size:1.25rem; line-height:1.15; }
+.qv-carousel-active:not(.qv-page-4) .qv-home-headline { font-size:1.25rem; line-height:1.2; }
+.qv-carousel-active:not(.qv-page-4) .qv-h1 { font-size:1.5rem; }
+.qv-carousel-active:not(.qv-page-4) .qv-h2 { font-size:1.125rem; }
+.qv-carousel-active:not(.qv-page-4) .qv-lead { font-size:.875rem; line-height:1.5; }
+.qv-carousel-active:not(.qv-page-4) .qv-eyebrow,
+.qv-carousel-active:not(.qv-page-4) .qv-ed-eyebrow,
+.qv-carousel-active:not(.qv-page-4) .qv-ed-label { font-size:.6875rem; letter-spacing:.2em; }
+.qv-carousel-active:not(.qv-page-4) .qv-chapter-num { font-size:2.25rem; }
+.qv-carousel-active:not(.qv-page-4) .qv-step-num { font-size:1.25rem; }
+.qv-carousel-active:not(.qv-page-4) .qv-points { font-size:2rem; }
+.qv-carousel-active:not(.qv-page-4) .qv-stat strong { font-size:1.125rem; }
+.qv-carousel-active:not(.qv-page-4) .qv-stat span { font-size:.75rem; }
+.qv-carousel-active:not(.qv-page-4) .qv-btn { font-size:.875rem; padding:.625rem 1.25rem; }
+.qv-carousel-active:not(.qv-page-4) .qv-btn-sm { font-size:.875rem; }
+.qv-carousel-active:not(.qv-page-4) .qv-chip { font-size:.8125rem; padding:.625rem .875rem; }
+.qv-carousel-active:not(.qv-page-4) .qv-badge,
+.qv-carousel-active:not(.qv-page-4) .qv-xp-badge { font-size:.6875rem; padding:.1875rem .5rem; }
+.qv-carousel-active:not(.qv-page-4) .qv-btn-play { font-size:1rem; letter-spacing:.06em; }
+.qv-carousel-active:not(.qv-page-4) .qv-btn-play-icon { width:2rem; height:2rem; font-size:.875rem; }
+.qv-carousel-active:not(.qv-page-4) .text-lg { font-size:.9375rem; }
+.qv-carousel-active:not(.qv-page-4) .text-base { font-size:.875rem; }
+.qv-carousel-active:not(.qv-page-4) .text-sm { font-size:.8125rem; }
+.qv-carousel-active:not(.qv-page-4) .text-2xl { font-size:1.125rem; }
+.qv-carousel-active:not(.qv-page-4) .text-3xl { font-size:1.375rem; }
+.qv-carousel-active:not(.qv-page-4) .text-\[15px\] { font-size:.875rem; }
+.qv-carousel-active:not(.qv-page-4) .qv-section { padding:1.5rem 1rem; }
+.qv-carousel-active:not(.qv-page-4) .qv-row { padding:1rem .25rem; }
+.qv-carousel-active:not(.qv-page-4) .qv-stat { padding:.75rem .25rem; }
+.qv-carousel-nav .qv-bottom-nav-item { font-size:.6875rem; }
+.qv-carousel-nav .qv-bottom-nav-item svg { width:1.25rem; height:1.25rem; }
+@media (min-width:640px){
+  .qv-carousel-active:not(.qv-page-4) .qv-headline { font-size:2.5rem; }
+  .qv-carousel-active:not(.qv-page-4) .qv-headline-sm { font-size:1.5rem; }
+  .qv-carousel-active:not(.qv-page-4) .qv-home-headline { font-size:2rem; }
+  .qv-carousel-active:not(.qv-page-4) .qv-section { padding:2rem 1.5rem; }
+  .qv-carousel-nav .qv-bottom-nav-item { font-size:.75rem; }
+}
