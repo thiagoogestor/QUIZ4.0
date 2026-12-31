@@ -141,18 +141,77 @@
         verde: { label: "Time Verde", dot: "bg-emerald-400", text: "text-emerald-300", ring: "border-emerald-400 bg-emerald-500/20" },
       };
 
-      // 🏆 Desafios: vitrine esvaziada em 29/12/2026 por decisão do Thiago,
-      // preparando a nova arquitetura (lançamentos exclusivos com janela de
-      // 1 mês e ranking de recorde; depois, o quiz entra no modo sala).
-      // Os 6 pacotes curados antigos saíram da vitrine, mas nenhum tema ou
-      // pergunta foi apagado: os temas seguem em Treino, Maratona e Arena.
-      // A infraestrutura (card de informações, recorde, abandonar) fica
-      // pronta para os próximos lançamentos — basta voltar a preencher.
-      const CHALLENGES = [];
-      // Ids dos desafios removidos, só para preservar/migrar os recordes já
-      // salvos dos jogadores (aparelho, leaderboards e espelho). Não são
-      // exibidos em nenhuma tela nem ranking.
-      const LEGACY_CHALLENGE_IDS = ["bichos-8-12", "matematica-8-12", "espaco-10-14", "brasil-10-14", "conhecimentos-gerais", "historia-do-brasil"];
+      // 🏆 Desafios: lançamentos exclusivos da vitrine estilo Netflix.
+      // Quiz da Virada (aprovação do Thiago em 31/12/2026): primeiro
+      // desafio da nova geração, com 20 fatos e curiosidades reais de
+      // 2026, explicação em todas as perguntas e fontes registradas em
+      // cada item. As mesmas 20 perguntas, na mesma ordem, valem para
+      // todo mundo; o recorde guarda o melhor resultado. Janela de
+      // 31/12/2026 até domingo, 03/01/2027 (America/Sao_Paulo): na
+      // virada para 04/01 ele sai da vitrine e da navegação sozinho,
+      // sem apagar o recorde de quem jogou (aparelho, conta e aba
+      // Recordes do Perfil). Não é um tema do catálogo: os 69 temas e
+      // as 1.380 perguntas seguem intactos.
+      const ALL_CHALLENGES = [
+        {
+          id: "quiz-da-virada-2026",
+          title: "Quiz da Virada: 20 fatos e curiosidades de 2026",
+          desc: "O ano que termina em 20 perguntas: Copa do Mundo, ouro de inverno, volta à Lua, Oscar, Grammy, Fórmula 1 e os fatos que marcaram 2026. As mesmas perguntas para todo mundo — vale o seu melhor resultado.",
+          img: "assets/hero-horizonte.svg",
+          gradient: "from-rose-600 via-red-800 to-slate-950",
+          ageLabel: "Geral",
+          count: 20,
+          seconds: 15,
+          badge: "Quiz da Virada",
+          windowLabel: "Até domingo, 3 de janeiro",
+          startsAt: "2026-12-31T00:00:00-03:00",
+          endsAt: "2027-01-04T00:00:00-03:00",
+          questions: [
+            { q: "Quem levantou a taça da Copa do Mundo de 2026?", a: ["Argentina", "França", "Espanha", "Brasil"], c: 2, why: "A Espanha venceu a Argentina por 1 a 0 na prorrogação, com gol de Ferran Torres, e conquistou seu segundo título mundial.", sourceName: "FIFA", sourceUrl: "https://www.fifa.com/pt/articles/2026-galeria-fotos-torneios" },
+            { q: "Quantas seleções disputaram a Copa do Mundo de 2026?", a: ["48 seleções", "32 seleções", "40 seleções", "64 seleções"], c: 0, why: "Foi a primeira Copa com 48 seleções e 104 partidas, no novo formato ampliado do torneio.", sourceName: "FIFA", sourceUrl: "https://www.fifa.com/pt/articles/2026-galeria-fotos-torneios" },
+            { q: "Qual seleção eliminou o Brasil na Copa de 2026?", a: ["Inglaterra", "Noruega", "França", "Alemanha"], c: 1, why: "A Noruega eliminou o Brasil antes das quartas de final, encerrando a campanha brasileira no torneio.", sourceName: "FIFA; retrospectiva G1", sourceUrl: "https://www.fifa.com/pt/articles/2026-galeria-fotos-torneios" },
+            { q: "Lucas Pinheiro Braathen ganhou a primeira medalha de inverno do Brasil em qual esporte?", a: ["Snowboard", "Skeleton", "Bobsled", "Esqui alpino"], c: 3, why: "Ele venceu o slalom gigante do esqui alpino e conquistou um ouro histórico: a primeira medalha brasileira nos Jogos Olímpicos de Inverno.", sourceName: "Brasil nos Jogos Olímpicos de Inverno de 2026", sourceUrl: "https://pt.wikipedia.org/wiki/Brasil_nos_Jogos_Ol%C3%ADmpicos_de_Inverno_de_2026" },
+            { q: "A Artemis II foi a primeira missão tripulada ao redor da Lua desde qual ano?", a: ["1969", "1972", "1981", "1998"], c: 1, why: "A última missão tripulada lunar da era Apollo foi a Apollo 17, em 1972. A Artemis II voltou a levar astronautas ao redor da Lua mais de cinco décadas depois.", sourceName: "ShareAmerica / NASA", sourceUrl: "https://share.america.gov/artemis-ii-pioneers-return-from-lunar-flyby/" },
+            { q: "Em novembro de 2026, a Voyager 1 alcançou qual distância da Terra?", a: ["Um dia-luz", "Um ano-luz", "Dez dias-luz", "Meio dia-luz"], c: 0, why: "Em 18 de novembro de 2026, a sonda ficou a um dia-luz da Terra: um sinal de rádio passou a levar 24 horas para fazer o caminho de ida.", sourceName: "Space and Sky", sourceUrl: "https://spaceandsky.com/voyager-1-one-light-day-from-earth/" },
+            { q: "Qual filme venceu o Oscar de Melhor Filme em 2026?", a: ["Pecadores", "Hamnet", "Uma Batalha Após a Outra", "O Agente Secreto"], c: 2, why: "Uma Batalha Após a Outra foi o grande vencedor da noite, com seis estatuetas, incluindo Melhor Filme.", sourceName: "Remessa Online", sourceUrl: "https://www.remessaonline.com.br/blog/vencedores-do-oscar-2026/" },
+            { q: "Quantas indicações ao Oscar teve o brasileiro O Agente Secreto?", a: ["4 indicações", "2 indicações", "6 indicações", "8 indicações"], c: 0, why: "O filme brasileiro chegou à cerimônia com quatro indicações, mas terminou a noite sem vencer nenhuma categoria.", sourceName: "Remessa Online", sourceUrl: "https://www.remessaonline.com.br/blog/vencedores-do-oscar-2026/" },
+            { q: "O álbum vencedor do Grammy de Álbum do Ano, de Bad Bunny, foi cantado principalmente em qual idioma?", a: ["Inglês", "Português", "Espanhol", "Francês"], c: 2, why: "Debí Tirar Más Fotos se tornou o primeiro álbum totalmente em espanhol a vencer o Grammy de Álbum do Ano.", sourceName: "RFM", sourceUrl: "https://rfm.pt/atualidade/22235/grammys-2026-da-vitoria-historica-de-bad-bunny-aos-regressos-e-surpresas-da-noite" },
+            { q: "Com quantos Grammys Kendrick Lamar terminou a cerimônia de 2026?", a: ["25 prêmios", "27 prêmios", "22 prêmios", "30 prêmios"], c: 1, why: "Ele venceu cinco categorias na noite, chegou a 27 Grammys e se tornou o rapper mais premiado da história da premiação.", sourceName: "RFM", sourceUrl: "https://rfm.pt/atualidade/22235/grammys-2026-da-vitoria-historica-de-bad-bunny-aos-regressos-e-surpresas-da-noite" },
+            { q: "Quem se tornou o campeão mundial mais jovem da história da Fórmula 1 em 2026?", a: ["Lando Norris", "Max Verstappen", "George Russell", "Andrea Kimi Antonelli"], c: 3, why: "Andrea Kimi Antonelli, da Mercedes, conquistou o título aos 20 anos e quebrou o recorde de campeão mais jovem da F1.", sourceName: "Fórmula 1", sourceUrl: "https://www.formula1.com/pt-BR/latest/article/6-winners-and-5-losers-from-the-2026-season.5C8YlmN4RRldKvBjSfVpjt" },
+            { q: "Qual clube brasileiro venceu a Libertadores de 2026?", a: ["Flamengo", "Palmeiras", "Botafogo", "Atlético Mineiro"], c: 1, why: "O Palmeiras bateu o Estudiantes por 1 a 0 na final em Montevidéu e levantou a taça da Libertadores.", sourceName: "Brasileirão.com.br", sourceUrl: "https://www.brasileirao.com.br/retrospectiva-futebol-2026-momentos" },
+            { q: "Quem foi o campeão brasileiro de futebol em 2026?", a: ["Palmeiras", "Cruzeiro", "Flamengo", "Corinthians"], c: 2, why: "O Flamengo confirmou o título do Brasileirão com um empate por 1 a 1 contra o Palmeiras.", sourceName: "Brasileirão.com.br", sourceUrl: "https://www.brasileirao.com.br/retrospectiva-futebol-2026-momentos" },
+            { q: "O ECA Digital, que entrou em vigor em março de 2026, protege principalmente quem?", a: ["Aposentados", "Crianças e adolescentes", "Pequenas empresas", "Atletas profissionais"], c: 1, why: "O Estatuto Digital da Criança e do Adolescente criou regras para proteger crianças e adolescentes em plataformas e serviços digitais.", sourceName: "EFN Advocacia", sourceUrl: "https://efnadvocacia.com.br/eca-digital-obrigacoes-empresas/" },
+            { q: "Com o fim da escala 6×1 em dezembro de 2026, quantos dias de descanso semanal remunerado passaram a valer?", a: ["2 dias", "1 dia", "3 dias", "Nenhum dia"], c: 0, why: "A nova regra garantiu dois dias de descanso semanal remunerado e teto de 42 horas semanais, com redução posterior para 40 horas em 2027.", sourceName: "SBT News", sourceUrl: "http://sbt.news/noticia/brasil/escala-5x2-comeca-a-valer-nesta-quarta-16-veja-perguntas-e-respostas" },
+            { q: "Qual altura definitiva alcançou a torre central da Sagrada Família em 2026?", a: ["138 metros", "161,5 metros", "172,5 metros", "188 metros"], c: 2, why: "A torre central chegou a 172,5 metros em fevereiro de 2026. A bênção ocorreu em junho, no centenário da morte de Gaudí, mas a obra ainda não estava totalmente concluída.", sourceName: "Gaudí Museum", sourceUrl: "https://gaudi.museum/pt/news/sagrada-familia-pronta-ou-nao/" },
+            { q: "Qual país adotou o euro em 1º de janeiro de 2026?", a: ["Romênia", "Polônia", "Hungria", "Bulgária"], c: 3, why: "A Bulgária adotou o euro no primeiro dia de 2026 e se tornou o 21º país da área do euro.", sourceName: "Banco Central Europeu", sourceUrl: "https://www.ecb.europa.eu/press/pr/date/2026/html/ecb.pr260101~c830245e42.pt.html" },
+            { q: "Quem venceu o Nobel de Literatura de 2026?", a: ["Anne Carson", "Navi Pillay", "Francis Fukuyama", "Karl Ove Knausgård"], c: 0, why: "O Nobel de Literatura de 2026 foi para a escritora canadense Anne Carson.", sourceName: "Nobel Prize", sourceUrl: "https://www.nobelprize.org/uploads/2026/11/Slideshow_All_NobelPrizes_2026_NobelPrizeLessons.pdf" },
+            { q: "Quem venceu o Super Bowl LX, disputado em 2026?", a: ["New England Patriots", "Kansas City Chiefs", "Philadelphia Eagles", "Seattle Seahawks"], c: 3, why: "O Seattle Seahawks venceu o New England Patriots por 29 a 13. No intervalo, Bad Bunny fez o show em espanhol.", sourceName: "Flashscore", sourceUrl: "https://www.flashscore.com.br/newsfeed/dYZl3r9E/" },
+            { q: "Quanto GTA VI faturou em vendas no varejo em seu primeiro dia, segundo a Take-Two?", a: ["US$ 800 milhões", "US$ 1 bilhão", "US$ 2,36 bilhões", "US$ 3,79 bilhões"], c: 3, why: "Segundo a Take-Two, GTA VI alcançou US$ 3,79 bilhões em vendas no varejo já no primeiro dia, superando o recorde anterior da franquia.", sourceName: "UOL Economia", sourceUrl: "https://economia.uol.com.br/noticias/redacao/2026/11/20/gta-6-fatura-us-379-bilhoes-em-um-dia-e-supera-recorde-de-gta-5.ghtm" },
+          ],
+        },
+      ];
+      function challengeIsLive(ch, now) {
+        const at = typeof now === "number" ? now : Date.now();
+        const start = ch && ch.startsAt ? Date.parse(ch.startsAt) : null;
+        const end = ch && ch.endsAt ? Date.parse(ch.endsAt) : null;
+        return (!start || at >= start) && (!end || at < end);
+      }
+      function liveChallenges(now) {
+        return ALL_CHALLENGES.filter((ch) => challengeIsLive(ch, now));
+      }
+      // Ids de desafios fora da vitrine (antigos removidos e o da Virada
+      // depois da janela), só para preservar/migrar os recordes já salvos
+      // dos jogadores (aparelho, leaderboards e espelho).
+      const LEGACY_CHALLENGE_IDS = ["bichos-8-12", "matematica-8-12", "espaco-10-14", "brasil-10-14", "conhecimentos-gerais", "historia-do-brasil", "quiz-da-virada-2026"];
+      const CHALLENGE_RECORD_TITLES = {
+        "bichos-8-12": "Desafio Bichos do Brasil",
+        "matematica-8-12": "Desafio Matemática Divertida",
+        "espaco-10-14": "Desafio Espaço e Planetas",
+        "brasil-10-14": "Desafio Geografia do Brasil",
+        "conhecimentos-gerais": "Desafio Conhecimentos Gerais",
+        "historia-do-brasil": "Desafio História do Brasil",
+        "quiz-da-virada-2026": "Quiz da Virada: 20 fatos e curiosidades de 2026",
+      };
       // 🏠 HOME nova (catálogo): modos como mundos, com capa própria
       const HOME_MODES = [
         { id: "sala", title: "Arena", promise: "Cada um no seu celular, todo mundo na mesma partida.", badge: "Multiplayer • PIN + QR",
@@ -161,7 +220,7 @@
           img: "https://images.unsplash.com/photo-1481627834876-b7833e8f5570?auto=format&fit=crop&w=1000&q=70", gradient: "from-violet-600 via-indigo-700 to-slate-950" },
         { id: "marathon", title: "Maratona", promise: "Um aparelho, todo mundo junto, tabuleiro de 20 casas.", badge: "Passa e joga",
           img: "https://images.unsplash.com/photo-1610890716171-6b1bb98ffd09?auto=format&fit=crop&w=1000&q=70", gradient: "from-emerald-600 via-teal-700 to-slate-950" },
-        { id: "challenges", title: "Desafios", promise: "Lançamentos exclusivos com ranking de recorde — novos desafios em breve.", badge: "Em breve",
+        { id: "challenges", title: "Desafios", promise: "Lançamentos exclusivos com janela definida e recorde para bater.", badge: "Vitrine",
           img: "https://images.unsplash.com/photo-1518639192441-8fce0a366e2e?auto=format&fit=crop&w=1000&q=70", gradient: "from-rose-600 via-red-800 to-slate-950" },
       ];
       // Capas dos temas: conjunto enxuto de fotos por grupo (sem baixar 69 fotos),
@@ -201,6 +260,27 @@
       // item aqui com destino interno válido (home, jornada, treino ou
       // desafios) — o feed ordena da mais recente para a mais antiga.
       const NEWS_POSTS = [
+        {
+          id: "quiz-da-virada-2026",
+          category: "Desafios",
+          date: "2026-12-31",
+          title: "Quiz da Virada: 20 fatos e curiosidades de 2026, até domingo",
+          summary: "O primeiro desafio da nova vitrine chegou para fechar o ano: 20 perguntas sobre os fatos que marcaram 2026, as mesmas para todo mundo, valendo o melhor resultado. Fica no ar até domingo, 3 de janeiro de 2027.",
+          img: "assets/hero-horizonte.svg",
+          gradient: "from-rose-600 via-red-800 to-slate-950",
+          imgAlt: "Arte Horizonte Calmo da matéria do Quiz da Virada",
+          destination: { type: "desafios", label: "Jogar o Quiz da Virada" },
+          body: [
+            { heading: "O ano inteiro em 20 perguntas", paragraphs: [
+              "O Quiz da Virada reúne 20 fatos e curiosidades reais de 2026: a Copa do Mundo com 48 seleções, o primeiro ouro de inverno do Brasil, a volta de astronautas ao redor da Lua, Oscar, Grammy, Fórmula 1, o fim da escala 6×1 e até a sonda que chegou a um dia-luz da Terra. Cada pergunta traz explicação depois da resposta.",
+              "São as mesmas 20 perguntas, na mesma ordem, para todo mundo. Dá para tentar quantas vezes quiser: o recorde guarda o seu melhor resultado, neste aparelho e, entrando com Google, também na sua conta.",
+            ] },
+            { heading: "Até domingo, 3 de janeiro", paragraphs: [
+              "O desafio fica na vitrine de Desafios até domingo, 3 de janeiro de 2027. Na segunda, ele sai da vitrine para abrir caminho para a próxima temporada — mas o recorde de quem jogou continua guardado, visível na aba Recordes do Perfil.",
+              "Enquanto o Quiz da Virada estiver no ar, a aba Desafios volta à navegação principal, entre Maratona e Perfil. Toque no botão abaixo e feche 2026 jogando.",
+            ] },
+          ],
+        },
         {
           id: "novos-desafios-a-caminho",
           category: "Desafios",
@@ -403,9 +483,10 @@
           .filter((group) => group.items.length > 0);
       }
       // Destaque do dia: mesma regra na home e na vitrine de Desafios
-      function featuredChallengeOfDay() {
-        if (!CHALLENGES.length) return null; // vitrine vazia: sem destaque do dia
-        return CHALLENGES[Math.floor(Date.now() / 86400000) % CHALLENGES.length];
+      function featuredChallengeOfDay(challenges) {
+        const list = Array.isArray(challenges) ? challenges : liveChallenges();
+        if (!list.length) return null; // vitrine vazia: sem destaque do dia
+        return list[Math.floor(Date.now() / 86400000) % list.length];
       }
       const MARATHON_COLORS = ["bg-rose-500", "bg-sky-500", "bg-emerald-500", "bg-amber-500", "bg-violet-500", "bg-orange-500", "bg-cyan-500", "bg-pink-500"];
       function shuffleCopy(arr) {
@@ -1015,6 +1096,16 @@ const playSound = (type) => {
         const [localTimeLeft, setLocalTimeLeft] = useState(15);
         const [soloBest, setSoloBest] = useState(() => loadLocalJSON("quizverso_solo_best", {}));
         const [challengeBest, setChallengeBest] = useState(() => loadLocalJSON("quizverso_challenge_best", {}));
+        // Janela dos desafios: relógio leve para a vitrine e a aba
+        // Desafios saírem sozinhas quando a janela fecha, mesmo com o
+        // jogo aberto. Recordes nunca são apagados por isso.
+        const [challengeClock, setChallengeClock] = useState(() => Date.now());
+        useEffect(() => {
+          const timer = setInterval(() => setChallengeClock(Date.now()), 30000);
+          return () => clearInterval(timer);
+        }, []);
+        const CHALLENGES = liveChallenges(challengeClock);
+        const challengesAreMainTab = CHALLENGES.length > 0;
         const [profile, setProfile] = useState(() => normalizeProfile(loadLocalJSON(PROFILE_KEY, null))); // 🌱 jornada do jogador
         const [profileNotice, setProfileNotice] = useState("");
         const [profileShare, setProfileShare] = useState(null); // { kind: "nivel", level } | { kind: "conquista", achievement }
@@ -2542,15 +2633,26 @@ async function shareResult() {
           setScreen("solo");
         }
         function startChallenge(ch) {
-          const data = normalizeQuizData(QUIZZES[ch.theme]);
+          if (!ch || !challengeIsLive(ch)) {
+            setSelectedChallenge(null); setLocal(null);
+            setErrorMsg("Este desafio já saiu da vitrine. Seu recorde continua guardado na aba Recordes do Perfil.");
+            setScreen("challenges");
+            return;
+          }
+          const ownQuestions = Array.isArray(ch.questions) && ch.questions.length > 0;
+          const data = ownQuestions
+            ? normalizeQuizData({ name: ch.title, questions: ch.questions })
+            : normalizeQuizData(QUIZZES[ch.theme]);
           if (!data) return;
           setSelectedChallenge(null);
           setErrorMsg("");
           trackEvent("comecar_partida", { modo: "desafios", tema: ch.id, perguntas: ch.count });
           startLocalQuestion({
-            kind: "challenge", challengeId: ch.id, themeKey: ch.theme,
+            kind: "challenge", challengeId: ch.id, themeKey: ownQuestions ? null : ch.theme,
             title: ch.title, seconds: ch.seconds,
-            questions: shuffleCopy(data.questions).slice(0, ch.count), index: 0,
+            // Desafio com perguntas próprias: mesmas perguntas, na mesma
+            // ordem, para todo mundo — recorde comparável na janela.
+            questions: ownQuestions ? data.questions.slice(0, ch.count) : shuffleCopy(data.questions).slice(0, ch.count), index: 0,
             points: 0, correctCount: 0, streak: 0, prevBest: challengeBest[ch.id] || 0, newRecord: false,
           });
           setScreen("challenges");
@@ -2713,10 +2815,13 @@ async function shareResult() {
           setErrorMsg(""); setIsJoining(!!joining); setScreen("lobby"); setLobbyStep("room");
           trackEvent("abrir_modo", { modo: "arena" });
         }
-        function openLocalMode(mode) {
-          // Treino (seleção de tema) e Desafios (vitrine) são telas
-          // secundárias: guardam de onde vieram para o ← Voltar.
-          if ((mode === "solo" || mode === "challenges") && screen !== mode && !local) pushSecondaryReturn();
+        function openLocalMode(mode, fromCarousel) {
+          // Treino (seleção de tema) e Desafios fora da janela são telas
+          // secundárias: guardam de onde vieram para o ← Voltar. Com
+          // desafio no ar, Desafios é aba principal: entrar pela base ou
+          // pelo deslize não empilha retorno; entrar por atalho (banner
+          // da Home, Novidades, folha de modos) guarda a origem.
+          if (!fromCarousel && (mode === "solo" || mode === "challenges") && screen !== mode && !local) pushSecondaryReturn();
           setErrorMsg(""); setLocal(null);
           trackEvent("abrir_modo", { modo: analyticsMode(mode === "challenges" ? "challenge" : mode) });
           if (mode === "marathon" && name.trim() && !marathonNames[0].trim()) {
@@ -2725,38 +2830,43 @@ async function shareResult() {
           setScreen(mode);
         }
 
-        // 🎠 Carrossel lateral das 4 abas principais (especificação de
-        // UX/UI, 30/12/2026): Início (0), Jogar (1), Maratona (2) e
-        // Perfil (3) são páginas inteiras lado a lado. Notícias e
-        // Desafios são telas secundárias com ← Voltar; Ranking virou a
-        // sub-aba Recordes do Perfil. Quando os desafios estrearem,
-        // Desafios volta como 5ª aba entre Maratona e Perfil: basta
-        // inserir a página aqui e na base, na mesma ordem.
-        // Deslizar, tocar no ícone da base, seta no computador ou
-        // tecla de seta troca de página; partida em andamento, sala e
-        // telas secundárias ficam fora do deslize.
-        const CAROUSEL_PAGE_NAMES = ["inicio", "jogar", "maratona", "perfil"];
+        // 🎠 Carrossel lateral das abas principais (especificação de
+        // UX/UI, 30/12/2026): Início, Jogar, Maratona e Perfil são
+        // páginas inteiras lado a lado. Com desafio no ar na vitrine,
+        // Desafios volta como 5ª aba entre Maratona e Perfil — e sai
+        // da navegação sozinha quando a janela fecha. Notícias é tela
+        // secundária com ← Voltar; Ranking virou a sub-aba Recordes
+        // do Perfil. Deslizar, tocar no ícone da base, seta no
+        // computador ou tecla de seta troca de página; partida em
+        // andamento, sala e telas secundárias ficam fora do deslize.
+        const CAROUSEL_PAGE_NAMES = challengesAreMainTab
+          ? ["inicio", "jogar", "maratona", "desafios", "perfil"]
+          : ["inicio", "jogar", "maratona", "perfil"];
+        const profileCarouselIndex = CAROUSEL_PAGE_NAMES.length - 1;
         function carouselIndexOf() {
           if (restoring || local) return null;
           if (screen === "lobby" && lobbyStep === "home") return 0;
           if (screen === "modes") return 1;
           if (screen === "marathon") return 2;
-          if (screen === "profile") return 3;
+          if (screen === "challenges" && challengesAreMainTab) return 3;
+          if (screen === "profile") return profileCarouselIndex;
           return null;
         }
         // Aba acesa na base também nas telas secundárias, pela aba-mãe:
-        // Notícias e Desafios nascem do Início; seleção de tema, de Jogar.
+        // Notícias nasce do Início; seleção de tema, de Jogar; vitrine
+        // vazia (sem desafio no ar) volta a nascer do Início.
         function navIndexOf() {
           const main = carouselIndexOf();
           if (main !== null) return main;
           if (restoring || local) return null;
-          if (screen === "news" || screen === "challenges") return 0;
+          if (screen === "news") return 0;
+          if (screen === "challenges") return challengesAreMainTab ? 3 : 0;
           if (screen === "solo") return 1;
           return null;
         }
         function goCarouselPage(index) {
           const current = carouselIndexOf();
-          if (index < 0 || index > 3 || index === current) return;
+          if (index < 0 || index >= CAROUSEL_PAGE_NAMES.length || index === current) return;
           if (current !== null) setSlideDir(index > current ? 1 : -1);
           setModeSheetOpen(false); setHowToOpen(false); setAccountSheetOpen(false); setXpHelpOpen(false);
           secondaryStackRef.current = [];
@@ -2764,7 +2874,8 @@ async function shareResult() {
           setLocal(null); setErrorMsg("");
           if (index === 0) { setScreen("lobby"); setLobbyStep("home"); scrollToTopNow(); return; }
           if (index === 1) { setScreen("modes"); scrollToTopNow(); return; }
-          if (index === 2) { openLocalMode("marathon"); scrollToTopNow(); return; }
+          if (index === 2) { openLocalMode("marathon", true); scrollToTopNow(); return; }
+          if (challengesAreMainTab && index === 3) { openLocalMode("challenges", true); scrollToTopNow(); return; }
           openProfile(); scrollToTopNow();
         }
         // 🚪 Voltar do navegador/celular (31/12/2026, corrigido no
@@ -2855,14 +2966,19 @@ async function shareResult() {
           // Telas secundárias: voltar retorna para onde veio (mesmo
           // caminho do ← Voltar), sem sair do jogo.
           if (screen === "news" && newsArticleId) { openNews(); return; }
-          if (screen === "news" || screen === "challenges" || screen === "solo") { goBackSecondary(); return; }
+          if (screen === "news" || screen === "solo") { goBackSecondary(); return; }
+          // Desafios: com desafio no ar é aba principal — voltar pergunta
+          // se quer sair, como nas outras abas; quem chegou por atalho
+          // (banner, Novidades, folha de modos) volta para onde veio.
+          // Vitrine vazia volta a ser tela secundária comum.
+          if (screen === "challenges" && (!challengesAreMainTab || secondaryStackRef.current.length > 0)) { goBackSecondary(); return; }
           if (screen === "lobby" && lobbyStep === "room") {
             setErrorMsg("");
             if (roomReturn === "jogar") setScreen("modes"); else setLobbyStep("home");
             scrollToTopNow();
             return;
           }
-          // Abas (Início, Jogar, Maratona, Perfil) e home: aqui o
+          // Abas (Início, Jogar, Maratona, Desafios no ar, Perfil) e home: aqui o
           // voltar sairia do jogo — pergunta antes.
           askExitGame("Você vai sair do QuizVerso. Sua jornada e seus recordes ficam salvos neste aparelho.",
             () => exitAppConfirmed());
@@ -3225,6 +3341,7 @@ async function shareResult() {
           { label: "Início", icon: (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true"><path d="M3.5 18.5c3-4.5 6-6.5 8.5-6.5s5.5 2 8.5 6.5M5 8.5l3.5-2 3 2.5 3.5-3 3.5 2" /><circle cx="8.5" cy="6.5" r="1" fill="currentColor" stroke="none" /><circle cx="15" cy="5.5" r="1" fill="currentColor" stroke="none" /><circle cx="18.5" cy="8.5" r="1" fill="currentColor" stroke="none" /></svg>) },
           { label: "Jogar", icon: (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true"><path d="M4 4l11 11M20 4L9 15M14 14l3 3M7 14l-3 3M17.5 13.5L20 16M6.5 13.5L4 16" /></svg>) },
           { label: "Maratona", icon: (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true"><path d="M5 21V4m0 1h11l-2.5 3.5L16 12H5" /></svg>) },
+          ...(challengesAreMainTab ? [{ label: "Desafios", icon: (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a1 1 0 0 0-1 1c0 2.2 1.8 4 4 4M17 6h3a1 1 0 0 1 1 1c0 2.2-1.8 4-4 4" /></svg>) }] : []),
           { label: "Perfil", icon: (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true"><circle cx="12" cy="8" r="3.6" /><path d="M5 20c1.4-3.2 4-4.8 7-4.8s5.6 1.6 7 4.8" /></svg>) },
         ];
         // Desenho inacabado na borda: colina e constelação em traço
@@ -3271,7 +3388,7 @@ async function shareResult() {
                   <button type="button" onClick={() => setXpHelpOpen(true)} aria-label="Como funciona o XP"
                     className="grid h-12 w-12 place-items-center rounded-full text-base font-extrabold text-white/75 transition hover:bg-white/10 active:scale-[.97]">?</button>
                 )}
-                <button type="button" onClick={() => goCarouselPage(3)} aria-label={`Seu nível ${headerLevel} — abrir o Perfil`}
+                <button type="button" onClick={() => goCarouselPage(profileCarouselIndex)} aria-label={`Seu nível ${headerLevel} — abrir o Perfil`}
                   className="qv-xp-badge min-h-[48px] px-3">Nv. {headerLevel}</button>
               </div>
             </div>
@@ -3299,10 +3416,25 @@ async function shareResult() {
                   Sair da conta solto (logout mora no menu da Home). */}
               {isChallengesCatalog && (
                 <div className="absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/70 via-black/35 to-transparent px-4 pb-8 pt-2 text-white sm:px-6 lg:px-8">
-                  <div className="relative mx-auto flex h-14 w-full max-w-6xl items-center">
-                    <button type="button" onClick={goBackSecondary}
-                      className="inline-flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-full px-2 text-sm font-bold text-white transition hover:bg-white/15 active:scale-[.98]">← Voltar</button>
-                    <span className="pointer-events-none absolute inset-x-24 truncate text-center text-base font-extrabold text-[#fdf3e3]">Desafios</span>
+                  <div className="relative mx-auto flex h-14 w-full max-w-6xl items-center justify-between">
+                    {challengesAreMainTab && secondaryStackRef.current.length === 0 ? (
+                      <>
+                        <button type="button" onClick={() => goCarouselPage(0)} aria-label="Voltar para o Início"
+                          className="grid h-12 w-12 shrink-0 place-items-center rounded-full transition hover:bg-white/15 active:scale-[.97]">
+                          <img src="assets/emblema-quizverso.svg" alt="" className="h-9 w-9" />
+                        </button>
+                        <span className="pointer-events-none absolute inset-x-24 truncate text-center text-base font-extrabold text-[#fdf3e3]">Desafios</span>
+                        <button type="button" onClick={() => goCarouselPage(profileCarouselIndex)} aria-label={`Seu nível ${headerLevel} — abrir o Perfil`}
+                          className="qv-xp-badge min-h-[48px] shrink-0 px-3">Nv. {headerLevel}</button>
+                      </>
+                    ) : (
+                      <>
+                        <button type="button" onClick={goBackSecondary}
+                          className="inline-flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-full px-2 text-sm font-bold text-white transition hover:bg-white/15 active:scale-[.98]">← Voltar</button>
+                        <span className="pointer-events-none absolute inset-x-24 truncate text-center text-base font-extrabold text-[#fdf3e3]">Desafios</span>
+                        <span className="w-12 shrink-0" aria-hidden="true" />
+                      </>
+                    )}
                   </div>
                 </div>
               )}
@@ -3423,6 +3555,12 @@ async function shareResult() {
     .sort((a, b) => b.best - a.best);
   const podium = records.slice(0, 3);
   const restRecords = records.slice(3);
+  // Recordes de desafios: continuam visíveis depois que o desafio sai
+  // da vitrine — sair da janela nunca apaga o melhor resultado.
+  const challengeRecords = Object.entries(challengeBest)
+    .map(([id, pts]) => ({ id, title: CHALLENGE_RECORD_TITLES[id] || ("Desafio " + id.replace(/-/g, " ")), best: pts | 0 }))
+    .filter((r) => r.best > 0)
+    .sort((a, b) => b.best - a.best);
   const cleanName = (q) => q.name.replace(/\s*\((8 a 12|10 a 14) anos\)\s*$/, "");
   const visibleAchievements = achievements.filter((a) => {
     const got = a.done || !!profile.achievements[a.id];
@@ -3559,7 +3697,26 @@ async function shareResult() {
             <span className="qv-stat"><strong>{profile.matches}</strong><span>{profile.matches === 1 ? "partida concluída" : "partidas concluídas"}</span></span>
             <span className="qv-stat"><strong>{records.length}</strong><span>{records.length === 1 ? "tema com recorde" : "temas com recorde"}</span></span>
           </div>
-          {records.length === 0 ? (
+          {challengeRecords.length > 0 && (
+            <>
+              <p className="qv-ed-eyebrow mt-8">Recordes de desafios</p>
+              <ol className="mt-4 border-b border-white/10">
+                {challengeRecords.map((r) => (
+                  <li key={r.id} className="qv-rank-row">
+                    <span className="flex min-w-0 items-center gap-3">
+                      <span className="qv-rank-pos" aria-hidden="true">🏆</span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-extrabold text-[#fdf3e3]">{r.title}</span>
+                        <span className="mt-0.5 block text-xs font-semibold text-white/55">Melhor resultado guardado, mesmo fora da vitrine</span>
+                      </span>
+                    </span>
+                    <span className="qv-num shrink-0 text-lg font-extrabold text-[#f2c078]">{r.best.toLocaleString("pt-BR")} pts</span>
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
+          {records.length === 0 && challengeRecords.length === 0 ? (
             <div className="qv-empty mt-6">
               <p className="qv-headline-sm">Nenhum recorde ainda</p>
               <p className="mx-auto mt-2 max-w-md leading-relaxed text-white/65">
@@ -3569,7 +3726,7 @@ async function shareResult() {
                 Jogar um Treino
               </button>
             </div>
-          ) : (
+          ) : records.length === 0 ? null : (
             <>
               <p className="qv-ed-eyebrow mt-8">Pódio dos seus recordes</p>
               <ol className="mt-4 border-b border-white/10">
@@ -3919,7 +4076,7 @@ async function shareResult() {
 )}
 
 {screen === "lobby" && !restoring && lobbyStep === "home" && (() => {
-  const featured = featuredChallengeOfDay();
+  const featured = featuredChallengeOfDay(CHALLENGES);
   const featuredBest = featured ? (challengeBest[featured.id] || 0) : 0;
   const entries = Object.entries(QUIZZES);
   // 🏠 Aba Início (especificação de UX/UI, 30/12/2026): tela única,
@@ -3935,7 +4092,7 @@ async function shareResult() {
     { id: "sala", num: "01", title: "Arena", promise: "Duelo ao vivo com a família, cada um no seu celular.", action: () => openRoom(false) },
     { id: "solo", num: "02", title: "Treino", promise: "Perguntas no seu ritmo, sem pressa, com recorde pessoal.", action: () => openLocalMode("solo") },
     { id: "marathon", num: "03", title: "Maratona", promise: "Um aparelho, todo mundo junto, casa a casa.", action: () => openLocalMode("marathon") },
-    { id: "challenges", num: "04", title: "Desafios", promise: "Lançamentos exclusivos e ranking de recorde.", action: () => openLocalMode("challenges") },
+    { id: "challenges", num: "04", title: "Desafios", promise: featured ? `${featured.title} — ${featured.windowLabel ? featured.windowLabel.toLowerCase() : "na vitrine agora"}.` : "Lançamentos exclusivos com janela definida e recorde para bater.", action: () => openLocalMode("challenges") },
   ];
   return (
     <div className="qv-home flex min-h-[100svh] flex-col bg-[#050814] text-white">
@@ -3948,7 +4105,7 @@ async function shareResult() {
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#050814]/90 backdrop-blur">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 py-2 sm:gap-3 sm:px-6 lg:px-8">
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
-            <button type="button" onClick={() => goCarouselPage(3)} aria-label="Abrir seu Perfil"
+            <button type="button" onClick={() => goCarouselPage(profileCarouselIndex)} aria-label="Abrir seu Perfil"
               className="grid h-12 w-12 shrink-0 place-items-center rounded-full transition hover:bg-white/10 active:scale-[.97]">
               {user && user.photoURL ? (
                 <img src={user.photoURL} alt="" className="h-9 w-9 rounded-full ring-1 ring-[rgba(242,192,120,.55)] sm:h-10 sm:w-10" />
@@ -4012,12 +4169,12 @@ async function shareResult() {
             <span className="qv-badge shrink-0 bg-red-600 text-white">{featured ? "Destaque" : "Em breve"}</span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-extrabold text-[#fdf3e3]">{featured ? featured.title.replace(/^Desafio /, "") : "Desafios"}</span>
-              <span className="block truncate text-[13px] text-white/70">{featured ? `${featured.count} perguntas • ${featured.ageLabel}${featuredBest > 0 ? ` • Recorde: ${featuredBest} pts` : ""}` : "Lançamentos exclusivos com ranking de recorde"}</span>
+              <span className="block truncate text-[13px] text-white/70">{featured ? `${featured.count} perguntas • ${featured.ageLabel}${featured.windowLabel ? ` • ${featured.windowLabel}` : ""}${featuredBest > 0 ? ` • Recorde: ${featuredBest} pts` : ""}` : "Lançamentos exclusivos com janela definida e recorde para bater"}</span>
             </span>
             <span aria-hidden="true" className="shrink-0 text-white/60">→</span>
           </button>
           <p className="qv-meta qv-num mt-3">{entries.length} temas • {entries.reduce((s, [, q]) => s + q.questions.length, 0).toLocaleString("pt-BR")} perguntas • acertar rápido vale até 1.000 pts</p>
-          <p className="qv-meta mt-2 hidden sm:block">Deslize para os lados ou use as setas: Jogar, Maratona e Perfil são as abas vizinhas.</p>
+          <p className="qv-meta mt-2 hidden sm:block">Deslize para os lados ou use as setas: Jogar, Maratona{challengesAreMainTab ? ", Desafios" : ""} e Perfil são as abas vizinhas.</p>
         </div>
       </section>
 
@@ -4475,7 +4632,7 @@ async function shareResult() {
                                 <div className="relative z-[1] flex h-full max-w-2xl flex-col justify-end px-5 pb-10 pt-20 sm:px-10 sm:pb-14 lg:px-16">
                                   <span className="inline-flex w-fit items-center rounded bg-red-600 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-widest text-white shadow-lg">Em breve</span>
                                   <h2 className="mt-4 text-4xl font-extrabold leading-[1.05] drop-shadow-lg sm:text-6xl">Novos desafios em breve</h2>
-                                  <p className="mt-3 max-w-xl text-base leading-relaxed text-white/85 drop-shadow sm:text-lg">Estamos preparando uma nova geração de desafios: lançamentos exclusivos nesta vitrine, com janela de 1 mês para pontuar no ranking de recorde — depois, o quiz entra também no modo sala.</p>
+                                  <p className="mt-3 max-w-xl text-base leading-relaxed text-white/85 drop-shadow sm:text-lg">Os desafios nascem como lançamentos exclusivos nesta vitrine, cada um com janela definida para pontuar e recorde para bater. Quando a janela fecha, o desafio sai da vitrine — e o seu recorde continua guardado.</p>
                                   <div className="mt-6 flex flex-wrap gap-3">
                                     <button type="button" onClick={() => openLocalMode("solo")} aria-label="Jogar agora no Treino"
                                       className="inline-flex items-center gap-2.5 rounded-md bg-white px-8 py-3.5 text-base font-extrabold uppercase tracking-wide text-black shadow-2xl transition hover:bg-white/85 active:scale-[.98]">
@@ -4498,13 +4655,13 @@ async function shareResult() {
                                   </div>
                                   <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
                                     <p className="text-2xl" aria-hidden="true">⏳</p>
-                                    <h4 className="mt-2 font-extrabold">Janela de 1 mês</h4>
-                                    <p className="mt-1.5 text-sm leading-relaxed text-white/70">Durante o primeiro mês, vale o ranking de recorde do desafio. Quem chega cedo, pontua cedo.</p>
+                                    <h4 className="mt-2 font-extrabold">Janela definida</h4>
+                                    <p className="mt-1.5 text-sm leading-relaxed text-white/70">Cada desafio anuncia até quando fica no ar. Dentro da janela, vale tentar de novo para melhorar o recorde.</p>
                                   </div>
                                   <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
                                     <p className="text-2xl" aria-hidden="true">📱</p>
-                                    <h4 className="mt-2 font-extrabold">Depois, no modo sala</h4>
-                                    <p className="mt-1.5 text-sm leading-relaxed text-white/70">Encerrada a janela, o quiz entra na Arena para jogar em grupo, cada um no seu celular.</p>
+                                    <h4 className="mt-2 font-extrabold">Recorde guardado</h4>
+                                    <p className="mt-1.5 text-sm leading-relaxed text-white/70">Encerrada a janela, o desafio sai da vitrine, mas o seu melhor resultado fica salvo na aba Recordes do Perfil.</p>
                                   </div>
                                 </div>
                                 <p className="mt-5 text-sm leading-relaxed text-white/55">Enquanto os novos desafios não chegam, nenhum tema saiu do jogo: os 69 temas e as 1.380 perguntas seguem jogáveis na Arena, no Treino e na Maratona. Os recordes já salvos dos desafios antigos ficam guardados na sua conta e neste aparelho.</p>
@@ -4512,13 +4669,13 @@ async function shareResult() {
                             </div>
                           );
                         }
-                        const featured = featuredChallengeOfDay();
+                        const featured = featuredChallengeOfDay(CHALLENGES);
                         const featuredBest = challengeBest[featured.id] || 0;
                         const rows = [
                           { label: "Para 8 a 12 anos", items: CHALLENGES.filter((c) => c.ageLabel === "8 a 12 anos") },
                           { label: "Para 10 a 14 anos", items: CHALLENGES.filter((c) => c.ageLabel === "10 a 14 anos") },
                           { label: "Para toda a família", items: CHALLENGES.filter((c) => c.ageLabel === "Geral") },
-                        ];
+                        ].filter((row) => row.items.length > 0);
                         const ageBadge = (ch) => ch.ageLabel === "8 a 12 anos" ? "bg-emerald-500 text-white" : ch.ageLabel === "10 a 14 anos" ? "bg-amber-400 text-black" : "bg-red-600 text-white";
                         const displayTitle = (ch) => ch.title.replace(/^Desafio /, "");
                         return (
@@ -4529,13 +4686,14 @@ async function shareResult() {
                               <div className="absolute inset-0 bg-gradient-to-r from-[#050814]/95 via-[#050814]/55 to-transparent" aria-hidden="true" />
                               <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#050814] to-transparent" aria-hidden="true" />
                               <div className="relative z-[1] flex h-full max-w-2xl flex-col justify-end px-5 pb-10 pt-20 sm:px-10 sm:pb-14 lg:px-16">
-                                <span className="inline-flex w-fit items-center rounded bg-red-600 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-widest text-white shadow-lg">Quiz em Destaque</span>
+                                <span className="inline-flex w-fit items-center rounded bg-red-600 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-widest text-white shadow-lg">{featured.badge || "Quiz em Destaque"}</span>
                                 <h2 className="mt-4 text-4xl font-extrabold leading-[1.05] drop-shadow-lg sm:text-6xl">{displayTitle(featured)}</h2>
                                 <p className="mt-3 max-w-xl text-base leading-relaxed text-white/85 drop-shadow sm:text-lg">{featured.desc}</p>
                                 <p className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm font-medium text-white/75">
                                   <span>◷ {featured.count} perguntas</span>
                                   <span>⏱ {featured.seconds}s por pergunta</span>
                                   <span className={`rounded px-2 py-0.5 text-xs font-extrabold ${ageBadge(featured)}`}>{featured.ageLabel}</span>
+                                  {featured.windowLabel && <span className="font-bold text-amber-200">⏳ {featured.windowLabel}</span>}
                                   {featuredBest > 0 && <span className="font-bold text-amber-200">🏆 Recorde: {featuredBest} pts</span>}
                                 </p>
                                 <div className="mt-6">
@@ -4566,6 +4724,7 @@ async function shareResult() {
                                             <span className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[13px] font-medium text-white/75">
                                               <span>{ch.count} perguntas</span>
                                               <span>{ch.seconds}s por pergunta</span>
+                                              {ch.windowLabel && <span className="font-bold text-amber-200">{ch.windowLabel}</span>}
                                               {best > 0 && <span className="font-bold text-amber-200">🏆 {best} pts</span>}
                                             </span>
                                           </span>
@@ -4600,6 +4759,7 @@ async function shareResult() {
                                           <span>◷ {ch.count} perguntas</span>
                                           <span>⏱ {ch.seconds}s por pergunta</span>
                                           <span>🧒 {ch.ageLabel}</span>
+                                          {ch.windowLabel && <span className="font-bold text-amber-200">⏳ {ch.windowLabel}</span>}
                                         </p>
                                         <p className="mt-3 leading-relaxed text-white/85">{ch.desc}</p>
                                         <div className="mt-4 grid grid-cols-3 gap-2 text-center">
@@ -4648,7 +4808,7 @@ async function shareResult() {
                       )}
                       {!user && <p className="mt-2 text-xs text-white/45">Recorde salvo neste aparelho. Entrando com o Google, ele acompanha você.</p>}
                       <div className="mt-6 grid gap-3 max-w-sm mx-auto">
-                        <Button onClick={() => { const ch = CHALLENGES.find((c) => c.id === local.challengeId); if (ch) { trackEvent("jogar_de_novo", { modo: "desafios" }); startChallenge(ch); } }} className="rounded-full">Tentar de novo</Button>
+                        <Button onClick={() => { const ch = ALL_CHALLENGES.find((c) => c.id === local.challengeId); if (ch && challengeIsLive(ch)) { trackEvent("jogar_de_novo", { modo: "desafios" }); startChallenge(ch); } else { setLocal(null); } }} className="rounded-full">Tentar de novo</Button>
                         <button type="button" onClick={() => setLocal(null)} className="w-full rounded-full px-5 py-3 font-semibold border border-white/25 bg-white/10 text-white hover:bg-white/20 active:scale-[.99] transition">Ver outros desafios</button>
                         <button type="button" onClick={exitLocal} className="w-full rounded-full px-5 py-3 font-semibold text-white/75 underline hover:text-white">Voltar ao início</button>
                       </div>
@@ -5013,7 +5173,7 @@ async function shareResult() {
             {navIndex !== null && (
               <>
                 {carouselIndex !== null && carouselIndex > 0 && edgeSketch("left")}
-                {carouselIndex !== null && carouselIndex < 3 && edgeSketch("right")}
+                {carouselIndex !== null && carouselIndex < carouselPages.length - 1 && edgeSketch("right")}
                 {carouselIndex !== null && carouselIndex > 0 && (
                   <button type="button" onClick={() => goCarouselPage(carouselIndex - 1)}
                     aria-label={`Página anterior: ${carouselPages[carouselIndex - 1].label}`}
@@ -5021,7 +5181,7 @@ async function shareResult() {
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6" aria-hidden="true"><path d="M14.5 5L8 12l6.5 7" /></svg>
                   </button>
                 )}
-                {carouselIndex !== null && carouselIndex < 3 && (
+                {carouselIndex !== null && carouselIndex < carouselPages.length - 1 && (
                   <button type="button" onClick={() => goCarouselPage(carouselIndex + 1)}
                     aria-label={`Próxima página: ${carouselPages[carouselIndex + 1].label}`}
                     className="qv-carousel-arrow qv-carousel-arrow-right">
