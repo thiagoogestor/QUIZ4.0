@@ -1113,6 +1113,20 @@ const playSound = (type) => {
             onConfirm,
           });
         }
+        // 🚪 Confirmação de saída do jogo (31/12/2026, pedido do Thiago):
+        // toda saída que abandona partida ou sala pergunta antes, sempre
+        // com o mesmo texto e as mesmas opções — "Sim" sai, "Continuar
+        // jogando" fica (também fecha no X, tocando fora e no Esc, sem
+        // sair). A mensagem explica a consequência de cada caso.
+        function askExitGame(message, onConfirm) {
+          askConfirm({
+            title: "Tem certeza que deseja sair do jogo?",
+            message,
+            confirmLabel: "Sim",
+            cancelLabel: "Continuar jogando",
+            onConfirm,
+          });
+        }
         useEffect(() => {
           if (!confirmDialog) return;
           const onKey = (e) => { if (e.key === "Escape") setConfirmDialog(null); };
@@ -2017,18 +2031,25 @@ useEffect(() => {
         }
 
         // 🚪 Sair da sala (espera, jogo ou pódio). Se for o anfitrião, encerra a sala para os demais.
-        // No meio da partida, pede confirmação no modal próprio; fora dela
-        // (espera, pódio, sala já encerrada), sai direto — nunca prende o jogador.
-        function leaveRoom(){
-          if (screenRef.current === "game" && !roomClosed) {
-            askConfirm({
-              title: isHostRef.current ? "Fechar a sala?" : "Abandonar o jogo?",
-              message: isHostRef.current
-                ? "Abandonar o jogo e fechar a sala? Isso encerra a partida para todo mundo e ninguém volta para a sala de espera. (Para só encerrar a partida e manter a sala aberta, use \"Desistir da partida\".)"
-                : "Abandonar o jogo agora? Você sai da sala e perde seu lugar nesta rodada. A partida continua para os outros jogadores.",
-              confirmLabel: isHostRef.current ? "Fechar a sala" : "Abandonar jogo",
-              cancelLabel: "Continuar jogando",
-              onConfirm: () => { trackEvent("abandonar_partida", { modo: "arena" }); leaveRoomDirect(); },
+        // Na sala de espera e no meio da partida, pede a confirmação de
+        // saída ("Tem certeza que deseja sair do jogo?"); no pódio (partida
+        // já encerrada) e com a sala já fechada, sai direto — nunca prende
+        // o jogador onde não há nada a perder.
+        function leaveRoom(afterConfirm){
+          const inRoom = (screenRef.current === "game" || screenRef.current === "waiting") && !roomClosed;
+          if (inRoom) {
+            const inGame = screenRef.current === "game";
+            const message = isHostRef.current
+              ? (inGame
+                ? "Você é o anfitrião: sair agora fecha a sala e encerra a partida para todo mundo, e ninguém volta para a sala de espera. (Para só encerrar a partida e manter a sala aberta, use \"Desistir da partida\".)"
+                : "Você é o anfitrião: sair agora fecha a sala para todo mundo que está esperando.")
+              : (inGame
+                ? "Você sai da sala e perde seu lugar nesta rodada. A partida continua para os outros jogadores."
+                : "Você sai da sala de espera e perde seu lugar. Para voltar, precisará do código da sala.");
+            askExitGame(message, () => {
+              if (typeof afterConfirm === "function") afterConfirm();
+              if (inGame) trackEvent("abandonar_partida", { modo: "arena" });
+              leaveRoomDirect();
             });
             return;
           }
@@ -2658,13 +2679,7 @@ async function shareResult() {
         }
         function exitLocal() {
           if (local && local.phase !== "end") {
-            askConfirm({
-              title: "Sair desta partida?",
-              message: "Sair desta partida? O progresso atual será perdido.",
-              confirmLabel: "Sair da partida",
-              cancelLabel: "Continuar jogando",
-              onConfirm: () => exitLocalConfirmed(),
-            });
+            askExitGame("O progresso atual desta partida será perdido.", () => exitLocalConfirmed());
             return;
           }
           exitLocalConfirmed();
@@ -2676,20 +2691,14 @@ async function shareResult() {
         // 🏳️ Abandonar jogo nos modos locais: confirma, descarta o progresso
         // (sem gravar recorde parcial) e volta para a seleção/vitrine/início.
         // O timer local depende de `local`, então limpar a partida desliga a contagem.
-        function abandonLocal() {
+        function abandonLocal(afterConfirm) {
           if (!local || local.phase === "end") return;
           const msg = local.kind === "challenge"
-            ? "Abandonar o desafio? O progresso será perdido e nenhum recorde parcial será gravado. Você volta para a vitrine de Desafios."
+            ? "O progresso do desafio será perdido e nenhum recorde parcial será gravado. Você volta para a vitrine de Desafios."
             : local.kind === "marathon"
-              ? "Abandonar a Maratona? A partida inteira será descartada, sem resultado. Você volta para o início."
-              : "Abandonar o jogo Solo? O progresso será perdido e nenhum recorde parcial será gravado. Você volta para a escolha de tema.";
-          askConfirm({
-            title: "Abandonar o jogo?",
-            message: msg,
-            confirmLabel: "Abandonar jogo",
-            cancelLabel: "Continuar jogando",
-            onConfirm: () => abandonLocalConfirmed(),
-          });
+              ? "A Maratona inteira será descartada, sem resultado. Você volta para o início."
+              : "O progresso do Treino será perdido e nenhum recorde parcial será gravado. Você volta para a escolha de tema.";
+          askExitGame(msg, () => { if (typeof afterConfirm === "function") afterConfirm(); abandonLocalConfirmed(); });
         }
         function abandonLocalConfirmed() {
           if (!local || local.phase === "end") return;
@@ -2758,6 +2767,91 @@ async function shareResult() {
           if (index === 2) { openLocalMode("marathon"); scrollToTopNow(); return; }
           openProfile(); scrollToTopNow();
         }
+        // 🚪 Voltar do navegador/celular (31/12/2026): durante partida,
+        // sala de espera ou reconexão, apertar voltar não sai do jogo de
+        // uma vez — mostra a confirmação de saída. Mecanismo: ao entrar
+        // num estado protegido, uma entrada-guarda é empurrada no
+        // histórico (mesma URL, link de sala e PWA intactos); o voltar
+        // cai nela, a guarda é recolocada e a pergunta aparece.
+        // "Continuar jogando" fica onde está; "Sim" consome a guarda e
+        // sai pelo mesmo caminho dos botões. Fora do estado protegido
+        // (home, abas, seleções, pódio, resultado), nenhuma guarda é
+        // criada e o voltar se comporta como sempre; se a guarda sobrou
+        // de uma partida que acabou ou de uma saída pelo botão, o
+        // voltar a atravessa de uma vez, sem prender um toque a mais.
+        const exitGuardRef = useRef({ armed: false, spent: false });
+        const exitSuppressPopRef = useRef(false);
+        const exitBackHandlerRef = useRef(null);
+        const exitProtected = !!((local && local.phase !== "end")
+          || ((screen === "waiting" || screen === "game") && !roomClosed)
+          || restoring);
+        const exitProtectedRef = useRef(false);
+        useEffect(() => { exitProtectedRef.current = exitProtected; }, [exitProtected]);
+        useEffect(() => {
+          if (!exitProtected) return;
+          const guard = exitGuardRef.current;
+          guard.spent = false;
+          if (!guard.armed) {
+            try {
+              window.history.pushState({ qvExitGuard: true }, "", window.location.href);
+              guard.armed = true;
+            } catch (e) {}
+          }
+        }, [exitProtected]);
+        function consumeExitGuard() {
+          const guard = exitGuardRef.current;
+          if (!guard.armed) return;
+          guard.armed = false; guard.spent = false;
+          exitSuppressPopRef.current = true;
+          try { window.history.back(); } catch (e) { exitSuppressPopRef.current = false; }
+        }
+        exitBackHandlerRef.current = () => {
+          if (restoring && screen === "lobby") {
+            askExitGame("Você está reconectando à sua sala. Sair agora cancela a reconexão e volta para o início.",
+              () => { consumeExitGuard(); leaveRoomDirect(); });
+            return;
+          }
+          if (local && local.phase !== "end") { abandonLocal(() => consumeExitGuard()); return; }
+          leaveRoom(() => consumeExitGuard());
+        };
+        // Ao atravessar/consumir a guarda, a entrada anterior pode ainda
+        // carregar o ?sala= da sala já encerrada: limpa sem recarregar.
+        function cleanRoomParamFromUrl() {
+          try {
+            const url = new URL(window.location.href);
+            if (url.searchParams.get("sala")) {
+              url.searchParams.delete("sala");
+              window.history.replaceState(null, "", url.toString());
+            }
+          } catch (e) {}
+        }
+        useEffect(() => {
+          const onPopState = () => {
+            if (exitSuppressPopRef.current) {
+              exitSuppressPopRef.current = false;
+              cleanRoomParamFromUrl(); // saida confirmada: sala encerrada
+              return;
+            }
+            const guard = exitGuardRef.current;
+            if (exitProtectedRef.current) {
+              try {
+                window.history.pushState({ qvExitGuard: true }, "", window.location.href);
+                guard.armed = true; guard.spent = false;
+              } catch (e) {}
+              if (exitBackHandlerRef.current) exitBackHandlerRef.current();
+              return;
+            }
+            if (guard.armed) {
+              guard.armed = false; guard.spent = false;
+              try { window.history.back(); } catch (e) {}
+              return;
+            }
+            if (screenRef.current === "lobby") cleanRoomParamFromUrl();
+          };
+          window.addEventListener("popstate", onPopState);
+          return () => window.removeEventListener("popstate", onPopState);
+        }, []);
+
         // Deslize lateral no celular, convivendo com a rolagem interna:
         // só troca de página com gesto claramente horizontal, fora de
         // campo de texto, modal e lista que rola para o lado.
