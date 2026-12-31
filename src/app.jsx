@@ -434,6 +434,15 @@
       function saveLocalJSON(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} }
 
       function roomLink(code){ return window.location.origin + window.location.pathname + "?sala=" + encodeURIComponent(code); }
+      // 🔗 Passo 5 da Bancada (31/12/2026): cada partida traz o próximo
+      // jogador. Todo convite compartilhado leva ?convite=<origem> para a
+      // entrada ser medida no GA4 de forma agregada (só a origem: sala,
+      // resultado, conquista ou nivel — nunca código de sala, nome ou
+      // qualquer dado pessoal). O convite de sala abre direto na tela de
+      // entrar, com o código já preenchido (?sala=CÓDIGO&convite=sala).
+      const INVITE_ORIGINS = ["sala", "resultado", "conquista", "nivel"];
+      function inviteLink(origin){ return window.location.origin + window.location.pathname + "?convite=" + encodeURIComponent(origin); }
+      function roomInviteLink(code){ return roomLink(code) + "&convite=sala"; }
       // 📊 Medição GA4 do funil: só comportamento agregado (modo/tema/acertos),
       // nunca nome, e-mail, código de sala ou outro dado pessoal. Se a tag
       // estiver bloqueada ou falhar, o jogo segue igual.
@@ -1144,10 +1153,17 @@ const playSound = (type) => {
           try { localStorage.setItem("quizverso_prefs", JSON.stringify({ name, team })); } catch (e) {}
         }, [name, team]);
 
-        // 🔗 Link direto ?sala=CODIGO (QR code / compartilhamento)
+        // 🔗 Link direto ?sala=CODIGO (QR code / compartilhamento) e
+        // entrada por convite (?convite=sala|resultado|conquista|nivel):
+        // quem recebe cai direto no destino — sala com código preenchido
+        // ou tela inicial pronta para jogar — e a entrada é medida no
+        // GA4 só pela origem agregada, sem código nem dado pessoal.
         useEffect(() => {
           try {
-            const code = new URLSearchParams(window.location.search).get("sala");
+            const params = new URLSearchParams(window.location.search);
+            const origin = params.get("convite");
+            if (INVITE_ORIGINS.includes(origin)) trackEvent("entrada_convite", { origem: origin });
+            const code = params.get("sala");
             if (code) { setJoinCode(code.toUpperCase()); setIsJoining(true); setLobbyStep("room"); trackEvent("abrir_modo", { modo: "arena" }); }
           } catch (e) {}
         }, []);
@@ -2129,17 +2145,44 @@ function buildShareText() {
        + `Fiquei em ${myRank}º 🏆. Bora me superar?`;
 }
 
+// Convite de sala em um toque: texto pronto com o código e link que
+// abre direto na tela de entrar, código preenchido. Compartilhamento
+// nativo quando existe; reserva: copiar o texto; última reserva:
+// WhatsApp direto. GA4 só com tipo/formato agregados.
+async function shareRoomInvite() {
+  const code = room || gameCode;
+  const url = roomInviteLink(code);
+  const text = "Vem jogar QuizVerso comigo! Entre na minha sala da Arena com o código " + code + " — é só abrir o link, escrever seu nome e jogar:";
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: "QuizVerso — convite para a sala", text, url });
+      trackEvent("compartilhar", { modo: "arena", tipo: "convite_sala", formato: "nativo" });
+      return;
+    } catch (e) {
+      if (e && e.name === "AbortError") return; // cancelou: não abre reserva por cima
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(text + "\n" + url);
+    trackEvent("compartilhar", { modo: "arena", tipo: "convite_sala", formato: "copiado" });
+    setCopied(true); setTimeout(() => setCopied(false), 1500);
+    return;
+  } catch (e) {}
+  trackEvent("compartilhar", { modo: "arena", tipo: "convite_sala", formato: "whatsapp" });
+  window.open("https://wa.me/?text=" + encodeURIComponent(text + " " + url), "_blank");
+}
+
 // Aciona o compartilhamento com fallback
 async function shareResult() {
   const text = buildShareText();
-  const url = window.location.origin + window.location.pathname; // link do seu site
+  const url = inviteLink("resultado"); // convite: quem recebe abre o jogo e a entrada é medida pela origem
   const shareData = { title: "QuizVerso", text, url };
 
   // 1) Web Share API (mobile/desktop modernos)
   if (navigator.share) {
     try {
       await navigator.share(shareData);
-      trackEvent("compartilhar", { modo: "arena" });
+      trackEvent("compartilhar", { modo: "arena", tipo: "resultado", formato: "nativo" });
       return;
     } catch (e) {
       // usuário cancelou ou não deu; cai pro fallback
@@ -2149,7 +2192,7 @@ async function shareResult() {
   // 2) Clipboard (desktop)
   try {
     await navigator.clipboard.writeText(`${text}\n${url}`);
-    trackEvent("compartilhar", { modo: "arena" });
+    trackEvent("compartilhar", { modo: "arena", tipo: "resultado", formato: "copiado" });
     setErrorMsg("Mensagem copiada! Cole no WhatsApp/Instagram e desafie seus amigos 😉");
     return;
   } catch (e) {
@@ -2158,7 +2201,7 @@ async function shareResult() {
 
   // 3) WhatsApp direto (super-fallback)
   const wa = `https://wa.me/?text=${encodeURIComponent(text + " " + url)}`;
-  trackEvent("compartilhar", { modo: "arena" });
+  trackEvent("compartilhar", { modo: "arena", tipo: "resultado", formato: "whatsapp" });
   window.open(wa, "_blank");
 }
         
@@ -2209,7 +2252,6 @@ async function shareResult() {
         // folha de compartilhamento do aparelho ou pela imagem salva — o
         // site não posta direto no Instagram. GA4 só com o tipo (e o id da
         // conquista), sem dado pessoal.
-        const GAME_URL = "https://thiagoogestor.github.io/QUIZ4.0/";
         function wrapCanvasText(ctx, text, maxWidth) {
           const words = String(text || "").split(/\s+/).filter(Boolean);
           const lines = [];
@@ -2272,13 +2314,14 @@ async function shareResult() {
           return await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
         }
         async function shareJourneyCard({ emoji, kicker, title, subtitle, text, params, filename }) {
+          const inviteUrl = inviteLink(params.tipo === "nivel" ? "nivel" : "conquista");
           let blob = null;
           try { blob = await makeShareCardImage({ emoji, kicker, title, subtitle }); } catch (e) {}
           if (blob && navigator.share && navigator.canShare) {
             const file = new File([blob], filename, { type: "image/png" });
             if (navigator.canShare({ files: [file] })) {
               try {
-                await navigator.share({ title: "QuizVerso", text, url: GAME_URL, files: [file] });
+                await navigator.share({ title: "QuizVerso", text, url: inviteUrl, files: [file] });
                 trackEvent("compartilhar", { ...params, formato: "imagem" });
                 return;
               } catch (e) {
@@ -2288,7 +2331,7 @@ async function shareResult() {
           }
           if (!blob && navigator.share) {
             try {
-              await navigator.share({ title: "QuizVerso", text, url: GAME_URL });
+              await navigator.share({ title: "QuizVerso", text, url: inviteUrl });
               trackEvent("compartilhar", { ...params, formato: "texto" });
               return;
             } catch (e) {
@@ -2297,7 +2340,7 @@ async function shareResult() {
           }
           // Reserva: baixa a imagem (se gerou) e copia o texto com o link.
           let copied = false;
-          try { await navigator.clipboard.writeText(text + "\n" + GAME_URL); copied = true; } catch (e) {}
+          try { await navigator.clipboard.writeText(text + "\n" + inviteUrl); copied = true; } catch (e) {}
           if (blob) {
             const a = document.createElement("a");
             a.href = URL.createObjectURL(blob);
@@ -2316,7 +2359,7 @@ async function shareResult() {
             return;
           }
           trackEvent("compartilhar", { ...params, formato: "texto" });
-          window.open("https://wa.me/?text=" + encodeURIComponent(text + " " + GAME_URL), "_blank");
+          window.open("https://wa.me/?text=" + encodeURIComponent(text + " " + inviteUrl), "_blank");
         }
         function shareAchievement(a) {
           shareJourneyCard({
@@ -4491,7 +4534,9 @@ async function shareResult() {
                       <span className="block text-5xl font-extrabold tracking-[0.25em] font-mono text-[#fdf3e3]">{room || gameCode}</span>
                       {copied && (<span className="absolute -top-3 right-3 bg-emerald-500 text-white text-xs px-2 py-1 rounded-full shadow">Copiado!</span>)}
                     </button>
-                    <button onClick={async () => { try { await navigator.clipboard.writeText(roomLink(room || gameCode)); trackEvent("compartilhar", { modo: "arena" }); setCopied(true); setTimeout(()=>setCopied(false),1500);} catch(e){} }} className="qv-btn qv-btn-tertiary qv-btn-sm">Copiar link de entrada</button>
+                    <button type="button" onClick={shareRoomInvite} className="qv-btn qv-btn-primary">Convidar para a sala</button>
+                    <p className="text-center text-sm text-white/60">Manda o convite no WhatsApp: quem recebe abre o link e já cai nesta sala, com o código preenchido.</p>
+                    <button onClick={async () => { try { await navigator.clipboard.writeText(roomInviteLink(room || gameCode)); trackEvent("compartilhar", { modo: "arena", tipo: "convite_sala", formato: "copiado" }); setCopied(true); setTimeout(()=>setCopied(false),1500);} catch(e){} }} className="qv-btn qv-btn-tertiary qv-btn-sm">Copiar link de entrada</button>
                   </div>
 
                   <p className="qv-ed-eyebrow mt-8">Quem já entrou</p>
