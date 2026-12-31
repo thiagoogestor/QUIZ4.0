@@ -19,7 +19,7 @@
 //   apagados. Quem está no meio de uma partida não é recarregado à
 //   força: a versão nova vale na próxima abertura do jogo.
 
-const VERSION = "1b06d72c02";
+const VERSION = "5ca37668cd";
 const CACHE = "quizverso-" + VERSION;
 const CORE = [
   "./",

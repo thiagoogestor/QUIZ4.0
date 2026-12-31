@@ -4745,11 +4745,14 @@ async function shareResult() {
                                     <div className="relative max-h-[92svh] w-full max-w-lg overflow-y-auto rounded-2xl bg-[#0b1020] text-white shadow-2xl ring-1 ring-white/15"
                                       onClick={(e) => e.stopPropagation()}>
                                       <div className={`relative h-48 overflow-hidden bg-gradient-to-br ${ch.gradient} sm:h-56`}>
-                                        <img src={ch.img} alt="" className="absolute inset-0 h-full w-full object-cover" />
-                                        <div className="absolute inset-0 bg-gradient-to-t from-[#0b1020] via-black/25 to-transparent" aria-hidden="true" />
+                                        <img src={ch.img} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />
+                                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b1020] via-black/25 to-transparent" aria-hidden="true" />
+                                        {/* A faixa do título é absoluta e vem depois no DOM:
+                                            sem pointer-events-none ela cobre o X (mesmo
+                                            transparente à direita) e o toque não fecha. */}
                                         <button type="button" onClick={() => setSelectedChallenge(null)} aria-label="Fechar informações do desafio"
-                                          className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full bg-black/60 text-lg font-extrabold text-white ring-1 ring-white/25 transition hover:bg-black/85 active:scale-[.97]">✕</button>
-                                        <div className="absolute inset-x-0 bottom-0 p-5">
+                                          className="absolute right-3 top-3 z-10 grid h-12 w-12 place-items-center rounded-full bg-black/60 text-lg font-extrabold text-white ring-1 ring-white/25 transition hover:bg-black/85 active:scale-[.97]">✕</button>
+                                        <div className="pointer-events-none absolute inset-x-0 bottom-0 p-5">
                                           <span className={`inline-block rounded px-2 py-0.5 text-[11px] font-extrabold ${ageBadge(ch)}`}>{ch.ageLabel}</span>
                                           <h3 className="mt-2 text-3xl font-extrabold leading-tight drop-shadow">{displayTitle(ch)}</h3>
                                         </div>
@@ -5219,7 +5222,7 @@ async function shareResult() {
                       <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#0b1020]" />
                     </div>
                     <button type="button" onClick={() => setLevelUpPopup(null)} aria-label="Fechar parabéns de nível"
-                      className="qv-close absolute right-3 top-3 backdrop-blur">✕</button>
+                      className="qv-close absolute right-3 top-3 z-10 backdrop-blur">✕</button>
                     <div className="px-6 pb-6 pt-1 text-center">
                       <p className="qv-ed-eyebrow justify-center">Novo nível alcançado</p>
                       <h3 id="levelup-title" className="qv-headline mt-3">Parabéns!<br />Nível {levelUpPopup.level}</h3>
@@ -5285,7 +5288,7 @@ async function shareResult() {
                 <div className="qv-modal relative w-full max-w-md p-6 shadow-2xl"
                   onClick={(e) => e.stopPropagation()}>
                   <button type="button" onClick={() => setConfirmDialog(null)} aria-label="Fechar confirmação"
-                    className="qv-close absolute right-3 top-3">✕</button>
+                    className="qv-close absolute right-3 top-3 z-10">✕</button>
                   <h3 className="qv-headline-sm pr-12">{confirmDialog.title}</h3>
                   <p className="mt-3 leading-relaxed text-white/85">{confirmDialog.message}</p>
                   <div className="mt-6 grid gap-2">
