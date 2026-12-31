@@ -27,16 +27,14 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="QuizVerso" />
-    <!-- Estilos: Tailwind gerado no build (sem compilar no celular) +
-         identidade própria do QuizVerso. O ?v= é o selo de versão do
-         build, para o navegador não misturar arquivo velho com novo. -->
-    <link rel="stylesheet" href="assets/tailwind.css?v=5b2eadd185" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://images.unsplash.com">
     <link rel="preconnect" href="https://www.gstatic.com">
     <link rel="preconnect" href="https://unpkg.com">
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com">
     <!-- Google Analytics 4: medição agregada de visitas e funil de uso.
-         Carrega assíncrono e nunca trava o jogo se for bloqueado. -->
+         Carrega assíncrono, fora da conta da tela de carregamento, e
+         nunca trava o jogo se for bloqueado. -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-W9FFZPQHWN"></script>
     <script>
       window.dataLayer = window.dataLayer || [];
@@ -47,25 +45,170 @@
         allow_ad_personalization_signals: false
       });
     </script>
-    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="assets/app.css?v=5b2eadd185" />
-
-    <!-- React UMD (o JSX já vem compilado em assets/app.js) -->
-    <script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
-    <script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-
-    <!-- Firebase compat (sem bundler) -->
-    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <!-- Tela de carregamento de Ano Novo (31/12/2026), conceito
+         aprovado pelo Thiago: os cachorros do Horizonte Calmo na
+         colina, fogos discretos ao longe, nome QuizVerso com
+         "Feliz Ano Novo" e barra com porcentagem. O estilo é inline
+         e a marcação é a primeira coisa do body, para a tela pintar
+         antes de qualquer arquivo do jogo baixar — no navegador e
+         no PWA instalado. A barra não gira: ela enche conforme os
+         arquivos reais chegam (ver o carregador no fim do body). -->
+    <style>
+      html, body { margin: 0; background: #050814; }
+      #qv-loading {
+        position: fixed; inset: 0; z-index: 9999; overflow: hidden;
+        background:
+          radial-gradient(ellipse 90% 55% at 50% 108%, rgba(124,58,237,.28), rgba(34,211,238,.10) 45%, transparent 72%),
+          linear-gradient(180deg, #050814 0%, #0a1030 55%, #050814 100%);
+        color: #fdf3e3;
+        font-family: Georgia, "Times New Roman", serif;
+        transition: opacity .35s ease;
+      }
+      #qv-loading.qv-done { opacity: 0; pointer-events: none; }
+      #qv-loading .qv-art {
+        position: absolute; inset: 0; width: 100%; height: 100%;
+        object-fit: cover; object-position: center 72%;
+        opacity: 0; transition: opacity .6s ease;
+      }
+      #qv-loading .qv-art.qv-on { opacity: .92; }
+      #qv-loading .qv-shade {
+        position: absolute; inset: 0;
+        background: linear-gradient(180deg, rgba(5,8,20,.72) 0%, rgba(5,8,20,.12) 34%, rgba(5,8,20,.05) 58%, rgba(5,8,20,.88) 100%);
+      }
+      #qv-loading .qv-sky { position: absolute; inset: 0; width: 100%; height: 100%; }
+      #qv-loading .qv-firework { opacity: 0; animation: qv-burst 1.1s ease-out forwards; transform-origin: center; transform-box: fill-box; }
+      #qv-loading .qv-firework.qv-f2 { animation-delay: .35s; }
+      #qv-loading .qv-firework.qv-f3 { animation-delay: .7s; }
+      @keyframes qv-burst {
+        0% { opacity: 0; transform: scale(.55); }
+        55% { opacity: .95; }
+        100% { opacity: .8; transform: scale(1); }
+      }
+      #qv-loading .qv-center {
+        position: absolute; inset: 0; display: flex; flex-direction: column;
+        align-items: center; justify-content: flex-start;
+        padding: max(15vh, env(safe-area-inset-top)) 24px 0; text-align: center;
+      }
+      #qv-loading .qv-name {
+        margin: 0; font-size: clamp(44px, 13vw, 84px); font-weight: 500;
+        letter-spacing: .01em; line-height: 1.05; color: #fdf3e3;
+        text-shadow: 0 4px 32px rgba(5,8,20,.75);
+      }
+      #qv-loading .qv-rule {
+        display: flex; align-items: center; gap: 12px; margin-top: 18px;
+        color: #e8b45a; font-size: 13px;
+      }
+      #qv-loading .qv-rule::before, #qv-loading .qv-rule::after {
+        content: ""; width: 64px; height: 1px;
+        background: linear-gradient(90deg, transparent, rgba(232,180,90,.75));
+      }
+      #qv-loading .qv-rule::after {
+        background: linear-gradient(90deg, rgba(232,180,90,.75), transparent);
+      }
+      #qv-loading .qv-newyear {
+        margin: 14px 0 0; font-size: clamp(13px, 3.6vw, 17px);
+        letter-spacing: .42em; text-indent: .42em; text-transform: uppercase;
+        color: #f3d9a4; text-shadow: 0 2px 18px rgba(5,8,20,.8);
+      }
+      #qv-loading .qv-bottom {
+        position: absolute; left: 0; right: 0; bottom: 0;
+        padding: 0 28px calc(34px + env(safe-area-inset-bottom));
+        max-width: 560px; margin: 0 auto; width: 100%; box-sizing: border-box;
+      }
+      #qv-loading .qv-row {
+        display: flex; align-items: baseline; justify-content: space-between;
+        gap: 16px; margin-bottom: 10px;
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      #qv-loading .qv-stage { font-size: 14px; color: rgba(253,243,227,.88); }
+      #qv-loading .qv-pct {
+        font-size: 22px; font-weight: 600; color: #fdf3e3;
+        font-variant-numeric: tabular-nums;
+      }
+      #qv-loading .qv-track {
+        height: 4px; border-radius: 999px; overflow: hidden;
+        background: rgba(253,243,227,.18);
+      }
+      #qv-loading .qv-fill {
+        height: 100%; width: 0%; border-radius: 999px;
+        background: linear-gradient(90deg, #b97e2c, #e8b45a, #f6d488);
+        transition: width .18s linear;
+      }
+      #qv-loading .qv-error { color: #f3b8a4; }
+      @media (prefers-reduced-motion: reduce) {
+        #qv-loading, #qv-loading .qv-art, #qv-loading .qv-fill { transition: none; }
+        #qv-loading .qv-firework { animation: none; opacity: .8; }
+      }
+    </style>
   </head>
   <body class="min-h-screen bg-[#050814]">
+    <!-- Tela de carregamento: sai sozinha quando o jogo está pronto,
+         sem botão e sem tempo mínimo de exibição. -->
+    <div id="qv-loading" role="progressbar" aria-label="Carregando o QuizVerso"
+         aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <img class="qv-art" id="qv-loading-art" alt="" aria-hidden="true" />
+      <div class="qv-shade" aria-hidden="true"></div>
+      <svg class="qv-sky" viewBox="0 0 400 800" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+        <polyline points="24,120 76,84 128,104 184,64 238,92 292,58 356,88" fill="none" stroke="rgba(165,243,252,.30)" stroke-width="1" />
+        <polyline points="44,196 104,164 164,182 226,146 286,172 344,140" fill="none" stroke="rgba(196,181,253,.20)" stroke-width="1" />
+        <g fill="rgba(255,255,255,.8)">
+          <circle cx="24" cy="120" r="1.8" /><circle cx="76" cy="84" r="1.5" />
+          <circle cx="128" cy="104" r="1.8" /><circle cx="184" cy="64" r="1.5" />
+          <circle cx="238" cy="92" r="1.8" /><circle cx="292" cy="58" r="1.5" />
+          <circle cx="356" cy="88" r="1.8" /><circle cx="44" cy="196" r="1.4" />
+          <circle cx="164" cy="182" r="1.4" /><circle cx="286" cy="172" r="1.4" />
+        </g>
+        <!-- Fogos discretos e distantes: estouram uma vez e ficam,
+             sem movimento contínuo. -->
+        <g class="qv-firework" stroke="#e8b45a" stroke-width="1.6" stroke-linecap="round">
+          <g transform="translate(322,168)">
+            <line x1="0" y1="-26" x2="0" y2="-13" /><line x1="18" y1="-18" x2="9" y2="-9" />
+            <line x1="26" y1="0" x2="13" y2="0" /><line x1="18" y1="18" x2="9" y2="9" />
+            <line x1="0" y1="26" x2="0" y2="13" /><line x1="-18" y1="18" x2="-9" y2="9" />
+            <line x1="-26" y1="0" x2="-13" y2="0" /><line x1="-18" y1="-18" x2="-9" y2="-9" />
+            <circle cx="0" cy="0" r="2.4" fill="#f6d488" stroke="none" />
+          </g>
+        </g>
+        <g class="qv-firework qv-f2" stroke="#a5f3fc" stroke-width="1.3" stroke-linecap="round">
+          <g transform="translate(64,268) scale(.72)">
+            <line x1="0" y1="-26" x2="0" y2="-13" /><line x1="18" y1="-18" x2="9" y2="-9" />
+            <line x1="26" y1="0" x2="13" y2="0" /><line x1="18" y1="18" x2="9" y2="9" />
+            <line x1="0" y1="26" x2="0" y2="13" /><line x1="-18" y1="18" x2="-9" y2="9" />
+            <line x1="-26" y1="0" x2="-13" y2="0" /><line x1="-18" y1="-18" x2="-9" y2="-9" />
+            <circle cx="0" cy="0" r="2.4" fill="#e0fbff" stroke="none" />
+          </g>
+        </g>
+        <g class="qv-firework qv-f3" stroke="#f3d9a4" stroke-width="1.2" stroke-linecap="round">
+          <g transform="translate(348,330) scale(.55)">
+            <line x1="0" y1="-26" x2="0" y2="-13" /><line x1="18" y1="-18" x2="9" y2="-9" />
+            <line x1="26" y1="0" x2="13" y2="0" /><line x1="18" y1="18" x2="9" y2="9" />
+            <line x1="0" y1="26" x2="0" y2="13" /><line x1="-18" y1="18" x2="-9" y2="9" />
+            <line x1="-26" y1="0" x2="-13" y2="0" /><line x1="-18" y1="-18" x2="-9" y2="-9" />
+            <circle cx="0" cy="0" r="2.4" fill="#fdf3e3" stroke="none" />
+          </g>
+        </g>
+      </svg>
+      <div class="qv-center">
+        <h1 class="qv-name">QuizVerso</h1>
+        <div class="qv-rule" aria-hidden="true">✦</div>
+        <p class="qv-newyear">Feliz Ano Novo</p>
+      </div>
+      <div class="qv-bottom">
+        <div class="qv-row">
+          <span class="qv-stage" id="qv-loading-stage">Carregando o jogo…</span>
+          <span class="qv-pct" id="qv-loading-pct" aria-hidden="true">0%</span>
+        </div>
+        <div class="qv-track" aria-hidden="true">
+          <div class="qv-fill" id="qv-loading-fill"></div>
+        </div>
+      </div>
+    </div>
     <div id="root"></div>
     <noscript>
       <p style="color:#fdf3e3;font-family:sans-serif;text-align:center;padding:2rem 1rem">
         O QuizVerso precisa de JavaScript ligado para jogar. Ative o JavaScript do navegador e recarregue a página.
       </p>
+      <style>#qv-loading { display: none; }</style>
     </noscript>
     <script>
       // PWA: guarda o convite de instalação do navegador (Android/
@@ -96,8 +239,288 @@
         });
       }
     </script>
-    <!-- Dados (temas/perguntas) antes do app: o app lê a const QUIZZES. -->
-    <script src="assets/data-quizzes.js?v=5b2eadd185"></script>
-    <script src="assets/app.js?v=5b2eadd185"></script>
+    <script>
+      // ============================================================
+      // Carregador com progresso real (31/12/2026)
+      //
+      // Antes, os arquivos do jogo eram tags comuns no head/body e
+      // a abertura podia mostrar tela vazia até tudo chegar. Agora
+      // o carregador baixa os mesmos arquivos contando os bytes que
+      // realmente chegam, executa os scripts na mesma ordem de
+      // antes e só então tira a tela de carregamento.
+      //
+      // Como a porcentagem é calculada (nada de número inventado):
+      // - 92% são os bytes dos 12 arquivos abaixo, cada um pesando
+      //   o seu tamanho real (medido; os arquivos do próprio jogo
+      //   são carimbados pelo build a cada leva). O download é
+      //   lido em pedaços e a barra anda com o que já chegou,
+      //   sem passar do peso de cada arquivo.
+      // - 4% são a execução dos scripts na ordem + o primeiro
+      //   quadro do jogo desenhado na tela.
+      // - 4% são a conexão com o Firebase (.info/connected), com
+      //   teto de 2,5 s: sem rede, o jogo abre mesmo assim (os
+      //   modos locais e o convidado funcionam) em vez de prender
+      //   a pessoa na tela de carregamento.
+      // Sem tempo mínimo: se tudo estiver em cache, a barra pula
+      // para 100% e a tela sai na hora.
+      //
+      // Se um download falhar, o arquivo é tentado do jeito antigo
+      // (tag script/link) e o peso dele só entra quando ele chega.
+      // Fonte e arte do horizonte são enfeite: se falharem, o jogo
+      // abre sem elas. Arquivo essencial que não chega vira aviso
+      // na própria tela, com a porcentagem parada onde parou.
+      // ============================================================
+      (function () {
+        var splash = document.getElementById("qv-loading");
+        var fill = document.getElementById("qv-loading-fill");
+        var pct = document.getElementById("qv-loading-pct");
+        var stage = document.getElementById("qv-loading-stage");
+        var art = document.getElementById("qv-loading-art");
+
+        // Ordem de execução = ordem antiga das tags. O download é
+        // em paralelo; a execução espera a vez de cada script.
+        // bytes: tamanho real do arquivo (CDN medidos em
+        // 31/12/2026; arquivos do jogo carimbados pelo build).
+        var RESOURCES = [
+          { kind: "css",    url: "assets/tailwind.css?v=ab941d6047", bytes: /*qv-bytes:tailwind*/38932 },
+          { kind: "css",    url: "https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800&display=swap", bytes: 4583, optional: true },
+          { kind: "css",    url: "assets/app.css?v=ab941d6047", bytes: /*qv-bytes:app-css*/28895 },
+          { kind: "script", url: "https://unpkg.com/react@18.3.1/umd/react.production.min.js", bytes: 10751 },
+          { kind: "script", url: "https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js", bytes: 131835 },
+          { kind: "script", url: "https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js", bytes: 20387 },
+          { kind: "script", url: "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js", bytes: 31444 },
+          { kind: "script", url: "https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js", bytes: 166145 },
+          { kind: "script", url: "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js", bytes: 139582 },
+          { kind: "art",    url: "assets/hero-horizonte.svg", bytes: 48012, optional: true },
+          { kind: "script", url: "assets/data-quizzes.js?v=ab941d6047", bytes: /*qv-bytes:data*/330555 },
+          { kind: "script", url: "assets/app.js?v=ab941d6047", bytes: /*qv-bytes:app*/204714 }
+        ];
+        var TOTAL_BYTES = RESOURCES.reduce(function (sum, r) { return sum + r.bytes; }, 0);
+        var received = RESOURCES.map(function () { return 0; });
+        var shown = 0; // a barra nunca anda para trás
+
+        function render(percent) {
+          var value = Math.max(shown, Math.min(100, percent));
+          shown = value;
+          var label = value >= 100 ? 100 : Math.floor(value);
+          fill.style.width = value + "%";
+          pct.textContent = label + "%";
+          splash.setAttribute("aria-valuenow", String(label));
+        }
+        function renderBytes() {
+          var got = received.reduce(function (sum, n) { return sum + n; }, 0);
+          render((got / TOTAL_BYTES) * 92);
+        }
+        function credit(index) {
+          received[index] = RESOURCES[index].bytes;
+          renderBytes();
+        }
+
+        // Baixa contando os bytes que chegam. Resolve com o texto
+        // (css/script) ou o blob (arte); rejeita se não der.
+        function download(resource, index) {
+          if (!window.fetch) return Promise.reject(new Error("sem fetch"));
+          return fetch(resource.url, { cache: "default" }).then(function (response) {
+            if (!response.ok) throw new Error("HTTP " + response.status);
+            if (!response.body || !response.body.getReader) {
+              return response.arrayBuffer().then(function (buffer) {
+                credit(index);
+                return buffer;
+              });
+            }
+            var reader = response.body.getReader();
+            var chunks = [];
+            var total = 0;
+            function step() {
+              return reader.read().then(function (part) {
+                if (part.done) {
+                  credit(index);
+                  var buffer = new Uint8Array(total);
+                  var offset = 0;
+                  chunks.forEach(function (chunk) {
+                    buffer.set(chunk, offset);
+                    offset += chunk.byteLength;
+                  });
+                  return buffer.buffer;
+                }
+                chunks.push(part.value);
+                total += part.value.byteLength;
+                received[index] = Math.min(total, resource.bytes);
+                renderBytes();
+                return step();
+              });
+            }
+            return step();
+          });
+        }
+
+        // Jeito antigo (tag), só se o download contado falhar.
+        // O peso do arquivo entra quando ele realmente chega.
+        function loadByTag(resource, index) {
+          return new Promise(function (resolve, reject) {
+            var el;
+            if (resource.kind === "css") {
+              el = document.createElement("link");
+              el.rel = "stylesheet";
+              el.href = resource.url;
+            } else if (resource.kind === "art") {
+              el = new Image();
+              el.src = resource.url;
+            } else {
+              el = document.createElement("script");
+              el.src = resource.url;
+            }
+            el.onload = function () { credit(index); resolve({ byTag: true }); };
+            el.onerror = function () { reject(new Error("não carregou: " + resource.url)); };
+            if (resource.kind === "css" && cssSlots[index]) {
+              // entra no lugar reservado, para não trocar a ordem dos estilos
+              cssSlots[index].parentNode.insertBefore(el, cssSlots[index]);
+            } else if (resource.kind !== "art") {
+              document.head.appendChild(el);
+            }
+          });
+        }
+
+        // Lugares reservados no head para os estilos entrarem na
+        // ordem certa, cheguem eles na ordem que chegarem.
+        var cssSlots = {};
+        RESOURCES.forEach(function (resource, index) {
+          if (resource.kind !== "css") return;
+          var slot = document.createElement("style");
+          slot.setAttribute("data-qv-css", String(index));
+          document.head.appendChild(slot);
+          cssSlots[index] = slot;
+        });
+
+        var downloads = RESOURCES.map(function (resource, index) {
+          var promise = download(resource, index).then(function (buffer) {
+            return { buffer: buffer };
+          });
+          if (resource.kind === "script") {
+            // Script que falhar no download só tenta pela tag na
+            // vez dele na fila de execução, para nunca rodar fora
+            // de ordem (ReactDOM antes do React, por exemplo).
+            promise.catch(function () {});
+            return promise;
+          }
+          return promise.catch(function () {
+            return loadByTag(resource, index).catch(function (error) {
+              if (resource.optional) { credit(index); return { missing: true }; }
+              throw error;
+            });
+          });
+        });
+
+        function applyCss(index, result) {
+          if (result.byTag || result.missing) return;
+          cssSlots[index].textContent = new TextDecoder("utf-8").decode(result.buffer);
+        }
+        function applyArt(result) {
+          if (result.missing) return;
+          if (result.byTag) {
+            art.src = "assets/hero-horizonte.svg";
+          } else {
+            art.src = URL.createObjectURL(new Blob([result.buffer], { type: "image/svg+xml" }));
+          }
+          art.onload = function () { art.classList.add("qv-on"); };
+          if (art.complete && art.naturalWidth) art.classList.add("qv-on");
+        }
+        function runScript(resource, result) {
+          if (result.byTag) return; // a tag já executou, na vez dela
+          var el = document.createElement("script");
+          el.textContent =
+            new TextDecoder("utf-8").decode(result.buffer) +
+            "\n//# sourceURL=" + resource.url;
+          document.body.appendChild(el);
+        }
+
+        // Execução na ordem antiga das tags: estilos e arte entram
+        // quando chegam; script só roda depois do anterior.
+        var chain = Promise.resolve();
+        RESOURCES.forEach(function (resource, index) {
+          if (resource.kind === "css") {
+            downloads[index].then(function (result) { applyCss(index, result); });
+          } else if (resource.kind === "art") {
+            downloads[index].then(applyArt);
+          } else {
+            chain = chain.then(function () {
+              return downloads[index]
+                .catch(function () { return loadByTag(resource, index); })
+                .then(function (result) { runScript(resource, result); });
+            });
+          }
+        });
+
+        function firstFrame() {
+          return new Promise(function (resolve) {
+            var tries = 0;
+            function check() {
+              var root = document.getElementById("root");
+              if ((root && root.childNodes.length) || tries > 60) {
+                requestAnimationFrame(function () {
+                  requestAnimationFrame(resolve);
+                });
+                return;
+              }
+              tries += 1;
+              requestAnimationFrame(check);
+            }
+            check();
+          });
+        }
+        function connection() {
+          return new Promise(function (resolve) {
+            var done = false;
+            function finish() {
+              if (done) return;
+              done = true;
+              resolve();
+            }
+            setTimeout(finish, 2500); // teto: sem rede, abre mesmo assim
+            try {
+              var ref = window.firebase.database().ref(".info/connected");
+              var onValue = function (snap) {
+                if (snap.val() === true) {
+                  ref.off("value", onValue);
+                  finish();
+                }
+              };
+              ref.on("value", onValue);
+            } catch (e) {
+              finish();
+            }
+          });
+        }
+
+        chain
+          .then(function () {
+            stage.textContent = "Preparando o jogo…";
+            return firstFrame();
+          })
+          .then(function () {
+            var root = document.getElementById("root");
+            if (!root || !root.childNodes.length) {
+              throw new Error("o jogo não desenhou a primeira tela");
+            }
+            render(96);
+            stage.textContent = "Conectando…";
+            return connection();
+          })
+          .then(function () {
+            render(100);
+            stage.textContent = "Pronto!";
+            splash.classList.add("qv-done");
+            setTimeout(function () {
+              if (splash.parentNode) splash.parentNode.removeChild(splash);
+              if (art.src.indexOf("blob:") === 0) URL.revokeObjectURL(art.src);
+            }, 400);
+          })
+          .catch(function () {
+            stage.textContent =
+              "Não foi possível carregar o jogo. Confira a conexão e recarregue a página.";
+            stage.classList.add("qv-error");
+          });
+      })();
+    </script>
   </body>
 </html>

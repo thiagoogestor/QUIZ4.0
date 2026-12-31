@@ -5,8 +5,13 @@
 //      gerando assets/app.js.
 //   2. Gera assets/tailwind.css só com as classes usadas.
 //   3. Carimba o selo de versão (?v=...) no index.html a partir do
-//      conteúdo dos arquivos, para o navegador não misturar versão
-//      velha com nova depois de publicar.
+//      conteúdo dos arquivos (o próprio index.html entra na conta,
+//      normalizado, para leva que só mexe nele também trocar o
+//      selo e o cache do PWA), para o navegador não misturar
+//      versão velha com nova depois de publicar. Também carimba
+//      os tamanhos reais dos arquivos do jogo no carregador da
+//      tela de carregamento, para a porcentagem pesar cada arquivo
+//      pelo tamanho de verdade.
 //   4. Gera o sw.js da raiz (service worker do PWA instalável) a
 //      partir de src/sw.js, com o mesmo selo de versão: cache novo
 //      a cada leva e navegação rede-primeiro, para o jogador nunca
@@ -51,14 +56,27 @@ execFileSync(
   { cwd: root, stdio: "inherit" }
 );
 
-// 3. Selo de versão no index.html
+// 3. Selo de versão no index.html + tamanhos reais no carregador
+const indexPath = join(root, "index.html");
+const byteSizes = {
+  tailwind: statSync(join(root, "assets/tailwind.css")).size,
+  "app-css": statSync(join(root, "assets/app.css")).size,
+  data: statSync(join(root, "assets/data-quizzes.js")).size,
+  app: statSync(join(root, "assets/app.js")).size,
+};
+let index = readFileSync(indexPath, "utf8").replace(
+  /\/\*qv-bytes:(tailwind|app-css|data|app)\*\/\d+/g,
+  (match, key) => `/*qv-bytes:${key}*/${byteSizes[key]}`
+);
 const hash = createHash("sha256");
 for (const file of ["assets/app.js", "assets/tailwind.css", "assets/app.css", "assets/data-quizzes.js", "manifest.webmanifest", "src/sw.js", "assets/icon-192.svg", "assets/icon-512.svg", "assets/icon-maskable-512.svg", "assets/apple-touch-icon.svg"]) {
   hash.update(readFileSync(join(root, file)));
 }
+// O index entra normalizado (sem o selo antigo), senão o selo
+// mudaria a cada build mesmo sem nenhuma alteração de verdade.
+hash.update(index.replace(/\?v=[^"]+/g, "?v="));
 const version = hash.digest("hex").slice(0, 10);
-const indexPath = join(root, "index.html");
-const index = readFileSync(indexPath, "utf8").replace(
+index = index.replace(
   /(assets\/(?:tailwind\.css|app\.css|data-quizzes\.js|app\.js))\?v=[^"]+/g,
   `$1?v=${version}`
 );
