@@ -2767,55 +2767,109 @@ async function shareResult() {
           if (index === 2) { openLocalMode("marathon"); scrollToTopNow(); return; }
           openProfile(); scrollToTopNow();
         }
-        // 🚪 Voltar do navegador/celular (31/12/2026): durante partida,
-        // sala de espera ou reconexão, apertar voltar não sai do jogo de
-        // uma vez — mostra a confirmação de saída. Mecanismo: ao entrar
-        // num estado protegido, uma entrada-guarda é empurrada no
-        // histórico (mesma URL, link de sala e PWA intactos); o voltar
-        // cai nela, a guarda é recolocada e a pergunta aparece.
-        // "Continuar jogando" fica onde está; "Sim" consome a guarda e
-        // sai pelo mesmo caminho dos botões. Fora do estado protegido
-        // (home, abas, seleções, pódio, resultado), nenhuma guarda é
-        // criada e o voltar se comporta como sempre; se a guarda sobrou
-        // de uma partida que acabou ou de uma saída pelo botão, o
-        // voltar a atravessa de uma vez, sem prender um toque a mais.
-        const exitGuardRef = useRef({ armed: false, spent: false });
-        const exitSuppressPopRef = useRef(false);
+        // 🚪 Voltar do navegador/celular (31/12/2026, corrigido no
+        // mesmo dia após o vídeo do Thiago no PWA instalado): apertar
+        // voltar nunca sai do jogo de uma vez, em nenhuma tela.
+        // Causa do defeito: a guarda só era armada em partida/sala; nas
+        // abas e na home não havia entrada no histórico (trocar de aba
+        // não cria entrada), então, abrindo pelo ícone do PWA, o
+        // histórico tinha uma entrada só e o voltar do Android fechava
+        // o app direto, sem popstate e sem pergunta.
+        // Mecanismo agora: uma única entrada-guarda permanente é
+        // empurrada ao abrir o jogo (mesma URL; link de sala, convite e
+        // PWA intactos). Todo voltar cai nela, ela é recolocada na hora
+        // e a decisão é por tela: diálogo/folha aberta fecha; tela
+        // secundária volta para onde veio; partida, sala de espera e
+        // reconexão perguntam antes de abandonar; abas e home — onde o
+        // voltar sairia do jogo — perguntam "Tem certeza que deseja
+        // sair do jogo?", com Sim e Continuar jogando. "Continuar
+        // jogando" fica onde está; "Sim" na partida/sala sai pelo mesmo
+        // caminho dos botões e a guarda segue armada na home; "Sim" nas
+        // abas/home sai do jogo de verdade (exitAppConfirmed), sem
+        // prender a pessoa numa segunda pergunta.
+        // Limite da plataforma: se a pessoa abrir o app e apertar
+        // voltar sem tocar em nada, o Chrome pode pular a guarda
+        // (intervenção contra manipulação de histórico sem interação)
+        // e fechar direto; depois do primeiro toque — como navegar
+        // entre as abas, caso do vídeo — a guarda vale.
+        const exitGuardRef = useRef({ armed: false });
+        const exitSuppressPopRef = useRef(0); // pops nossos (saída confirmada), ignorados
         const exitBackHandlerRef = useRef(null);
-        const exitProtected = !!((local && local.phase !== "end")
-          || ((screen === "waiting" || screen === "game") && !roomClosed)
-          || restoring);
-        const exitProtectedRef = useRef(false);
-        useEffect(() => { exitProtectedRef.current = exitProtected; }, [exitProtected]);
-        useEffect(() => {
-          if (!exitProtected) return;
+        function armExitGuard() {
           const guard = exitGuardRef.current;
-          guard.spent = false;
-          if (!guard.armed) {
-            try {
-              window.history.pushState({ qvExitGuard: true }, "", window.location.href);
-              guard.armed = true;
-            } catch (e) {}
-          }
-        }, [exitProtected]);
-        function consumeExitGuard() {
-          const guard = exitGuardRef.current;
-          if (!guard.armed) return;
-          guard.armed = false; guard.spent = false;
-          exitSuppressPopRef.current = true;
-          try { window.history.back(); } catch (e) { exitSuppressPopRef.current = false; }
+          if (guard.armed) return;
+          try {
+            window.history.pushState({ qvExitGuard: true }, "", window.location.href);
+            guard.armed = true;
+          } catch (e) {}
+        }
+        useEffect(() => { armExitGuard(); }, []);
+        // "Sim" nas abas/home: sair do jogo de verdade, sem prender.
+        // Estamos sobre a guarda: go(-2) atravessa a guarda e a entrada
+        // inicial do jogo, voltando para onde a pessoa estava (no
+        // navegador). No PWA instalado não há página anterior — quem
+        // fecha a janela do app é window.close(). Se nenhum dos dois
+        // sair (aba de navegador aberta à mão, sem página anterior),
+        // a guarda é rearmada para o próximo voltar perguntar de novo,
+        // em vez de o app ficar sem proteção.
+        function exitAppConfirmed() {
+          exitGuardRef.current.armed = false;
+          let standalone = false;
+          try {
+            standalone = window.matchMedia("(display-mode: standalone)").matches
+              || window.matchMedia("(display-mode: fullscreen)").matches
+              || window.navigator.standalone === true;
+          } catch (e) {}
+          if (standalone) { try { window.close(); } catch (e) {} }
+          exitSuppressPopRef.current += 1;
+          try { window.history.go(-2); } catch (e) {}
+          setTimeout(() => { try { window.close(); } catch (e) {} }, 350);
+          setTimeout(() => {
+            exitSuppressPopRef.current = 0;
+            armExitGuard();
+          }, 900);
         }
         exitBackHandlerRef.current = () => {
-          if (restoring && screen === "lobby") {
-            askExitGame("Você está reconectando à sua sala. Sair agora cancela a reconexão e volta para o início.",
-              () => { consumeExitGuard(); leaveRoomDirect(); });
+          // Diálogo aberto: voltar fecha o diálogo (equivale a
+          // "Continuar jogando"), nunca sai por baixo dele.
+          if (confirmDialog) { setConfirmDialog(null); return; }
+          // Folha/card/popup aberto: voltar fecha a camada de cima.
+          if (modeSheetOpen || howToOpen || accountSheetOpen || xpHelpOpen
+            || selectedTheme || selectedChallenge || levelUpPopup || profileShare) {
+            setModeSheetOpen(false); setHowToOpen(false); setAccountSheetOpen(false);
+            setXpHelpOpen(false); setSelectedTheme(null); setSelectedChallenge(null);
+            setLevelUpPopup(null); setProfileShare(null);
             return;
           }
-          if (local && local.phase !== "end") { abandonLocal(() => consumeExitGuard()); return; }
-          leaveRoom(() => consumeExitGuard());
+          if (restoring && screen === "lobby") {
+            askExitGame("Você está reconectando à sua sala. Sair agora cancela a reconexão e volta para o início.",
+              () => leaveRoomDirect());
+            return;
+          }
+          if (local && local.phase !== "end") { abandonLocal(); return; }
+          if ((screen === "waiting" || screen === "game") && !roomClosed) { leaveRoom(); return; }
+          // Partida encerrada (pódio/resultado): voltar retorna ao
+          // início pelo mesmo caminho do botão, sem pergunta.
+          if (screen === "end" || roomClosed) { leaveRoom(); return; }
+          if (local && local.phase === "end") { exitLocal(); return; }
+          // Telas secundárias: voltar retorna para onde veio (mesmo
+          // caminho do ← Voltar), sem sair do jogo.
+          if (screen === "news" && newsArticleId) { openNews(); return; }
+          if (screen === "news" || screen === "challenges" || screen === "solo") { goBackSecondary(); return; }
+          if (screen === "lobby" && lobbyStep === "room") {
+            setErrorMsg("");
+            if (roomReturn === "jogar") setScreen("modes"); else setLobbyStep("home");
+            scrollToTopNow();
+            return;
+          }
+          // Abas (Início, Jogar, Maratona, Perfil) e home: aqui o
+          // voltar sairia do jogo — pergunta antes.
+          askExitGame("Você vai sair do QuizVerso. Sua jornada e seus recordes ficam salvos neste aparelho.",
+            () => exitAppConfirmed());
         };
-        // Ao atravessar/consumir a guarda, a entrada anterior pode ainda
-        // carregar o ?sala= da sala já encerrada: limpa sem recarregar.
+        // Ao sair da sala, a URL pode ainda carregar o ?sala= da sala
+        // já encerrada: limpa sem recarregar (a guarda é recolocada
+        // com a URL já limpa no próximo voltar).
         function cleanRoomParamFromUrl() {
           try {
             const url = new URL(window.location.href);
@@ -2827,26 +2881,18 @@ async function shareResult() {
         }
         useEffect(() => {
           const onPopState = () => {
-            if (exitSuppressPopRef.current) {
-              exitSuppressPopRef.current = false;
-              cleanRoomParamFromUrl(); // saida confirmada: sala encerrada
+            if (exitSuppressPopRef.current > 0) {
+              exitSuppressPopRef.current -= 1;
+              cleanRoomParamFromUrl();
               return;
             }
-            const guard = exitGuardRef.current;
-            if (exitProtectedRef.current) {
-              try {
-                window.history.pushState({ qvExitGuard: true }, "", window.location.href);
-                guard.armed = true; guard.spent = false;
-              } catch (e) {}
-              if (exitBackHandlerRef.current) exitBackHandlerRef.current();
-              return;
-            }
-            if (guard.armed) {
-              guard.armed = false; guard.spent = false;
-              try { window.history.back(); } catch (e) {}
-              return;
-            }
+            // O voltar consumiu a guarda: recoloca antes de decidir,
+            // para "Continuar jogando" (e qualquer fechamento) já
+            // nascer protegido para o próximo voltar.
+            exitGuardRef.current.armed = false;
             if (screenRef.current === "lobby") cleanRoomParamFromUrl();
+            armExitGuard();
+            if (exitBackHandlerRef.current) exitBackHandlerRef.current();
           };
           window.addEventListener("popstate", onPopState);
           return () => window.removeEventListener("popstate", onPopState);
