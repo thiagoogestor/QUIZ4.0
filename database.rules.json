@@ -29,6 +29,33 @@
                 }
             }
         },
+        "ranking": {
+            "$challenge": {
+                ".read": "auth != null && $challenge === 'quiz-da-virada-2026'",
+                "$uid": {
+                    "$other": {
+                        ".validate": false
+                    },
+                    ".write": "auth != null && auth.uid === $uid && $challenge === 'quiz-da-virada-2026' && !data.exists() && newData.exists() && now >= 1798686000000 && now < 1799636400000",
+                    ".validate": "newData.hasChildren(['points','displayName','uid','at']) && newData.child('uid').val() === $uid && newData.child('at').val() >= 1798686000000 && newData.child('at').val() < 1799031600000 && newData.child('at').val() <= now + 3600000",
+                    "points": {
+                        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 25000 && newData.val() % 1 === 0"
+                    },
+                    "correct": {
+                        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 20 && newData.val() % 1 === 0"
+                    },
+                    "displayName": {
+                        ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+                    },
+                    "uid": {
+                        ".validate": "newData.isString() && newData.val() === $uid"
+                    },
+                    "at": {
+                        ".validate": "newData.isNumber()"
+                    }
+                }
+            }
+        },
         "rooms": {
             "$code": {
                 ".read": "$code.matches(/^[A-Z0-9]{4,5}$/)",

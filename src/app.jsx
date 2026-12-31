@@ -156,7 +156,7 @@
         {
           id: "quiz-da-virada-2026",
           title: "Quiz da Virada: 20 fatos e curiosidades de 2026",
-          desc: "O ano que termina em 20 perguntas: Copa do Mundo, ouro de inverno, volta à Lua, Oscar, Grammy, Fórmula 1 e os fatos que marcaram 2026. As mesmas perguntas para todo mundo — vale o seu melhor resultado.",
+          desc: "O ano que termina em 20 perguntas: Copa do Mundo, ouro de inverno, volta à Lua, Oscar, Grammy, Fórmula 1 e os fatos que marcaram 2026. As mesmas perguntas para todo mundo — sua primeira pontuação vale para o ranking mundial.",
           img: "assets/hero-horizonte.svg",
           gradient: "from-rose-600 via-red-800 to-slate-950",
           ageLabel: "Geral",
@@ -260,6 +260,26 @@
       // item aqui com destino interno válido (home, jornada, treino ou
       // desafios) — o feed ordena da mais recente para a mais antiga.
       const NEWS_POSTS = [
+        {
+          id: "ranking-mundial-quiz-da-virada",
+          category: "Desafios",
+          date: "2026-12-31",
+          title: "Ranking mundial do Quiz da Virada: vale a primeira tentativa",
+          summary: "O Quiz da Virada ganhou ranking mundial entre jogadores. A pontuação da sua primeira tentativa completa é a que entra no ranking e não muda mais; tentar de novo melhora só o seu recorde pessoal.",
+          img: "assets/hero-horizonte.svg",
+          gradient: "from-rose-600 via-red-800 to-slate-950",
+          imgAlt: "Arte Horizonte Calmo da matéria do ranking mundial do Quiz da Virada",
+          destination: { type: "desafios", label: "Ver o ranking e jogar" },
+          body: [
+            { heading: "Como funciona", paragraphs: [
+              "Antes de começar, você escreve o nome que vai aparecer no ranking. Ao terminar a primeira tentativa completa, essa pontuação entra no ranking mundial do Quiz da Virada e fica valendo até domingo, 3 de janeiro de 2027.",
+              "Depois disso, dá para tentar quantas vezes quiser: o recorde pessoal continua melhorando, mas a pontuação do ranking permanece a da primeira tentativa. É a regra que impede decorar as respostas e voltar para subir no ranking.",
+            ] },
+            { heading: "Acompanhe e compartilhe", paragraphs: [
+              "O ranking fica na vitrine de Desafios, logo abaixo do Quiz da Virada, e a sua posição também aparece na tela final do desafio, com botão para compartilhar o resultado e desafiar a família.",
+            ] },
+          ],
+        },
         {
           id: "quiz-da-virada-2026",
           category: "Desafios",
@@ -521,7 +541,7 @@
       // resultado, conquista ou nivel — nunca código de sala, nome ou
       // qualquer dado pessoal). O convite de sala abre direto na tela de
       // entrar, com o código já preenchido (?sala=CÓDIGO&convite=sala).
-      const INVITE_ORIGINS = ["sala", "resultado", "conquista", "nivel"];
+      const INVITE_ORIGINS = ["sala", "resultado", "conquista", "nivel", "desafio"];
       function inviteLink(origin){ return window.location.origin + window.location.pathname + "?convite=" + encodeURIComponent(origin); }
       function roomInviteLink(code){ return roomLink(code) + "&convite=sala"; }
       // 📊 Medição GA4 do funil: só comportamento agregado (modo/tema/acertos),
@@ -1096,6 +1116,20 @@ const playSound = (type) => {
         const [localTimeLeft, setLocalTimeLeft] = useState(15);
         const [soloBest, setSoloBest] = useState(() => loadLocalJSON("quizverso_solo_best", {}));
         const [challengeBest, setChallengeBest] = useState(() => loadLocalJSON("quizverso_challenge_best", {}));
+        // 🌍 Ranking mundial de desafio (31/12/2026, decisão do Thiago):
+        // vale somente a PRIMEIRA pontuação completa do jogador; tentar
+        // de novo melhora só o recorde pessoal, nunca a do ranking. A
+        // entrada nasce neste aparelho como "pending" e só vira
+        // "registered" quando o Firebase aceita a escrita única em
+        // ranking/{desafio}/{uid} (regras: escrita só se ainda não
+        // existir, sem atualizar nem apagar). Se a escrita for negada
+        // (regras novas ainda não publicadas, sem rede), a primeira
+        // pontuação fica guardada aqui e é reenviada na próxima
+        // abertura — ninguém perde a vaga por isso.
+        const [rankingFirst, setRankingFirst] = useState(() => loadLocalJSON("quizverso_ranking_first", {}));
+        const [rankingEntries, setRankingEntries] = useState([]);
+        const [rankingStatus, setRankingStatus] = useState("idle"); // idle | loading | ok | unavailable
+        const [rankingName, setRankingName] = useState("");
         // Janela dos desafios: relógio leve para a vitrine e a aba
         // Desafios saírem sozinhas quando a janela fecha, mesmo com o
         // jogo aberto. Recordes nunca são apagados por isso.
@@ -2341,6 +2375,152 @@ async function shareResult() {
             return curr;
           }).then(() => mirrorBest(boardKey, points, who)).catch(() => {});
         }
+
+        // 🌍 Ranking mundial do desafio: primeira tentativa, escrita única.
+        const RANKING_CHALLENGE_ID = "quiz-da-virada-2026";
+        function cleanRankingName(v) {
+          return String(v || "").replace(/\s+/g, " ").trim().slice(0, 40);
+        }
+        function persistRankingFirst(next) {
+          setRankingFirst(next);
+          saveLocalJSON("quizverso_ranking_first", next);
+        }
+        function sortRankingEntries(list) {
+          return list.slice().sort((a, b) =>
+            (b.points - a.points) ||
+            ((b.correct ?? -1) - (a.correct ?? -1)) ||
+            ((a.at || 0) - (b.at || 0)));
+        }
+        // Registra a primeira pontuação no Firebase. A transação aborta
+        // se já existir entrada para este uid (outro aparelho, mesma
+        // conta): nesse caso a entrada do servidor é a verdade e é
+        // adotada aqui. Qualquer negação (regras ainda não publicadas,
+        // sem rede, sem identidade) mantém o registro "pending" neste
+        // aparelho para reenvio — a primeira pontuação não se perde.
+        async function registerRankingEntry(challengeId, localEntry) {
+          const entry = localEntry || rankingFirst[challengeId];
+          if (!entry || entry.status === "registered" || !cleanRankingName(entry.displayName)) return false;
+          const identity = await ensureIdentity();
+          if (!identity) return false;
+          const payload = {
+            points: entry.points | 0,
+            displayName: cleanRankingName(entry.displayName),
+            uid: identity.uid,
+            at: entry.at || Date.now(),
+          };
+          if (typeof entry.correct === "number") payload.correct = entry.correct | 0;
+          try {
+            const result = await db.ref(`ranking/${challengeId}/${identity.uid}`).transaction((curr) => {
+              if (curr) return undefined; // já registrado: nunca reescreve
+              return payload;
+            });
+            const saved = result && result.snapshot ? result.snapshot.val() : null;
+            if (!saved) return false;
+            const current = loadLocalJSON("quizverso_ranking_first", {});
+            persistRankingFirst({
+              ...current,
+              [challengeId]: {
+                points: saved.points | 0,
+                correct: typeof saved.correct === "number" ? saved.correct : null,
+                displayName: saved.displayName,
+                uid: identity.uid,
+                at: saved.at || entry.at,
+                status: "registered",
+                preRanking: !!entry.preRanking,
+              },
+            });
+            trackEvent("ranking_registrado", { modo: "desafios", tema: challengeId });
+            return true;
+          } catch (e) {
+            return false;
+          }
+        }
+        function syncPendingRanking() {
+          const all = loadLocalJSON("quizverso_ranking_first", {});
+          Object.entries(all).forEach(([id, entry]) => {
+            if (entry && entry.status !== "registered" && cleanRankingName(entry.displayName)) {
+              registerRankingEntry(id, entry);
+            }
+          });
+        }
+        // Quem já tinha recorde do Quiz da Virada antes do ranking existir
+        // não fica de fora: o recorde que ele tinha vira a pontuação de
+        // ranking (registrada uma vez, sem melhorar depois no ranking).
+        function ensurePreRankingEntry(displayName) {
+          const best = challengeBest[RANKING_CHALLENGE_ID] | 0;
+          const existing = rankingFirst[RANKING_CHALLENGE_ID];
+          if (existing || !(best > 0)) return existing || null;
+          const entry = {
+            points: best,
+            correct: null,
+            displayName: cleanRankingName(displayName || nameRef.current || (user && user.displayName) || ""),
+            at: Date.now(),
+            status: "pending",
+            preRanking: true,
+          };
+          persistRankingFirst({ ...rankingFirst, [RANKING_CHALLENGE_ID]: entry });
+          if (entry.displayName) registerRankingEntry(RANKING_CHALLENGE_ID, entry);
+          return entry;
+        }
+        function setRankingEntryName(displayName) {
+          const existing = rankingFirst[RANKING_CHALLENGE_ID];
+          const clean = cleanRankingName(displayName);
+          if (!existing || !clean || existing.status === "registered") return;
+          const entry = { ...existing, displayName: clean };
+          persistRankingFirst({ ...rankingFirst, [RANKING_CHALLENGE_ID]: entry });
+          registerRankingEntry(RANKING_CHALLENGE_ID, entry);
+        }
+        // Leitura do ranking para acompanhar: lista inteira do desafio,
+        // ordenada aqui (pontos, acertos, quem chegou primeiro). Sem as
+        // regras novas publicadas a leitura é negada e a tela mostra o
+        // aviso de ativação, sem inventar posição.
+        useEffect(() => {
+          if (!challengesAreMainTab || !authUser) return;
+          setRankingStatus((prev) => (prev === "ok" ? prev : "loading"));
+          const ref = db.ref(`ranking/${RANKING_CHALLENGE_ID}`);
+          const onValue = (snap) => {
+            const val = snap.val() || {};
+            const list = Object.values(val).filter((e) => e && typeof e.points === "number" && e.displayName);
+            setRankingEntries(sortRankingEntries(list));
+            setRankingStatus("ok");
+            syncPendingRanking();
+          };
+          const onError = () => setRankingStatus("unavailable");
+          ref.on("value", onValue, onError);
+          return () => ref.off("value", onValue);
+        }, [authUser?.uid, challengesAreMainTab]);
+        useEffect(() => { if (authUser) syncPendingRanking(); }, [authUser?.uid]);
+        const myRankingEntry = rankingFirst[RANKING_CHALLENGE_ID] || null;
+        const myRankingIndex = myRankingEntry
+          ? rankingEntries.findIndex((e) => (myRankingEntry.uid && e.uid === myRankingEntry.uid) || (authUser && e.uid === authUser.uid))
+          : -1;
+        const myRankingPosition = myRankingIndex >= 0 ? myRankingIndex + 1 : null;
+        async function shareChallengeResult() {
+          const entry = rankingFirst[RANKING_CHALLENGE_ID];
+          const points = entry ? entry.points : (local ? local.points : 0);
+          const correct = entry && typeof entry.correct === "number" ? entry.correct : (local ? local.correctCount : null);
+          const positionText = myRankingPosition ? ` e estou em ${myRankingPosition}º no ranking mundial` : "";
+          const correctText = typeof correct === "number" ? ` (${correct} de 20 acertos)` : "";
+          const text = `Parabéns para mim: fiz ${points} pontos${correctText} na minha primeira tentativa do Quiz da Virada no QuizVerso${positionText}! Vale a primeira pontuação — consegue me passar?`;
+          const url = inviteLink("desafio");
+          if (navigator.share) {
+            try {
+              await navigator.share({ title: "QuizVerso — Quiz da Virada", text, url });
+              trackEvent("compartilhar", { modo: "desafios", tipo: "desafio_resultado", formato: "nativo" });
+              return;
+            } catch (e) {
+              if (e && e.name === "AbortError") return;
+            }
+          }
+          try {
+            await navigator.clipboard.writeText(text + "\n" + url);
+            trackEvent("compartilhar", { modo: "desafios", tipo: "desafio_resultado", formato: "copiado" });
+            setErrorMsg("Mensagem copiada! Cole no WhatsApp e desafie a família.");
+            return;
+          } catch (e) {}
+          trackEvent("compartilhar", { modo: "desafios", tipo: "desafio_resultado", formato: "whatsapp" });
+          window.open("https://wa.me/?text=" + encodeURIComponent(text + " " + url), "_blank");
+        }
         function persistProfile(next) {
           profileRef.current = next;
           setProfile(next);
@@ -2654,6 +2834,7 @@ async function shareResult() {
             // ordem, para todo mundo — recorde comparável na janela.
             questions: ownQuestions ? data.questions.slice(0, ch.count) : shuffleCopy(data.questions).slice(0, ch.count), index: 0,
             points: 0, correctCount: 0, streak: 0, prevBest: challengeBest[ch.id] || 0, newRecord: false,
+            rankingName: cleanRankingName(rankingName || name || (user && user.displayName) || ""),
           });
           setScreen("challenges");
         }
@@ -2732,6 +2913,34 @@ async function shareResult() {
               const next = { ...challengeBest, [base.challengeId]: base.points };
               setChallengeBest(next); saveLocalJSON("quizverso_challenge_best", next);
               saveRecordFirebase(`desafio-${base.challengeId}`, base.points);
+            }
+            // 🌍 Ranking mundial: só a primeira pontuação completa entra
+            // e nunca muda. Sem registro anterior e sem recorde prévio,
+            // esta é a primeira. Com recorde anterior ao ranking, vale
+            // o recorde que já existia. Nas tentativas seguintes, só o
+            // recorde pessoal (acima) pode melhorar.
+            if (base.challengeId === RANKING_CHALLENGE_ID) {
+              const existing = loadLocalJSON("quizverso_ranking_first", {})[base.challengeId] || null;
+              if (!existing) {
+                const preRanking = base.prevBest > 0;
+                const entry = {
+                  points: preRanking ? base.prevBest : base.points,
+                  correct: preRanking ? null : base.correctCount,
+                  displayName: cleanRankingName(base.rankingName || nameRef.current || (user && user.displayName) || ""),
+                  at: Date.now(),
+                  status: "pending",
+                  preRanking,
+                };
+                const all = loadLocalJSON("quizverso_ranking_first", {});
+                persistRankingFirst({ ...all, [base.challengeId]: entry });
+                base = { ...base, rankingFirstAttempt: !preRanking };
+                if (entry.displayName) registerRankingEntry(base.challengeId, entry);
+              } else {
+                base = { ...base, rankingFirstAttempt: false };
+                if (existing.status !== "registered" && cleanRankingName(existing.displayName)) {
+                  registerRankingEntry(base.challengeId, existing);
+                }
+              }
             }
           }
           playSound("win");
@@ -4734,6 +4943,39 @@ async function shareResult() {
                                   </div>
                                 </div>
                               ))}
+                              {/* 🌍 Ranking mundial do desafio: primeira pontuação de cada jogador, para acompanhar */}
+                              <section aria-label="Ranking mundial do Quiz da Virada" className="mx-auto mt-8 w-full max-w-3xl px-5 sm:px-10">
+                                <p className="qv-ed-eyebrow">Ranking mundial</p>
+                                <h3 className="mt-1 text-xl font-extrabold sm:text-2xl">Quiz da Virada — primeira tentativa vale</h3>
+                                <p className="mt-1.5 text-sm leading-relaxed text-white/65">A pontuação que entra no ranking é a da primeira tentativa completa de cada jogador, e ela não muda mais. Tentar de novo melhora só o recorde pessoal.</p>
+                                {rankingStatus === "unavailable" ? (
+                                  <p className="mt-4 rounded-xl border border-amber-300/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">O ranking está sendo ativado. Quem já jogou tem a primeira pontuação guardada neste aparelho e ela entra no ranking assim que ele abrir.</p>
+                                ) : rankingStatus !== "ok" ? (
+                                  <p className="mt-4 text-sm text-white/55">Carregando o ranking…</p>
+                                ) : rankingEntries.length === 0 ? (
+                                  <p className="mt-4 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/70">Ninguém entrou ainda. Jogue o Quiz da Virada e seja a primeira pessoa do ranking.</p>
+                                ) : (
+                                  <ol className="mt-4 overflow-hidden rounded-2xl border border-white/10">
+                                    {rankingEntries.slice(0, 20).map((e, i) => {
+                                      const mine = (myRankingEntry && myRankingEntry.uid && e.uid === myRankingEntry.uid) || (authUser && e.uid === authUser.uid);
+                                      return (
+                                        <li key={e.uid || i} className={`flex items-center gap-3 px-4 py-3 text-sm ${mine ? "bg-amber-500/15 font-extrabold text-amber-100" : i % 2 ? "bg-white/[.03] text-white/85" : "bg-white/[.06] text-white/85"}`}>
+                                          <span className="qv-num w-8 shrink-0 text-white/55">{i + 1}º</span>
+                                          <span className="min-w-0 flex-1 truncate">{e.displayName}{mine ? " (você)" : ""}</span>
+                                          {typeof e.correct === "number" && <span className="shrink-0 text-white/55">{e.correct}/20</span>}
+                                          <span className="qv-num shrink-0 font-extrabold">{e.points} pts</span>
+                                        </li>
+                                      );
+                                    })}
+                                  </ol>
+                                )}
+                                {myRankingPosition && myRankingPosition > 20 && (
+                                  <p className="mt-3 text-sm font-bold text-amber-200">Sua posição: {myRankingPosition}º, com {myRankingEntry.points} pts da primeira tentativa.</p>
+                                )}
+                                {myRankingEntry && myRankingEntry.status !== "registered" && (
+                                  <p className="mt-3 text-sm text-white/60">Sua primeira pontuação ({myRankingEntry.points} pts) está guardada neste aparelho e entra no ranking assim que a conexão confirmar.</p>
+                                )}
+                              </section>
                               <p className="mt-5 px-5 text-center text-sm text-white/45 sm:px-10 lg:px-16">Toque em uma capa para ver as informações do desafio antes de começar. Arraste as fileiras para o lado para ver mais.</p>
                               {selectedChallenge && (() => {
                                 const ch = selectedChallenge;
@@ -4779,8 +5021,50 @@ async function shareResult() {
                                             <div className="text-[11px] uppercase tracking-wide text-white/55">{best > 0 ? "Seu recorde (pts)" : "Sem recorde ainda"}</div>
                                           </div>
                                         </div>
+                                        {ch.id === RANKING_CHALLENGE_ID && (() => {
+                                          const entry = rankingFirst[ch.id] || null;
+                                          const typedName = cleanRankingName(rankingName || name || (user && user.displayName) || "");
+                                          return (
+                                            <div className="mt-4 rounded-xl border border-amber-300/40 bg-amber-500/10 px-4 py-3">
+                                              <p className="text-sm font-extrabold text-amber-100">🌍 Ranking mundial: vale a primeira tentativa</p>
+                                              {entry && !cleanRankingName(entry.displayName) ? (
+                                                <div>
+                                                  <p className="mt-1 text-sm leading-relaxed text-white/75">Sua primeira pontuação, <strong className="text-white">{entry.points} pts</strong>, está guardada. Escreva seu nome para ela entrar no ranking.</p>
+                                                  <label className="mt-3 block text-sm font-bold text-white/85" htmlFor="ranking-name">Seu nome no ranking</label>
+                                                  <Input id="ranking-name" value={rankingName} onChange={(e) => setRankingName(e.target.value)} placeholder={name || "Como você quer aparecer"} maxLength={40} className="mt-1.5" />
+                                                  <button type="button" disabled={!typedName} onClick={() => setRankingEntryName(typedName)}
+                                                    className="mt-3 w-full rounded-md bg-amber-400 px-6 py-3 text-sm font-extrabold uppercase tracking-wide text-black transition enabled:hover:bg-amber-300 enabled:active:scale-[.98] disabled:opacity-40">
+                                                    Registrar {entry.points} pts no ranking
+                                                  </button>
+                                                </div>
+                                              ) : entry ? (
+                                                <p className="mt-1 text-sm leading-relaxed text-white/75">
+                                                  Sua pontuação no ranking é <strong className="text-white">{entry.points} pts</strong>{entry.preRanking ? " (o recorde que você já tinha quando o ranking abriu)" : " (sua primeira tentativa)"} e não muda mais. Jogar de novo melhora só o seu recorde pessoal.
+                                                  {entry.status !== "registered" ? " Ela está guardada neste aparelho e entra no ranking assim que a conexão confirmar." : ""}
+                                                </p>
+                                              ) : best > 0 ? (
+                                                <div>
+                                                  <p className="mt-1 text-sm leading-relaxed text-white/75">Você já jogou antes do ranking abrir: seu recorde atual, <strong className="text-white">{best} pts</strong>, é a pontuação que entra no ranking, uma única vez. Escreva seu nome e registre.</p>
+                                                  <label className="mt-3 block text-sm font-bold text-white/85" htmlFor="ranking-name">Seu nome no ranking</label>
+                                                  <Input id="ranking-name" value={rankingName} onChange={(e) => setRankingName(e.target.value)} placeholder={name || "Como você quer aparecer"} maxLength={40} className="mt-1.5" />
+                                                  <button type="button" disabled={!typedName} onClick={() => ensurePreRankingEntry(typedName)}
+                                                    className="mt-3 w-full rounded-md bg-amber-400 px-6 py-3 text-sm font-extrabold uppercase tracking-wide text-black transition enabled:hover:bg-amber-300 enabled:active:scale-[.98] disabled:opacity-40">
+                                                    Registrar {best} pts no ranking
+                                                  </button>
+                                                </div>
+                                              ) : (
+                                                <div>
+                                                  <p className="mt-1 text-sm leading-relaxed text-white/75">A pontuação desta primeira tentativa completa entra no ranking mundial e não muda mais. Depois, tentar de novo melhora só o seu recorde pessoal.</p>
+                                                  <label className="mt-3 block text-sm font-bold text-white/85" htmlFor="ranking-name">Seu nome no ranking</label>
+                                                  <Input id="ranking-name" value={rankingName} onChange={(e) => setRankingName(e.target.value)} placeholder={name || "Como você quer aparecer"} maxLength={40} className="mt-1.5" />
+                                                </div>
+                                              )}
+                                            </div>
+                                          );
+                                        })()}
                                         <button type="button" onClick={() => startChallenge(ch)}
-                                          className="mt-5 flex w-full items-center justify-center gap-2.5 rounded-md bg-white px-8 py-4 text-base font-extrabold uppercase tracking-wide text-black shadow-2xl transition hover:bg-white/85 active:scale-[.98]">
+                                          disabled={ch.id === RANKING_CHALLENGE_ID && !rankingFirst[ch.id] && !(best > 0) && !cleanRankingName(rankingName || name || (user && user.displayName) || "")}
+                                          className="mt-5 flex w-full items-center justify-center gap-2.5 rounded-md bg-white px-8 py-4 text-base font-extrabold uppercase tracking-wide text-black shadow-2xl transition enabled:hover:bg-white/85 enabled:active:scale-[.98] disabled:opacity-40">
                                           <span aria-hidden="true">▶</span> Começar desafio
                                         </button>
                                         <button type="button" onClick={() => setSelectedChallenge(null)}
@@ -4801,7 +5085,8 @@ async function shareResult() {
                     <div className="text-center">
                       <Confetti count={80} />
                       <div className="text-5xl mb-2" aria-hidden="true">🏆</div>
-                      <h3 className="text-2xl font-extrabold">{local.title}</h3>
+                      <h3 className="text-2xl font-extrabold">Parabéns{cleanRankingName((rankingFirst[local.challengeId] || {}).displayName || local.rankingName || name) ? ", " + cleanRankingName((rankingFirst[local.challengeId] || {}).displayName || local.rankingName || name) : ""}!</h3>
+                      <p className="mt-1 text-white/65">{local.title}</p>
                       <p className="mt-3 text-lg">Você acertou <strong>{local.correctCount}</strong> de {local.questions.length} perguntas</p>
                       <p className="text-4xl font-extrabold gradient-title mt-2">{local.points} pts</p>
                       {local.newRecord ? (
@@ -4810,6 +5095,43 @@ async function shareResult() {
                         <p className="mt-3 text-white/65">Seu recorde neste desafio: <strong className="text-white">{Math.max(local.prevBest, local.points)} pts</strong> — faltaram {Math.max(0, local.prevBest - local.points + 1)} pts para bater.</p>
                       )}
                       {!user && <p className="mt-2 text-xs text-white/45">Recorde salvo neste aparelho. Entrando com o Google, ele acompanha você.</p>}
+                      {local.challengeId === RANKING_CHALLENGE_ID && (() => {
+                        const entry = rankingFirst[local.challengeId] || null;
+                        return (
+                          <div className="mx-auto mt-5 max-w-md rounded-2xl border border-amber-300/40 bg-amber-500/10 px-5 py-4 text-left">
+                            <p className="text-center text-sm font-extrabold uppercase tracking-wide text-amber-100">🌍 Ranking mundial</p>
+                            {entry ? (
+                              <p className="mt-2 text-center text-sm leading-relaxed text-white/80">
+                                {local.rankingFirstAttempt
+                                  ? <>Esta foi sua primeira tentativa: <strong className="text-white">{entry.points} pts</strong> é a pontuação que vale no ranking, e ela não muda mais.</>
+                                  : <>Sua pontuação no ranking continua <strong className="text-white">{entry.points} pts</strong>, da primeira tentativa. Esta partida valeu para o recorde pessoal.</>}
+                                {myRankingPosition ? <> Você está em <strong className="text-amber-200">{myRankingPosition}º lugar</strong>.</> : entry.status !== "registered" ? " Sua pontuação está guardada neste aparelho e entra no ranking assim que a conexão confirmar." : " Atualizando sua posição…"}
+                              </p>
+                            ) : (
+                              <p className="mt-2 text-center text-sm text-white/80">Sua primeira pontuação entra no ranking mundial assim que o registro confirmar.</p>
+                            )}
+                            {rankingEntries.length > 0 && (
+                              <ol className="mt-3 overflow-hidden rounded-xl border border-white/10">
+                                {rankingEntries.slice(0, 5).map((e, i) => {
+                                  const mine = (entry && entry.uid && e.uid === entry.uid) || (authUser && e.uid === authUser.uid);
+                                  return (
+                                    <li key={e.uid || i} className={`flex items-center gap-3 px-3.5 py-2.5 text-sm ${mine ? "bg-amber-500/15 font-extrabold text-amber-100" : "bg-white/[.04] text-white/85"}`}>
+                                      <span className="qv-num w-7 shrink-0 text-white/55">{i + 1}º</span>
+                                      <span className="min-w-0 flex-1 truncate">{e.displayName}{mine ? " (você)" : ""}</span>
+                                      <span className="qv-num shrink-0 font-extrabold">{e.points} pts</span>
+                                    </li>
+                                  );
+                                })}
+                              </ol>
+                            )}
+                            <p className="mt-3 text-center text-sm leading-relaxed text-white/70">Compartilhe seu resultado e desafie a família: vale a primeira pontuação de cada um.</p>
+                            <button type="button" onClick={shareChallengeResult}
+                              className="mt-3 flex w-full items-center justify-center gap-2.5 rounded-md bg-white px-6 py-3.5 text-sm font-extrabold uppercase tracking-wide text-black shadow-2xl transition hover:bg-white/85 active:scale-[.98]">
+                              Compartilhar meu resultado
+                            </button>
+                          </div>
+                        );
+                      })()}
                       <div className="mt-6 grid gap-3 max-w-sm mx-auto">
                         <Button onClick={() => { const ch = ALL_CHALLENGES.find((c) => c.id === local.challengeId); if (ch && challengeIsLive(ch)) { trackEvent("jogar_de_novo", { modo: "desafios" }); startChallenge(ch); } else { setLocal(null); } }} className="rounded-full">Tentar de novo</Button>
                         <button type="button" onClick={() => setLocal(null)} className="w-full rounded-full px-5 py-3 font-semibold border border-white/25 bg-white/10 text-white hover:bg-white/20 active:scale-[.99] transition">Ver outros desafios</button>
