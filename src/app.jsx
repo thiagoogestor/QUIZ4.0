@@ -254,6 +254,9 @@
         { match: /historias|literatura|contos/, img: COVER("photo-1512820790803-83ca734da794"), gradient: "from-amber-500 via-orange-700 to-slate-950" },
         { match: /historia|mitologia|eventos|figuras/, img: COVER("photo-1518709268805-4e9042af9f23"), gradient: "from-slate-600 via-slate-800 to-slate-950" },
         { match: /corpo|doencas/, img: COVER("photo-1576091160399-112ba8d25d1d"), gradient: "from-rose-500 via-red-700 to-slate-950" },
+        { match: /games-blocos/, img: "assets/capa-games-blocos.svg", gradient: "from-amber-600 via-orange-800 to-slate-950" },
+        { match: /games-mascotes/, img: "assets/capa-games-mascotes.svg", gradient: "from-violet-600 via-purple-800 to-slate-950" },
+        { match: /games-online/, img: "assets/capa-games-esports.svg", gradient: "from-cyan-600 via-sky-800 to-slate-950" },
         { match: /filmes|games|desenhos|mundo_magico/, img: COVER("photo-1489599849927-2ee91cede3ba"), gradient: "from-fuchsia-600 via-purple-800 to-slate-950" },
         { match: /musica|musicas|cantores|mpb|capas_de_disco/, img: COVER("photo-1470225620780-dba8ba36b745"), gradient: "from-purple-600 via-violet-800 to-slate-950" },
         { match: /comida/, img: COVER("photo-1504674900247-0877df9cc836"), gradient: "from-orange-500 via-red-700 to-slate-950" },
@@ -276,6 +279,25 @@
       // item aqui com destino interno válido (home, jornada, treino ou
       // desafios) — o feed ordena da mais recente para a mais antiga.
       const NEWS_POSTS = [
+        {
+          id: "tres-temas-games-10-14",
+          category: "Catálogo",
+          date: "2027-01-01",
+          title: "Três temas novos de games para 10 a 14 anos",
+          summary: "O catálogo cresceu para 72 temas e 1.440 perguntas: Mundo dos Blocos e Construção (nº 70), Mascotes e Aventuras Clássicas (nº 71) e Games Online e Esportes Eletrônicos (nº 72), cada um com 20 perguntas e explicação a cada resposta.",
+          img: "assets/capa-games-mascotes.svg",
+          gradient: "from-violet-600 via-purple-800 to-slate-950",
+          imgAlt: "Arte Horizonte Calmo de controle de videogame sob constelação, capa dos novos temas de games",
+          destination: { type: "treino", label: "Jogar os temas de games" },
+          body: [
+            { heading: "Blocos, mascotes e campeonatos", paragraphs: [
+              "O nº 70, Mundo dos Blocos e Construção, passeia por Minecraft, Roblox Studio, cidades, casas e parques de diversões. O nº 71, Mascotes e Aventuras Clássicas, reúne Mario, Sonic, Pikachu, Kirby, Pac-Man e a turma que fez história nos videogames. E o nº 72, Games Online e Esportes Eletrônicos, explica ping, servidor, partidas ranqueadas e campeonatos — com segurança online no meio do caminho.",
+            ] },
+            { heading: "Onde jogar", paragraphs: [
+              "Os três temas são para 10 a 14 anos e aparecem no filtro de idade do Solo, na Arena e na Maratona da faixa. Dá para achar pelo nome, pela categoria Games ou pelo número: 70, 71 e 72.",
+            ] },
+          ],
+        },
         {
           id: "solo-e-controle-tv",
           category: "Novidades",
@@ -483,7 +505,7 @@
         const y = Math.floor(days / 365);
         return y === 1 ? "há 1 ano" : "há " + y + " anos";
       }
-      // 🗂️ Categorias de assunto dos 69 temas (uma principal por tema) + número
+      // 🗂️ Categorias de assunto dos 72 temas (uma principal por tema) + número
       // estável no catálogo (ordem de QUIZZES: nº 01 a 69) + busca sem acento.
       const THEME_CATEGORY_ORDER = [
         "História",
@@ -493,6 +515,7 @@
         "Esportes",
         "Música",
         "Cinema, TV e Cultura Pop",
+        "Games",
         "Literatura, Mitologia e Cultura",
         "Conhecimentos Gerais e Curiosidades",
       ];
@@ -525,6 +548,9 @@
         "famosos": "Cinema, TV e Cultura Pop", "vencedores_oscar": "Cinema, TV e Cultura Pop",
         "franquia_jurassica": "Cinema, TV e Cultura Pop", "criancas_mundo_magico": "Cinema, TV e Cultura Pop",
         "kids-filmes-desenhos-games": "Cinema, TV e Cultura Pop",
+        "kids-games-blocos-construcao": "Games",
+        "kids-games-mascotes-classicos": "Games",
+        "kids-games-online-esports": "Games",
         "citacoes_famosas": "Literatura, Mitologia e Cultura", "ditados_populares": "Literatura, Mitologia e Cultura",
         "mitologia_hard_1": "Literatura, Mitologia e Cultura", "mitologia_hard_2": "Literatura, Mitologia e Cultura",
         "literatura_hard_1": "Literatura, Mitologia e Cultura", "literatura_hard_2": "Literatura, Mitologia e Cultura",
@@ -956,7 +982,7 @@
           { id: "partida-perfeita", emoji: "✨", title: "Partida perfeita", desc: "Acertar todas as perguntas de uma partida.", done: perfectBest >= 1, progress: Math.min(perfectBest, 1) + "/1" },
           // ✦ Lendárias: raras, de longo prazo, sem bloquear nada.
           { id: "lendaria-nivel-25", emoji: "🌌", title: "Horizonte distante", desc: "Conquista lendária: alcançar o nível 25 na curva progressiva.", done: level >= 25, progress: Math.min(level, 25) + "/25", tier: "lendaria" },
-          { id: "lendaria-album-completo", emoji: "🗺️", title: "Cartógrafo do QuizVerso", desc: "Conquista lendária: jogar os 69 temas do álbum.", done: played >= 69, progress: Math.min(played, 69) + "/69", tier: "lendaria" },
+          { id: "lendaria-album-completo", emoji: "🗺️", title: "Cartógrafo do QuizVerso", desc: "Conquista lendária: jogar os 72 temas do álbum.", done: played >= 72, progress: Math.min(played, 72) + "/72", tier: "lendaria" },
           { id: "lendaria-recordista-supremo", emoji: "🏛️", title: "Recordista supremo", desc: "Conquista lendária: ter recorde salvo em 50 temas.", done: recordThemes >= 50, progress: Math.min(recordThemes, 50) + "/50", tier: "lendaria" },
           { id: "lendaria-cem-dias", emoji: "🔥", title: "Cem dias de horizonte", desc: "Conquista lendária: jogar em 100 dias seguidos.", done: profile.bestStreakDays >= 100, progress: Math.min(profile.bestStreakDays, 100) + "/100", tier: "lendaria" },
           { id: "lendaria-500-partidas", emoji: "🎖️", title: "Quinhentas partidas", desc: "Conquista lendária: concluir 500 partidas.", done: profile.matches >= 500, progress: Math.min(profile.matches, 500) + "/500", tier: "lendaria" },
@@ -4247,7 +4273,7 @@ async function shareResult() {
             </div>
             <div className="qv-stat-grid mt-5">
               <span className="qv-stat"><strong>{profile.matches}</strong><span>partidas concluídas</span></span>
-              <span className="qv-stat"><strong>{playedCount}/69</strong><span>temas no álbum</span></span>
+              <span className="qv-stat"><strong>{playedCount}/{THEME_KEYS.length}</strong><span>temas no álbum</span></span>
               <span className="qv-stat"><strong>{unlockedCount}/{achievements.length}</strong><span>conquistas</span></span>
               <span className="qv-stat"><strong>{profile.streakDays}</strong><span>{streakText}</span></span>
             </div>
@@ -4400,7 +4426,7 @@ async function shareResult() {
         <section role="tabpanel" aria-label="Álbum de temas" className="mx-auto max-w-4xl px-5 pb-12 pt-6 sm:px-10">
           <p className="qv-ed-eyebrow">Coleção</p>
           <h2 className="qv-headline-sm mt-3">Álbum de temas</h2>
-          <p className="mt-1 text-white/65">{playedCount} de 69 temas jogados. O recorde salvo aparece à direita de cada tema.</p>
+          <p className="mt-1 text-white/65">{playedCount} de {THEME_KEYS.length} temas jogados. O recorde salvo aparece à direita de cada tema.</p>
           <div className="relative mt-4">
             <label htmlFor="busca-album" className="sr-only">Buscar tema no álbum pelo nome</label>
             <input id="busca-album" type="search" value={albumSearch} autoComplete="off"

@@ -1,5 +1,5 @@
 // QuizVerso — catálogo de temas e perguntas (dados, sem código do app).
-// 69 temas, 20 perguntas por tema. Editar aqui não exige build:
+// 72 temas, 20 perguntas por tema (1.440 perguntas). Editar aqui não exige build:
 // basta publicar este arquivo (o build só atualiza o selo de versão
 // no index.html). Não renomear as chaves dos temas: recordes, álbum
 // e salas usam a chave como identidade do tema.
@@ -4144,6 +4144,684 @@
               ],
               "correct": 3,
               "why": "O relógio de sol marca o tempo pela posição da sombra ao longo do dia."
+            }
+          ]
+        },
+        "kids-games-blocos-construcao": {
+          "age": "10-14",
+          "name": "Mundo dos Blocos e Construção Kids (10 a 14 anos)",
+          "questions": [
+            {
+              "question": "Em Minecraft, qual ferramenta é a ideal para minerar pedra e minérios?",
+              "answers": [
+                "Machado de madeira",
+                "Picareta",
+                "Pá de pedra",
+                "Tesoura"
+              ],
+              "correct": 1,
+              "why": "A picareta é a ferramenta de minerar: sem ela, muitos minérios nem caem como item."
+            },
+            {
+              "question": "No modo Criativo de Minecraft, o que o jogador pode fazer que não consegue no modo Sobrevivência?",
+              "answers": [
+                "Dormir numa cama",
+                "Plantar trigo",
+                "Usar uma fornalha",
+                "Voar e pegar blocos sem limite"
+              ],
+              "correct": 3,
+              "why": "No Criativo há voo e blocos infinitos, perfeito para construir sem se preocupar com recursos."
+            },
+            {
+              "question": "Qual material é usado para fazer a primeira picareta em Minecraft, logo no começo do jogo?",
+              "answers": [
+                "Madeira",
+                "Ferro",
+                "Ouro",
+                "Diamante"
+              ],
+              "correct": 0,
+              "why": "A jornada começa com madeira: tábuas e gravetos viram a primeira picareta, que libera a pedra."
+            },
+            {
+              "question": "Em Minecraft, para que serve uma cama?",
+              "answers": [
+                "Guardar itens",
+                "Cozinhar comida",
+                "Dormir e pular a noite",
+                "Encantar ferramentas"
+              ],
+              "correct": 2,
+              "why": "Dormir na cama faz a noite passar rápido e marca o ponto onde você renasce."
+            },
+            {
+              "question": "O que é um 'bioma' num jogo de mundo aberto como Minecraft?",
+              "answers": [
+                "Um tipo de ferramenta",
+                "Um monstro da noite",
+                "Uma região com clima e paisagem próprios, como deserto ou floresta",
+                "Um feitiço de construção"
+              ],
+              "correct": 2,
+              "why": "Biomas são as regiões do mundo: deserto, floresta, neve e oceano têm blocos, plantas e animais diferentes."
+            },
+            {
+              "question": "Em Roblox, qual é o nome da ferramenta oficial para criar os próprios jogos?",
+              "answers": [
+                "Roblox Studio",
+                "Roblox Paint",
+                "Roblox Maker Jr.",
+                "Roblox Cinema"
+              ],
+              "correct": 0,
+              "why": "No Roblox Studio qualquer pessoa pode montar mundos e programar as regras do próprio jogo."
+            },
+            {
+              "question": "Num jogo do tipo 'obby' no Roblox, qual é o objetivo principal?",
+              "answers": [
+                "Plantar uma fazenda",
+                "Vender itens numa loja",
+                "Decorar uma casa",
+                "Superar obstáculos pulando de plataforma em plataforma"
+              ],
+              "correct": 3,
+              "why": "Obby vem de 'obstacle course', percurso de obstáculos: pular, desviar e chegar ao fim das fases."
+            },
+            {
+              "question": "Qual linguagem de programação é usada para dar vida aos jogos criados no Roblox Studio?",
+              "answers": [
+                "Python",
+                "Lua",
+                "HTML",
+                "Java"
+              ],
+              "correct": 1,
+              "why": "Os scripts do Roblox são escritos em Lua, uma linguagem leve e boa para começar a programar."
+            },
+            {
+              "question": "Em Minecraft, qual bloco vermelho funciona como 'eletricidade' para ligar portas, luzes e mecanismos?",
+              "answers": [
+                "Redstone",
+                "Obsidiana",
+                "Quartzo",
+                "Esmeralda"
+              ],
+              "correct": 0,
+              "why": "A redstone conduz sinal como um fio elétrico e permite criar portas automáticas e máquinas."
+            },
+            {
+              "question": "Qual destes jogos é famoso por construir cidades inteiras, com ruas, casas e até prefeitura?",
+              "answers": [
+                "Mario Kart",
+                "Tetris",
+                "SimCity",
+                "Pac-Man"
+              ],
+              "correct": 2,
+              "why": "Em SimCity você é o prefeito: zoneia bairros, liga água e energia e cuida do orçamento da cidade."
+            },
+            {
+              "question": "Em The Sims, o que o modo Construção permite fazer?",
+              "answers": [
+                "Correr de kart",
+                "Levantar paredes, colocar portas, janelas e decorar a casa",
+                "Lutar contra chefões",
+                "Pilotar aviões"
+              ],
+              "correct": 1,
+              "why": "No modo Construção você projeta a casa dos Sims do terreno ao telhado, cômodo por cômodo."
+            },
+            {
+              "question": "Em Animal Crossing: New Horizons, onde o jogador constrói e decora sua nova casa?",
+              "answers": [
+                "Numa estação espacial",
+                "Num castelo medieval",
+                "Numa cidade subterrânea",
+                "Numa ilha deserta"
+              ],
+              "correct": 3,
+              "why": "O jogo começa numa ilha deserta que você transforma aos poucos, com vizinhos animais e muita decoração."
+            },
+            {
+              "question": "Qual é o nome do modo de Fortnite em que os jogadores criam suas próprias ilhas e minijogos?",
+              "answers": [
+                "Modo História",
+                "Modo Corrida",
+                "Modo Fazenda",
+                "Modo Criativo"
+              ],
+              "correct": 3,
+              "why": "No Modo Criativo do Fortnite dá para montar ilhas, pistas e minijogos para jogar com amigos."
+            },
+            {
+              "question": "Em Minecraft, qual minério azul e brilhante é um dos mais desejados para fazer ferramentas fortes?",
+              "answers": [
+                "Carvão",
+                "Diamante",
+                "Cobre",
+                "Sílex"
+              ],
+              "correct": 1,
+              "why": "O diamante fica bem fundo no mundo e rende ferramentas e armaduras muito resistentes."
+            },
+            {
+              "question": "O que significa dizer que um jogo é 'sandbox' (caixa de areia)?",
+              "answers": [
+                "Ele só funciona na praia",
+                "Ele não tem som",
+                "Ele dá liberdade para criar e explorar do seu jeito, sem um caminho único",
+                "Ele dura só dez minutos"
+              ],
+              "correct": 2,
+              "why": "Sandbox é o jogo-caixa-de-areia: você decide o que construir, explorar e inventar, sem ordem obrigatória."
+            },
+            {
+              "question": "Em Terraria, além de explorar cavernas, o que o jogador precisa construir para os moradores da vila ficarem?",
+              "answers": [
+                "Casas com parede, porta, luz e móveis",
+                "Um shopping",
+                "Uma estação de trem",
+                "Uma pista de corrida"
+              ],
+              "correct": 0,
+              "why": "Cada morador de Terraria pede uma casinha completa para se mudar para a sua vila."
+            },
+            {
+              "question": "Nos jogos de LEGO, o que acontece quando você quebra objetos do cenário?",
+              "answers": [
+                "Você perde o jogo",
+                "Caem pecinhas e moedas para coletar",
+                "O cenário fica preto e branco",
+                "Nada acontece"
+              ],
+              "correct": 1,
+              "why": "Quebrar o cenário nos jogos de LEGO espalha pecinhas coloridas que servem para montar e pontuar."
+            },
+            {
+              "question": "Em Minecraft, qual é a ordem certa de força das picaretas, da mais fraca para a mais forte?",
+              "answers": [
+                "Ferro, madeira, pedra, diamante",
+                "Diamante, ouro, pedra, madeira",
+                "Pedra, madeira, diamante, ferro",
+                "Madeira, pedra, ferro, diamante"
+              ],
+              "correct": 3,
+              "why": "A progressão clássica é madeira, pedra, ferro e diamante — cada uma minera materiais melhores."
+            },
+            {
+              "question": "Qual jogo de construção coloca você para montar parques de diversões com montanhas-russas?",
+              "answers": [
+                "RollerCoaster Tycoon",
+                "FIFA",
+                "Street Fighter",
+                "Just Dance"
+              ],
+              "correct": 0,
+              "why": "Em RollerCoaster Tycoon você desenha as montanhas-russas e administra o parque inteiro."
+            },
+            {
+              "question": "Em Minecraft, o que um jogador faz ao 'craftar' um item?",
+              "answers": [
+                "Vende o item para outro jogador",
+                "Apaga o item do inventário",
+                "Combina materiais na grade de criação para montar um item novo",
+                "Troca o item de cor"
+              ],
+              "correct": 2,
+              "why": "Craftar é montar: juntando tábuas e gravetos na grade certa, nasce uma ferramenta, uma cama, uma tocha..."
+            }
+          ]
+        },
+        "kids-games-mascotes-classicos": {
+          "age": "10-14",
+          "name": "Mascotes e Aventuras Clássicas Kids (10 a 14 anos)",
+          "questions": [
+            {
+              "question": "Qual é o nome do irmão mais novo do Mario, que usa boné e roupa verdes?",
+              "answers": [
+                "Wario",
+                "Luigi",
+                "Toad",
+                "Yoshi"
+              ],
+              "correct": 1,
+              "why": "Luigi é o irmão mais alto e medroso do Mario e estrela seus próprios jogos de mansões assombradas."
+            },
+            {
+              "question": "Em Sonic, o que o ouriço azul coleta correndo pelas fases e que o protege de perder uma vida ao encostar num inimigo?",
+              "answers": [
+                "Anéis dourados",
+                "Estrelas",
+                "Corações",
+                "Moedas de ouro"
+              ],
+              "correct": 0,
+              "why": "Os anéis dourados são a marca do Sonic: com pelo menos um, ele sobrevive a um golpe."
+            },
+            {
+              "question": "Qual dinossauro verde e simpático serve de montaria para o Mario e come frutas com a língua comprida?",
+              "answers": [
+                "Donkey Kong",
+                "Bowser",
+                "Yoshi",
+                "Birdo"
+              ],
+              "correct": 2,
+              "why": "O Yoshi carrega o Mario nas costas, engole inimigos e transforma tudo em ovinhos."
+            },
+            {
+              "question": "Na série Pokémon, qual é o objetivo de um Treinador ao sair em jornada?",
+              "answers": [
+                "Construir uma cidade",
+                "Capturar, treinar Pokémon e vencer ginásios",
+                "Virar piloto de corrida",
+                "Cozinhar para restaurantes"
+              ],
+              "correct": 1,
+              "why": "O Treinador captura Pokémon, monta seu time e desafia líderes de ginásio rumo à Liga Pokémon."
+            },
+            {
+              "question": "Qual personagem amarelo e redondo foge de fantasmas num labirinto comendo pontinhos?",
+              "answers": [
+                "Kirby",
+                "Q*bert",
+                "Bomberman",
+                "Pac-Man"
+              ],
+              "correct": 3,
+              "why": "Pac-Man nasceu nos fliperamas em 1980 e virou um dos mascotes mais conhecidos dos games."
+            },
+            {
+              "question": "Qual bolinha rosa da Nintendo infla como balão para voar e copia os poderes dos inimigos que engole?",
+              "answers": [
+                "Toadette",
+                "Jigglypuff",
+                "Peach",
+                "Kirby"
+              ],
+              "correct": 3,
+              "why": "Kirby engole inimigos e copia suas habilidades, como virar espadachim ou soltar fogo."
+            },
+            {
+              "question": "Quem é o gorila grandão da Nintendo que adora bananas e já foi rival do Mario nos fliperamas?",
+              "answers": [
+                "King K. Rool",
+                "Donkey Kong",
+                "Cranky Kong",
+                "Diddy Kong"
+              ],
+              "correct": 1,
+              "why": "Donkey Kong estreou em 1981 jogando barris no Mario e depois ganhou suas próprias aventuras na selva."
+            },
+            {
+              "question": "Em The Legend of Zelda, qual é o nome do herói de roupa verde que empunha espada e escudo?",
+              "answers": [
+                "Zelda",
+                "Ganondorf",
+                "Link",
+                "Epona"
+              ],
+              "correct": 2,
+              "why": "O herói é o Link; Zelda é a princesa que dá nome à série."
+            },
+            {
+              "question": "Qual raposa de duas caudas é a melhor amiga e parceira de aventuras do Sonic?",
+              "answers": [
+                "Tails",
+                "Knuckles",
+                "Amy",
+                "Shadow"
+              ],
+              "correct": 0,
+              "why": "Miles 'Tails' Prower gira as duas caudas como hélice para voar ao lado do Sonic."
+            },
+            {
+              "question": "Em Crash Bandicoot, o que o personagem coleta ao quebrar caixas pelo caminho?",
+              "answers": [
+                "Anéis",
+                "Frutas Wumpa",
+                "Moedas de chocolate",
+                "Estrelas cadentes"
+              ],
+              "correct": 1,
+              "why": "As frutas Wumpa são o lanche favorito do Crash: juntando 100, ele ganha uma vida extra."
+            },
+            {
+              "question": "Qual é o nome da princesa do Reino Cogumelo que o Mario vive resgatando?",
+              "answers": [
+                "Daisy",
+                "Pauline",
+                "Rosalina",
+                "Peach"
+              ],
+              "correct": 3,
+              "why": "A Princesa Peach governa o Reino Cogumelo e também pilota kart e joga tênis com a turma."
+            },
+            {
+              "question": "Qual mascote de orelhas pontudas e cauda em forma de raio representa a série Pokémon?",
+              "answers": [
+                "Pikachu",
+                "Snorlax",
+                "Charmander",
+                "Eevee"
+              ],
+              "correct": 0,
+              "why": "O Pikachu é o Pokémon elétrico mais famoso do mundo, parceiro do Ash no desenho."
+            },
+            {
+              "question": "Em Rayman, qual é a característica mais curiosa do herói?",
+              "answers": [
+                "Ele tem asas de morcego",
+                "Ele é feito de blocos",
+                "Ele não tem braços nem pernas ligando as mãos e os pés ao corpo",
+                "Ele usa um capacete de astronauta"
+              ],
+              "correct": 2,
+              "why": "As mãos e os pés do Rayman flutuam soltos, sem braços nem pernas — e ele soca de longe!"
+            },
+            {
+              "question": "Qual porco-espinho... ops, qual equidna vermelho guarda a Esmeralda Mestra na ilha flutuante dos jogos do Sonic?",
+              "answers": [
+                "Shadow",
+                "Knuckles",
+                "Vector",
+                "Espio"
+              ],
+              "correct": 1,
+              "why": "Knuckles é o guardião da Esmeralda Mestra e escala paredes com as garras das luvas."
+            },
+            {
+              "question": "Em Mega Man, o que o herói robô ganha ao derrotar cada chefe robô?",
+              "answers": [
+                "Uma nova casa",
+                "Um carro voador",
+                "Um chapéu novo",
+                "A arma especial daquele chefe"
+              ],
+              "correct": 3,
+              "why": "Mega Man copia a arma de cada chefe vencido, e cada arma é forte contra outro chefe."
+            },
+            {
+              "question": "Qual é o nome do encanador rival e ganancioso do Mario, de roupa amarela e bigode em zigue-zague?",
+              "answers": [
+                "Wario",
+                "Bowser Jr.",
+                "Toadsworth",
+                "Waluigi"
+              ],
+              "correct": 0,
+              "why": "O Wario é o rival comilão e interesseiro do Mario, estrela de jogos de minijogos malucos."
+            },
+            {
+              "question": "Na série Spyro, qual é a espécie do herói roxo que cospe fogo e plana com as asinhas?",
+              "answers": [
+                "Um cavalo",
+                "Um dinossauro",
+                "Um dragão",
+                "Um morcego"
+              ],
+              "correct": 2,
+              "why": "Spyro é um dragãozinho roxo que resgata os outros dragões e coleta gemas brilhantes."
+            },
+            {
+              "question": "Qual personagem da Nintendo usa um aspirador especial para capturar fantasmas numa mansão?",
+              "answers": [
+                "Mario",
+                "Professor E. Gadd",
+                "Luigi",
+                "Toad"
+              ],
+              "correct": 2,
+              "why": "Nos jogos Luigi's Mansion, o Luigi caça fantasmas com o aspirador Poltergust, morrendo de medo."
+            },
+            {
+              "question": "Em Pac-Man, o que acontece quando ele come um pontinho grande e brilhante nos cantos do labirinto?",
+              "answers": [
+                "Os fantasmas ficam azuis e podem ser comidos por alguns segundos",
+                "O labirinto muda de cor para sempre",
+                "Pac-Man ganha asas",
+                "O jogo termina na hora"
+              ],
+              "correct": 0,
+              "why": "A bolinha de poder vira o jogo: por poucos segundos, é o Pac-Man quem caça os fantasmas."
+            },
+            {
+              "question": "Qual trio de Pokémon iniciais o jogador escolhe no começo dos jogos clássicos de Kanto?",
+              "answers": [
+                "Pikachu, Eevee e Meowth",
+                "Chikorita, Cyndaquil e Totodile",
+                "Treecko, Torchic e Mudkip",
+                "Bulbasaur, Charmander e Squirtle"
+              ],
+              "correct": 3,
+              "why": "Em Kanto, a escolha clássica é entre o planta Bulbasaur, o fogo Charmander e a água Squirtle."
+            }
+          ]
+        },
+        "kids-games-online-esports": {
+          "age": "10-14",
+          "name": "Games Online e Esportes Eletrônicos Kids (10 a 14 anos)",
+          "questions": [
+            {
+              "question": "O que significa a sigla 'eSports'?",
+              "answers": [
+                "Jogos de tabuleiro eletrônicos",
+                "Um console novo",
+                "Esportes eletrônicos: competições organizadas de videogame",
+                "Jogos só para celular"
+              ],
+              "correct": 2,
+              "why": "eSports são os esportes eletrônicos: campeonatos de games com times, torcida, narradores e troféus."
+            },
+            {
+              "question": "Num jogo online, o que é o 'ping' (ou latência)?",
+              "answers": [
+                "O tempo que a informação leva para ir do seu aparelho até o servidor e voltar",
+                "A quantidade de moedas",
+                "Um tipo de mapa",
+                "O nome do personagem"
+              ],
+              "correct": 0,
+              "why": "Ping baixo significa resposta rápida; ping alto deixa o jogo 'atrasado', o famoso lag."
+            },
+            {
+              "question": "Qual destas atitudes é a certa ao jogar online com outras pessoas?",
+              "answers": [
+                "Passar seu endereço para novos amigos do jogo",
+                "Tratar todo mundo com respeito e não compartilhar dados pessoais",
+                "Usar a senha de um amigo para entrar na conta dele",
+                "Xingar quem joga mal"
+              ],
+              "correct": 1,
+              "why": "Respeito e privacidade: nunca compartilhe endereço, escola ou senhas com pessoas que só conhece do jogo."
+            },
+            {
+              "question": "Em Rocket League, qual é a mistura maluca que faz o sucesso do jogo?",
+              "answers": [
+                "Corrida com aviões",
+                "Golfe com foguetes",
+                "Basquete com robôs gigantes",
+                "Futebol com carros"
+              ],
+              "correct": 3,
+              "why": "Rocket League é futebol jogado com carros que pulam e voam para empurrar a bola gigante ao gol."
+            },
+            {
+              "question": "O que é um 'servidor' num jogo online?",
+              "answers": [
+                "Um computador que conecta os jogadores e guarda o estado da partida",
+                "O controle do videogame",
+                "Um personagem que serve comida",
+                "Um tipo de fase secreta"
+              ],
+              "correct": 0,
+              "why": "O servidor é o computador central que recebe as ações de todos e mantém a partida sincronizada."
+            },
+            {
+              "question": "Qual jogo de futebol virtual é famoso pelos campeonatos mundiais e pelos times com jogadores reais?",
+              "answers": [
+                "Rocket League",
+                "Mario Strikers",
+                "FIFA / EA Sports FC",
+                "Captain Tsubasa"
+              ],
+              "correct": 2,
+              "why": "A série FIFA, hoje EA Sports FC, recria times e craques reais e tem campeonato mundial próprio."
+            },
+            {
+              "question": "O que faz um 'narrador' (caster) numa transmissão de eSports?",
+              "answers": [
+                "Conserta os computadores",
+                "Conta o que está acontecendo na partida para quem assiste",
+                "Joga no lugar dos competidores",
+                "Vende ingressos na porta"
+              ],
+              "correct": 1,
+              "why": "Como no futebol da TV, o narrador e o comentarista explicam as jogadas e deixam a partida emocionante."
+            },
+            {
+              "question": "Qual é o nome da competição em que os jogadores vão sendo eliminados rodada a rodada até sobrar um campeão?",
+              "answers": [
+                "Amistoso",
+                "Treino fechado",
+                "Aquecimento",
+                "Torneio eliminatório (mata-mata)"
+              ],
+              "correct": 3,
+              "why": "No mata-mata, quem perde sai; quem vence avança até a grande final."
+            },
+            {
+              "question": "Em Fall Guys, como os jogadores avançam nas fases malucas e coloridas?",
+              "answers": [
+                "Correndo, pulando e se equilibrando sem cair, até restar poucos",
+                "Cozinhando pratos",
+                "Decorando casas",
+                "Respondendo perguntas de matemática"
+              ],
+              "correct": 0,
+              "why": "Fall Guys é uma gincana gigante: dezenas de feijõezinhos disputam provas até sobrar o vencedor."
+            },
+            {
+              "question": "O que é o 'chat de voz' num jogo em equipe?",
+              "answers": [
+                "Uma música do jogo",
+                "Um robô que joga sozinho",
+                "Um microfone para conversar e combinar jogadas com o time",
+                "Um botão para desligar o som"
+              ],
+              "correct": 2,
+              "why": "O chat de voz ajuda o time a se coordenar — e deve ser usado com respeito e só com quem você conhece."
+            },
+            {
+              "question": "Qual país é famoso por lotar arenas em finais de League of Legends e ter times campeões mundiais?",
+              "answers": [
+                "Brasil",
+                "Canadá",
+                "Coreia do Sul",
+                "Egito"
+              ],
+              "correct": 2,
+              "why": "A Coreia do Sul é uma potência dos eSports, com arenas cheias e vários títulos mundiais de LoL."
+            },
+            {
+              "question": "O que significa 'GG' no fim de uma partida online?",
+              "answers": [
+                "'Good game': bom jogo, um cumprimento esportivo",
+                "'Ganhamos de goleada'",
+                "'Game over, geral'",
+                "'Guarda o gold'"
+              ],
+              "correct": 0,
+              "why": "GG vem de 'good game' e é o aperto de mão virtual para reconhecer o bom jogo do adversário."
+            },
+            {
+              "question": "Num campeonato de eSports, para que serve o 'técnico' (coach) de um time?",
+              "answers": [
+                "Para jogar no lugar de todos",
+                "Para cuidar da lanchonete",
+                "Para narrar a partida",
+                "Para montar estratégias, estudar o adversário e treinar a equipe"
+              ],
+              "correct": 3,
+              "why": "O coach prepara o time como no esporte tradicional: tática, treino e análise dos rivais."
+            },
+            {
+              "question": "Qual destes é um cuidado importante antes de uma partida online importante?",
+              "answers": [
+                "Jogar sem dormir a noite toda",
+                "Testar a conexão e deixar o aparelho carregado",
+                "Desligar o roteador no meio",
+                "Emprestar a conta para um desconhecido"
+              ],
+              "correct": 1,
+              "why": "Conexão estável e bateria cheia evitam cair no meio da partida e prejudicar o time."
+            },
+            {
+              "question": "Em Among Us, qual é a tarefa dos tripulantes da nave?",
+              "answers": [
+                "Consertar a nave e descobrir quem é o impostor",
+                "Construir uma cidade",
+                "Correr de kart no espaço",
+                "Plantar flores no jardim"
+              ],
+              "correct": 0,
+              "why": "Os tripulantes fazem tarefas e votam para expulsar o impostor escondido entre eles."
+            },
+            {
+              "question": "O que é uma 'partida ranqueada' num jogo online?",
+              "answers": [
+                "Uma partida sem regras",
+                "Uma partida só para assistir",
+                "Uma partida que vale pontos e posição num ranking de habilidade",
+                "Uma partida de treino contra o computador"
+              ],
+              "correct": 2,
+              "why": "Na ranqueada, vencer sobe sua posição no ranking e você enfrenta jogadores de nível parecido."
+            },
+            {
+              "question": "Qual jogo de dança usa o corpo todo e virou competição em eventos de games?",
+              "answers": [
+                "Guitar Hero",
+                "Just Dance",
+                "Tetris Effect",
+                "Wii Sports"
+              ],
+              "correct": 1,
+              "why": "Em Just Dance você imita a coreografia da tela e pontua conforme acerta os movimentos."
+            },
+            {
+              "question": "Por que os campeonatos de eSports costumam ter regras de idade mínima para competir?",
+              "answers": [
+                "Para o jogo ficar mais difícil",
+                "Porque crianças não gostam de games",
+                "Para vender mais ingressos",
+                "Para proteger os jogadores jovens e organizar categorias justas"
+              ],
+              "correct": 3,
+              "why": "A idade mínima protege os mais novos e separa as categorias, como acontece nos esportes tradicionais."
+            },
+            {
+              "question": "O que um jogador deve fazer se alguém no jogo online começar a ofender ou pedir informações pessoais?",
+              "answers": [
+                "Responder ofendendo de volta",
+                "Apagar o jogo e não contar para ninguém",
+                "Passar as informações para a pessoa parar",
+                "Bloquear, denunciar no jogo e contar para um adulto de confiança"
+              ],
+              "correct": 3,
+              "why": "Bloquear e denunciar dentro do jogo e avisar um adulto é o caminho certo para ficar seguro online."
+            },
+            {
+              "question": "Qual é o nome do troféu mais famoso dos campeonatos mundiais de League of Legends, levantado pelo time campeão?",
+              "answers": [
+                "Taça das Casas",
+                "Troféu do Invocador (Summoner's Cup)",
+                "Copa do Mundo de Clubes",
+                "Medalha de Ouro Olímpica"
+              ],
+              "correct": 1,
+              "why": "A Summoner's Cup é a taça gigante que o time campeão mundial de LoL levanta no palco."
             }
           ]
         },

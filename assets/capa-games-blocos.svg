@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-label="Arte Horizonte Calmo de blocos de construção coloridos sob constelação">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1230"/><stop offset=".62" stop-color="#050814"/><stop offset="1" stop-color="#03040a"/></linearGradient>
+<radialGradient id="glow" cx=".5" cy=".42" r=".55"><stop offset="0" stop-color="#f2c078" stop-opacity=".38"/><stop offset="1" stop-color="#f2c078" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="640" height="360" fill="url(#sky)"/><rect width="640" height="360" fill="url(#glow)"/>
+<g fill="#fdf3e3"><circle cx="40" cy="40" r="2" opacity="0.9"/><circle cx="96" cy="86" r="1.5" opacity="0.6"/><circle cx="150" cy="34" r="1.8" opacity="0.8"/><circle cx="220" cy="70" r="1.4" opacity="0.55"/><circle cx="300" cy="38" r="2" opacity="0.85"/><circle cx="372" cy="82" r="1.5" opacity="0.6"/><circle cx="448" cy="40" r="1.8" opacity="0.8"/><circle cx="500" cy="110" r="1.4" opacity="0.55"/><circle cx="600" cy="140" r="1.7" opacity="0.7"/><circle cx="70" cy="150" r="1.4" opacity="0.5"/><circle cx="580" cy="210" r="1.5" opacity="0.5"/></g>
+<g stroke="#9db4ff" stroke-width="1" opacity=".55" fill="none"><polyline points="40,40 96,86 150,34 220,70 300,38"/></g>
+<circle cx="548" cy="62" r="26" fill="#fdf3e3"/><circle cx="538" cy="54" r="23" fill="#0b1230"/>
+<g><polygon points="230,205 282,179.0 334,205 282,231.0" fill="#f2c078"/><polygon points="230,205 282,231.0 282,283.0 230,257" fill="#b96a32"/><polygon points="334,205 282,231.0 282,283.0 334,257" fill="#8a4b24"/></g><g><polygon points="300,160 352,134.0 404,160 352,186.0" fill="#7ee0c3"/><polygon points="300,160 352,186.0 352,238.0 300,212" fill="#2e8f76"/><polygon points="404,160 352,186.0 352,238.0 404,212" fill="#1f6b57"/></g><g><polygon points="370,205 422,179.0 474,205 422,231.0" fill="#a78bfa"/><polygon points="370,205 422,231.0 422,283.0 370,257" fill="#6d4fc2"/><polygon points="474,205 422,231.0 422,283.0 474,257" fill="#4c348f"/></g><g><polygon points="300,95 340,75.0 380,95 340,115.0" fill="#fdf3e3"/><polygon points="300,95 340,115.0 340,155.0 300,135" fill="#d9b98a"/><polygon points="380,95 340,115.0 340,155.0 380,135" fill="#b28c5a"/></g>
+<path d="M0 316 Q150 272 320 300 T640 292 V360 H0 Z" fill="#0a1a16"/>
+<path d="M0 316 Q150 272 320 300 T640 292" fill="none" stroke="#7ee0c3" stroke-width="2" opacity=".5"/>
+</svg>

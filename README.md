@@ -651,3 +651,13 @@ Dois ajustes aprovados pelo Thiago no mesmo dia do lançamento do Modo TV.
 - **Avanço automático:** depois da revelação, com tempo de leitura proporcional à explicação (9 a 18 segundos, contagem visível na TV e nos celulares), a próxima pergunta entra sozinha se ninguém tocar. O administrador pode avançar antes pelo botão.
 - **Resiliência:** se o celular que administra sair ou sumir, a sala não fecha: a televisão retoma o controle, a partida continua e qualquer jogador pode assumir a administração pelo celular. Fechar a sala continua sendo sair pela televisão. Sem administrador, o fluxo anterior segue valendo (tema e começo pela própria TV).
 - **Validação:** simulação em jsdom com TV + dois celulares (Firebase falso compartilhado): criar sala, assumir administração, segundo jogador vendo quem administra, começar/revelar/avançar pelo celular, avanço automático sem tocar, partida completa de 20 perguntas até o pódio, saída do administrador sem fechar a sala, TV retomando e fechando a sala, Desafios/Quiz da Virada intactos e Solo sem "Treino" na aba Jogar. Não testado em TV/celular reais nem contra o Firebase ao vivo.
+
+## Três temas de games para 10 a 14 anos (01/01/2027)
+
+Pedido do Thiago: 3 quizzes sobre games para crianças de 10 a 14 anos, no padrão do catálogo.
+
+- **Catálogo agora com 72 temas e 1.440 perguntas.** Entraram, com filtro de idade 10–14 e 20 perguntas com explicação cada um: **nº 70 Mundo dos Blocos e Construção Kids** (`kids-games-blocos-construcao`), **nº 71 Mascotes e Aventuras Clássicas Kids** (`kids-games-mascotes-classicos`) e **nº 72 Games Online e Esportes Eletrônicos Kids** (`kids-games-online-esports`). Posição da correta distribuída 5/5/5/5 em cada tema; nenhuma pergunta repetida do catálogo.
+- **Categoria nova "Games"** na organização por assunto (o tema misto Filmes, Desenhos e Games continua em Cinema, TV e Cultura Pop). Busca por nome, categoria ou número (70, 71, 72) funcionando como nos demais temas.
+- **Capas próprias** em arte original Horizonte Calmo (`assets/capa-games-blocos.svg`, `assets/capa-games-mascotes.svg`, `assets/capa-games-esports.svg`), sem arte nem marca de jogo de terceiros.
+- **Conteúdo adequado à faixa:** sem violência gráfica e sem incentivo a compras dentro de jogos; o tema online inclui segurança (privacidade, bloqueio/denúncia, respeito) como parte das perguntas.
+- **Contagens atuais acompanhando o catálogo:** álbum e conquista lendária Cartógrafo do QuizVerso passam a mirar os 72 temas; metadados da página atualizados. Matérias antigas das Novidades seguem como registro da época. Desafios/vitrine, Quiz da Virada, ranking, Modo TV e Solo sem mudança de regra.
