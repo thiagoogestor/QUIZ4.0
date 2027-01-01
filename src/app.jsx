@@ -136,6 +136,22 @@
         { icon: "⬟", label: "Pentágono", chip: "bg-violet-500" },
         { icon: "⬢", label: "Hexágono", chip: "bg-orange-500" },
       ];
+      // 📺 Modo TV (01/01/2027, conceito aprovado pelo Thiago): o
+      // computador na televisão é a tela de apresentação (não joga) e
+      // cada celular vira controle, só com as alternativas. Letra, cor
+      // e forma de cada alternativa são IDÊNTICAS nas duas telas.
+      const TV_ALTS = [
+        { letter: "A", icon: "▲", label: "Triângulo", bg: "#e11d48" },
+        { letter: "B", icon: "◆", label: "Losango", bg: "#b45309" },
+        { letter: "C", icon: "●", label: "Círculo", bg: "#0284c7" },
+        { letter: "D", icon: "■", label: "Quadrado", bg: "#059669" },
+      ];
+      // A sala TV mora na mesma sala da Arena, sem campo novo no
+      // Firebase (as regras publicadas fecham os campos do estado):
+      // o código nasce com prefixo TV (TV + 3 caracteres) e é ele que
+      // diz a todos os aparelhos que aquela sala é de TV. Códigos da
+      // Arena normal nunca nascem com esse prefixo.
+      function isTvRoomCode(code) { return /^TV[A-Z0-9]{3}$/.test(String(code || "").toUpperCase()); }
       const TEAMS = {
         azul: { label: "Time Azul", dot: "bg-sky-400", text: "text-sky-300", ring: "border-sky-400 bg-sky-500/20" },
         verde: { label: "Time Verde", dot: "bg-emerald-400", text: "text-emerald-300", ring: "border-emerald-400 bg-emerald-500/20" },
@@ -260,6 +276,26 @@
       // item aqui com destino interno válido (home, jornada, treino ou
       // desafios) — o feed ordena da mais recente para a mais antiga.
       const NEWS_POSTS = [
+        {
+          id: "modo-tv",
+          category: "Novo modo",
+          date: "2027-01-01",
+          title: "Modo TV: pergunta na televisão, resposta no celular",
+          summary: "Conecte o computador na televisão, crie a sala TV e todo mundo responde pelo celular, só tocando na alternativa. A pergunta, o tempo e o placar ficam na tela grande, legíveis do sofá.",
+          img: "assets/arena-horizonte.svg",
+          gradient: "from-sky-600 via-indigo-700 to-slate-950",
+          imgAlt: "Arte Horizonte Calmo da matéria do Modo TV",
+          destination: { type: "tv", label: "Criar uma sala TV" },
+          body: [
+            { heading: "Como funciona", paragraphs: [
+              "Na aba Jogar, toque em Criar sala TV no computador ligado à televisão. Essa tela vira a apresentação: ela não joga, só mostra a pergunta gigante, as alternativas, o tempo, o placar e, o tempo todo, o código da sala e o QR code.",
+              "Cada pessoa entra pelo celular com o código ou o QR, escreve o nome e responde tocando na alternativa — no celular só aparecem os quatro botões coloridos, com a mesma letra, cor e forma da televisão. Dá para entrar mesmo com a partida já começada.",
+            ] },
+            { heading: "Revelação na tela grande", paragraphs: [
+              "Quando todo mundo responde ou o tempo acaba, a televisão revela a resposta certa e o placar, e cada celular mostra o resultado daquela pergunta. O som de acerto ou erro só toca nessa hora, nunca antes, para ninguém entregar a resposta no meio da pergunta.",
+            ] },
+          ],
+        },
         {
           id: "ranking-mundial-quiz-da-virada",
           category: "Desafios",
@@ -1176,12 +1212,22 @@ const playSound = (type) => {
         const [started, setStarted] = useState(false);
         const [joinCode, setJoinCode] = useState("");
         const [isJoining, setIsJoining] = useState(false);
+        const [createTv, setCreateTv] = useState(false); // intenção de criar sala TV (tela de apresentação)
+        const [roomHostId, setRoomHostId] = useState(null); // id do anfitrião segundo o estado da sala
         const [team, setTeam] = useState(() => { try { const t = JSON.parse(localStorage.getItem("quizverso_prefs") || "{}").team; return (t === "azul" || t === "verde") ? t : null; } catch (e) { return null; } }); // null | "azul" | "verde"
         const [roomClosed, setRoomClosed] = useState(false); // anfitrião saiu e encerrou a sala
         const [quitNotice, setQuitNotice] = useState(false); // anfitrião desistiu e encerrou a partida (sala continua)
         const [hostGone, setHostGone] = useState(false); // anfitrião desconectou: aguardando reconexão (tolerância p/ atualizar a página)
         const [confirmDialog, setConfirmDialog] = useState(null); // confirmação própria na página (sem diálogo nativo do navegador)
         const [answeredCount, setAnsweredCount] = useState(0); // quantos já responderam (visão do anfitrião)
+        // 📺 Sala TV: quem cria é a tela (não joga, não pontua, não
+        // entra no placar); quem entra é jogador-controle. O nó do
+        // anfitrião continua em players (presença/reconexão), mas sai
+        // de todas as listas e contagens visíveis.
+        const tvRoom = !!room && isTvRoomCode(room);
+        const tvHost = tvRoom && isHost;
+        const tvGuest = tvRoom && !isHost;
+        const visiblePlayers = tvRoom ? players.filter((pl) => pl.id !== roomHostId) : players;
         const [lastGain, setLastGain] = useState(null); // pontos ganhos na pergunta atual (feedback)
         const [phase, setPhase] = useState("waiting"); // waiting | countdown | question | ranking | end
         const [questionStartedAt, setQuestionStartedAt] = useState(0);
@@ -1203,6 +1249,9 @@ const playSound = (type) => {
         const lastQidRef = useRef(-1);
         const arenaPrevStartedRef = useRef(undefined); // transição da partida p/ medir começar/terminar uma vez
         const arenaCorrectRef = useRef(0); // acertos próprios na partida da Arena (só o número, sem identidade)
+        const tvHostRef = useRef(false);
+        const tvRevealRef = useRef(-1); // pergunta já revelada automaticamente na TV
+        const tvSoundRef = useRef(-1); // pergunta cujo som de revelação já tocou
         const roomRef = useRef("");
         const isHostRef = useRef(true);
         const screenRef = useRef("lobby");
@@ -1223,6 +1272,7 @@ const playSound = (type) => {
         useEffect(() => { phaseRef.current = phase; }, [phase]);
         useEffect(() => { roomRef.current = room; }, [room]);
         useEffect(() => { isHostRef.current = isHost; }, [isHost]);
+        useEffect(() => { tvHostRef.current = tvHost; }, [tvHost]);
         useEffect(() => { screenRef.current = screen; }, [screen]);
         useEffect(() => { themeRef.current = selectedQuizKey; }, [selectedQuizKey]);
         useEffect(() => { qidRef.current = qid; }, [qid]);
@@ -1519,7 +1569,9 @@ const playSound = (type) => {
               const effectivePid = authUser?.uid || playerIdFallback;
               const playersDb = db.ref(`rooms/${rid}/players`);
               const all = (await playersDb.once("value")).val() || {};
-              const myName = saved.name || name || user?.displayName || "Jogador";
+              const myName = isTvRoomCode(rid) && (st.host === effectivePid || st.host === saved.pid || saved.isHost)
+                ? "Tela da TV"
+                : (saved.name || name || user?.displayName || "Jogador");
               const myTeam = saved.team || team || null;
               let myPoints = saved.myPoints | 0;
               if (all[effectivePid]) myPoints = all[effectivePid].points | 0;
@@ -1536,6 +1588,7 @@ const playSound = (type) => {
               }
               const phase0 = st.phase || (st.started ? "question" : (st.end ? "end" : "waiting"));
               setName(myName); setTeam(myTeam); setIsHost(host);
+              setRoomHostId(host ? effectivePid : (st.host || null));
               setRoom(rid); setGameCode(rid); setJoinCode(rid);
               if (st.theme) setSelectedQuizKey(st.theme);
               else if (saved.selectedQuizKey) setSelectedQuizKey(saved.selectedQuizKey);
@@ -1579,6 +1632,7 @@ useEffect(() => {
 
   // Se o tempo acabar
   if (timeLeft === 0) {
+    if (tvHost) return; // a TV não joga: a revelação automática cuida do resto
     playSound("wrong");
     setPicked(-1); // -1 indica que o tempo acabou
     setLastGain(0);
@@ -1615,6 +1669,45 @@ useEffect(() => {
         const current = quiz?.questions[qid];
         const pct = total ? Math.round(((qid + 1) / total) * 100) : 0;
         useEffect(() => { totalRef.current = total; }, [total]);
+
+        // 📺 Relógio da pergunta no Modo TV: anda mesmo depois de o
+        // jogador tocar (o timer comum para no toque), para a linha de
+        // tempo do controle e da TV nunca congelarem.
+        const [tvNow, setTvNow] = useState(() => Date.now());
+        useEffect(() => {
+          if (!tvRoom || screen !== "game" || phase !== "question") return;
+          setTvNow(Date.now());
+          const iv = setInterval(() => setTvNow(Date.now()), 200);
+          return () => clearInterval(iv);
+        }, [tvRoom, screen, phase, qid]);
+        const tvTimeLeft = questionStartedAt
+          ? Math.max(0, Math.min(15, Math.ceil(15 - (tvNow - questionStartedAt) / 1000)))
+          : timeLeft;
+        // 📺 Revelação automática na TV: quando todos os jogadores
+        // responderam ou o tempo acabou, a TV revela a certa e o
+        // placar sozinha (o anfitrião continua podendo revelar antes
+        // pelo botão). Uma vez por pergunta.
+        useEffect(() => {
+          if (!tvHost || screen !== "game" || phase !== "question") return;
+          const allAnswered = visiblePlayers.length > 0 && answeredCount >= visiblePlayers.length;
+          if (!allAnswered && tvTimeLeft > 0) return;
+          if (tvRevealRef.current === qid) return;
+          // marca só ao revelar: o relógio reroda este efeito a cada
+          // segundo e não pode cancelar a revelação já agendada
+          const t = setTimeout(() => { tvRevealRef.current = qid; showRanking(); }, allAnswered ? 900 : 400);
+          return () => clearTimeout(t);
+        }, [tvHost, screen, phase, qid, answeredCount, visiblePlayers.length, tvTimeLeft]);
+        // 📺 Som de resposta só na revelação: no toque, o celular não
+        // toca nada (não entrega a certa para quem ainda não respondeu).
+        // Na revelação, a TV toca o ding e cada celular toca o seu
+        // acerto/erro. Uma vez por pergunta.
+        useEffect(() => {
+          if (!tvRoom || screen !== "game" || phase !== "ranking") return;
+          if (tvSoundRef.current === qid) return;
+          tvSoundRef.current = qid;
+          if (tvHost) { playSound("correct"); return; }
+          playSound(current && picked === current.c ? "correct" : "wrong");
+        }, [tvRoom, tvHost, screen, phase, qid]);
 
         async function copyCode(){ try{ await navigator.clipboard.writeText(room || gameCode); setCopied(true); setTimeout(()=>setCopied(false),1500);}catch{} }
         async function signInGoogle(){
@@ -1735,6 +1828,7 @@ useEffect(() => {
             try { await players.child(fromId).remove(); } catch (e) {}
           }
           if (isHostRef.current) {
+            setRoomHostId(u.uid);
             try { await db.ref(`rooms/${rid}/state`).update({ host: u.uid }); } catch (e) {}
           }
         }
@@ -1847,6 +1941,7 @@ useEffect(() => {
             }
             roomStateSeenRef.current = true;
             hostIdRef.current = s.host || null;
+            setRoomHostId(s.host || null);
             if (s.theme) setSelectedQuizKey(s.theme);
             const key = s.theme || themeRef.current;
             const totalQ = key && QUIZZES[key] ? normalizeQuizData(QUIZZES[key]).questions.length : 0;
@@ -1855,14 +1950,17 @@ useEffect(() => {
             const wasStarted = arenaPrevStartedRef.current;
             if (s.started && (wasStarted === false || (wasStarted === undefined && newPhase === "countdown" && newQid === 0))) {
               arenaCorrectRef.current = 0;
-              trackEvent("comecar_partida", { modo: "arena", tema: key || "sem_tema", perguntas: totalQ });
+              trackEvent("comecar_partida", { modo: isTvRoomCode(rid) ? "tv" : "arena", tema: key || "sem_tema", perguntas: totalQ });
             } else if (!s.started && wasStarted === true && (s.end === true || newPhase === "end")) {
-              trackEvent("terminar_partida", { modo: "arena", tema: key || "sem_tema", acertos: arenaCorrectRef.current, perguntas: totalQ });
-              const sortedArena = playersRef.current.slice().sort((a, b) => b.points - a.points);
-              const meArena = sortedArena.find((pl) => pl.id === pidRef.current);
-              registerProgress({ mode: "arena", themeKey: key || null, correct: arenaCorrectRef.current, total: (key && QUIZZES[key] && QUIZZES[key].questions) ? QUIZZES[key].questions.length : 0,
-                points: meArena ? meArena.points : 0,
-                arenaWin: !!(meArena && sortedArena[0] && meArena.points > 0 && meArena.points === sortedArena[0].points) });
+              trackEvent("terminar_partida", { modo: isTvRoomCode(rid) ? "tv" : "arena", tema: key || "sem_tema", acertos: arenaCorrectRef.current, perguntas: totalQ });
+              // a tela da TV não jogou: nada de XP/missão/recorde para ela
+              if (!(isTvRoomCode(rid) && isHostRef.current)) {
+                const sortedArena = playersRef.current.filter((pl) => !isTvRoomCode(rid) || pl.id !== hostIdRef.current).slice().sort((a, b) => b.points - a.points);
+                const meArena = sortedArena.find((pl) => pl.id === pidRef.current);
+                registerProgress({ mode: "arena", themeKey: key || null, correct: arenaCorrectRef.current, total: (key && QUIZZES[key] && QUIZZES[key].questions) ? QUIZZES[key].questions.length : 0,
+                  points: meArena ? meArena.points : 0,
+                  arenaWin: !!(meArena && sortedArena[0] && meArena.points > 0 && meArena.points === sortedArena[0].points) });
+              }
             }
             arenaPrevStartedRef.current = !!s.started;
             setStarted(!!s.started);
@@ -1919,17 +2017,27 @@ useEffect(() => {
           listenOffRef.current = () => { players.off("value", onPlayers); state.off("value", onState); };
         }
 
-        function genCode(){ return Math.random().toString(36).slice(2,7).toUpperCase(); }
+        function genCode(){
+          let code = Math.random().toString(36).slice(2,7).toUpperCase();
+          while (isTvRoomCode(code)) code = Math.random().toString(36).slice(2,7).toUpperCase();
+          return code;
+        }
+        function genTvCode(){
+          const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+          let suffix = "";
+          for (let i = 0; i < 3; i++) suffix += chars[Math.floor(Math.random() * chars.length)];
+          return "TV" + suffix;
+        }
 
         // Host: cria sala com codigo sem colisao
         async function handleCreate(){
-          if (!name.trim()) { setErrorMsg("Digite seu nome para criar a sala."); return; }
+          if (!createTv && !name.trim()) { setErrorMsg("Digite seu nome para criar a sala."); return; }
           setErrorMsg(""); setBusy(true);
           try {
             const identity = await ensureIdentity();
             const myPid = identity ? identity.uid : pid;
             cleanupOldRooms();
-            let rid = gameCode;
+            let rid = createTv ? genTvCode() : (isTvRoomCode(gameCode) ? genCode() : gameCode);
             for (let tent = 0; tent < 10; tent++) {
               const snap = await db.ref(`rooms/${rid}/state`).once("value");
               if (!snap.exists()) break;
@@ -1946,16 +2054,19 @@ useEffect(() => {
                 } catch (e) {}
               }
               if (reused) break;
-              rid = genCode();
+              rid = createTv ? genTvCode() : genCode();
             }
             const { players, state } = roomRefs(rid);
             await state.set({ started:false, qid:0, end:false, closed:false, phase:"waiting", theme:selectedQuizKey || null, host: myPid, createdAt: Date.now() });
-            await players.child(myPid).set({ name: user?.displayName || name, points:0, team: team || null });
+            await players.child(myPid).set(createTv
+              ? { name: "Tela da TV", points:0, team: null }
+              : { name: user?.displayName || name, points:0, team: team || null });
             players.child(myPid).onDisconnect().remove();
             rememberRoom(rid);
             setGameCode(rid); setRoomClosed(false);
+            setRoomHostId(myPid);
             setRoom(rid); setIsHost(true); setScreen("waiting");
-            trackEvent("criar_sala", { modo: "arena", tema: selectedQuizKey || "sem_tema" });
+            trackEvent("criar_sala", { modo: createTv ? "tv" : "arena", tema: selectedQuizKey || "sem_tema" });
             listenRoom(rid);
           } catch (e) {
             setErrorMsg("Não consegui criar a sala. Verifique sua conexão e tente de novo.");
@@ -1975,14 +2086,23 @@ useEffect(() => {
             if (!snap.exists()) { setErrorMsg(`Sala "${rid}" não encontrada. Confira o código com o anfitrião.`); return; }
             const st = snap.val() || {};
             if (st.closed) { setErrorMsg("Essa sala foi encerrada pelo anfitrião. Peça um código novo."); return; }
-            if (st.started) { setErrorMsg("Essa partida já começou. Peça para o anfitrião te chamar na próxima rodada."); return; }
+            // na sala TV dá para entrar com a partida já começada (o QR
+            // fica na tela o tempo todo); na Arena normal, espera a próxima
+            if (st.started && !isTvRoomCode(rid)) { setErrorMsg("Essa partida já começou. Peça para o anfitrião te chamar na próxima rodada."); return; }
             const { players } = roomRefs(rid);
-            await players.child(myPid).set({ name: user?.displayName || name, points:0, team: team || null });
+            let myPoints = 0;
+            try {
+              const mineSnap = await players.child(myPid).once("value");
+              if (mineSnap.exists()) myPoints = mineSnap.val().points | 0;
+            } catch (e) {}
+            await players.child(myPid).set({ name: user?.displayName || name, points: myPoints, team: team || null });
             players.child(myPid).onDisconnect().remove();
             rememberRoom(rid);
             setRoomClosed(false);
-            setRoom(rid); setIsHost(false); setScreen("waiting");
-            trackEvent("entrar_sala", { modo: "arena" });
+            setRoomHostId(st.host || null);
+            if (st.theme) setSelectedQuizKey(st.theme);
+            setRoom(rid); setIsHost(false); setScreen(st.started ? "game" : "waiting");
+            trackEvent("entrar_sala", { modo: isTvRoomCode(rid) ? "tv" : "arena" });
             listenRoom(rid);
           } catch (e) {
             setErrorMsg("Não consegui entrar na sala. Verifique sua conexão e tente de novo.");
@@ -1995,6 +2115,7 @@ useEffect(() => {
           const ref = db.ref(`rooms/${rid}/answers/${qIndex}`);
           const { players } = roomRefs(rid);
           let answered = 0;
+          const countedPids = new Set(); // cada jogador conta uma vez só
           setAnsweredCount(0);
           if (opts.skipExisting) {
             // anfitrião atualizou a página: respostas já existentes já foram pontuadas, só conta
@@ -2002,6 +2123,7 @@ useEffect(() => {
               const snap = await ref.once("value");
               const val = snap.val() || {};
               answered = Object.keys(val).length;
+              Object.keys(val).forEach((k) => countedPids.add(k));
               setAnsweredCount(answered);
               await Promise.all(Object.keys(val).map((k) => ref.child(k).child("scored").set(true).catch(() => {})));
             } catch (e) {}
@@ -2010,7 +2132,9 @@ useEffect(() => {
             const v = snap.val() || {};
             const pidAns = snap.key;
             if (!v.at || v.at < startedAt - 3000) return; // ignora resposta antiga/replay
-            if (!opts.skipExisting || !v.scored) { answered++; setAnsweredCount(answered); }
+            if (countedPids.has(pidAns)) return; // já contou este jogador nesta pergunta
+            countedPids.add(pidAns);
+            answered++; setAnsweredCount(answered);
             // marca como pontuada de forma atômica: atualizar a página não pontua de novo
             ref.child(pidAns).child("scored").transaction(
               (cur) => (cur ? undefined : true),
@@ -2087,6 +2211,7 @@ useEffect(() => {
         // 🔁 Host: inicia (limpa respostas antigas e zera pontos → pontuação POR QUIZ)
         async function startGameHost(){
           if (!selectedQuizKey || !quiz) return;
+          if (tvRoom && visiblePlayers.length === 0) return; // TV espera pelo menos um celular entrar
           const rid = room || gameCode;
           const { answers, players } = roomRefs(rid);
           if (answersOffRef.current) { answersOffRef.current(); answersOffRef.current = null; }
@@ -2105,9 +2230,11 @@ useEffect(() => {
         // Jogador: responde
         function chooseAnswer(i){
           if (picked !== null || phase !== "question") return;
+          if (tvHost) return; // a tela da TV não joga
           setPicked(i);
           const isCorrect = current && i === current.c;
-          playSound(isCorrect ? "correct" : "wrong");
+          // no Modo TV o som só toca na revelação, para não entregar a certa
+          if (!tvGuest) playSound(isCorrect ? "correct" : "wrong");
           if (isCorrect) {
             const elapsed = questionStartedAt
               ? Math.min(QUESTION_MS, Math.max(0, Date.now() - questionStartedAt))
@@ -2125,6 +2252,7 @@ useEffect(() => {
 
         // 🔐 Salva histórico e atualiza leaderboard
         async function saveFinalScoreIfNeeded({ theme, totalQ, ended }) {
+          if (tvHostRef.current) return; // a tela da TV não tem recorde
           if (!authUser || !room || !ended || savedOnceRef.current) return;
           savedOnceRef.current = true;
           // lê os pontos frescos do banco (o estado local pode estar atrasado)
@@ -2216,6 +2344,7 @@ useEffect(() => {
           setRoom(""); setPlayers([]); setScreen("lobby"); setLobbyStep("home"); setPhase("waiting");
           setQid(0); setPicked(null); setStarted(false); setSelectedQuizKey(null);
           setIsHost(true); setIsJoining(false); setJoinCode(""); setErrorMsg("");
+          setCreateTv(false); setRoomHostId(null); tvRevealRef.current = -1; tvSoundRef.current = -1;
           setRoomClosed(false); setQuitNotice(false); setRestoring(false); setStreak(0); setAnsweredCount(0); setPrevPositions({});
         }
 
@@ -2277,7 +2406,7 @@ function buildShareText() {
   const norm = selectedQuizKey ? normalizeQuizData(QUIZZES[selectedQuizKey]) : quiz;
   const totalQ = norm?.questions?.length || 0;
 
-  const sorted = players.slice().sort((a, b) => b.points - a.points);
+  const sorted = visiblePlayers.slice().sort((a, b) => b.points - a.points);
   const me =
     sorted.find((p) => p.id === (authUser?.uid || playerIdFallback)) ||
     sorted.find((p) => p.name?.toLowerCase() === (name || "").toLowerCase()) ||
@@ -2298,7 +2427,9 @@ function buildShareText() {
 async function shareRoomInvite() {
   const code = room || gameCode;
   const url = roomInviteLink(code);
-  const text = "Vem jogar QuizVerso comigo! Entre na minha sala da Arena com o código " + code + " — é só abrir o link, escrever seu nome e jogar:";
+  const text = isTvRoomCode(code)
+    ? "Vem jogar QuizVerso na TV! Entre pelo celular com o código " + code + " — é só abrir o link, escrever seu nome e responder tocando na alternativa:"
+    : "Vem jogar QuizVerso comigo! Entre na minha sala da Arena com o código " + code + " — é só abrir o link, escrever seu nome e jogar:";
   if (navigator.share) {
     try {
       await navigator.share({ title: "QuizVerso — convite para a sala", text, url });
@@ -2786,6 +2917,7 @@ async function shareResult() {
         function openNewsDestination(post) {
           if (!post || !post.destination) return;
           trackEvent("novidade_destino", { materia: post.id, destino: post.destination.type });
+          if (post.destination.type === "tv") { openRoom(false, true); scrollToTopNow(); return; }
           if (post.destination.type === "jornada") { openProfile("jornada"); scrollToTopNow(); return; }
           if (post.destination.type === "desafios") { openLocalMode("challenges"); scrollToTopNow(); return; }
           if (post.destination.type === "treino") {
@@ -3019,10 +3151,11 @@ async function shareResult() {
           // Solo volta para a seleção de tema e Desafio para a vitrine:
           // basta limpar `local`, a tela atual já mostra seleção/vitrine.
         }
-        function openRoom(joining) {
+        function openRoom(joining, tv) {
           setRoomReturn(screen === "modes" ? "jogar" : "home");
-          setErrorMsg(""); setIsJoining(!!joining); setScreen("lobby"); setLobbyStep("room");
-          trackEvent("abrir_modo", { modo: "arena" });
+          setErrorMsg(""); setIsJoining(!!joining); setCreateTv(!!tv && !joining);
+          setScreen("lobby"); setLobbyStep("room");
+          trackEvent("abrir_modo", { modo: tv && !joining ? "tv" : "arena" });
         }
         function openLocalMode(mode, fromCarousel) {
           // Treino (seleção de tema) e Desafios fora da janela são telas
@@ -3512,6 +3645,124 @@ async function shareResult() {
           );
         }
 
+        // Seletor de tema da sala (Arena normal e sala TV usam o mesmo)
+        function renderArenaThemePicker() {
+          return isHost ? (
+            <div className="mt-6">
+              <p className="qv-ed-eyebrow">{tvHost ? "Modo TV" : "Anfitrião"}</p>
+              <h3 className="qv-headline-sm mt-2 mb-4">{tvHost ? "Escolha o tema na TV" : "Escolha o tema do quiz"}</h3>
+              <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label="Filtrar temas por idade">
+                {[
+                  { id: "todos", label: "Todos" },
+                  { id: "8-12", label: "8 a 12 anos" },
+                  { id: "10-14", label: "10 a 14 anos" },
+                  { id: "geral", label: "Geral" },
+                ].map((f) => {
+                  const count = Object.values(QUIZZES).filter((q) => f.id === "todos" ? true : f.id === "geral" ? !q.age : q.age === f.id).length;
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      aria-pressed={ageFilter === f.id}
+                      onClick={() => {
+                        setAgeFilter(f.id);
+                        if (selectedQuizKey) {
+                          const selAge = QUIZZES[selectedQuizKey]?.age || "geral";
+                          if (f.id !== "todos" && f.id !== selAge) setSelectedQuizKey(null);
+                        }
+                      }}
+                      className={`qv-chip ${ageFilter === f.id ? "qv-chip-on" : ""}`}
+                    >
+                      {f.label} <span className="opacity-75 font-normal">({count})</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {renderThemeSearch(arenaSearch, setArenaSearch, selectedQuizKey, () => setSelectedQuizKey(null), "busca-tema-arena")}
+              {(() => {
+                const visibleEntries = Object.entries(QUIZZES).filter(([key, q]) =>
+                  (ageFilter === "todos" ? true : ageFilter === "geral" ? !q.age : q.age === ageFilter)
+                  && themeMatchesSearch(key, q, arenaSearch));
+                const groups = groupThemesByCategory(visibleEntries);
+                if (groups.length === 0) return (
+                  <div className="qv-empty mb-4">
+                    <p className="qv-headline-sm">Nenhum quiz encontrado</p>
+                    <p className="mt-1 text-sm text-white/60">Confira o nome, a categoria ou o número — ou limpe a busca para ver todos os temas.</p>
+                    <button type="button" onClick={() => { setArenaSearch(""); setAgeFilter("todos"); }}
+                      className="qv-btn qv-btn-secondary qv-btn-sm mt-4">Limpar busca e filtro</button>
+                  </div>
+                );
+                return groups.map((group) => (
+                  <section key={group.label} className="mb-5" aria-label={`Categoria ${group.label}`}>
+                    <h4 className="mb-2 flex flex-wrap items-baseline gap-x-2 font-extrabold text-[#fdf3e3]">
+                      {group.label}
+                      <span className="text-sm font-semibold text-white/50">{group.items.length} {group.items.length === 1 ? "quiz" : "quizzes"}</span>
+                    </h4>
+                    <div className="border-b border-white/10">
+                {group.items.map(([key, q]) => {
+                  const totalQ = normalizeQuizData(q).questions.length;
+                  const best = userBest[key] ?? 0;
+                  return (
+                    <React.Fragment key={key}>
+                    <button
+                      onClick={() => setSelectedQuizKey(key)}
+                      className={`qv-theme-row ${selectedQuizKey === key ? "qv-theme-row-on" : ""}`}
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="font-semibold text-[#fdf3e3]"><span className="qv-badge mr-2 bg-black/40 text-[#f2c078] ring-1 ring-white/20 align-middle">{themeNumberLabel(key)}</span>{q.name}{q.age && <span className="qv-badge ml-2 align-middle border border-[#f2c078]/40 text-[#f2c078]">{q.age === "8-12" ? "8 a 12 anos" : "10 a 14 anos"}</span>}</div>
+                        <div className="text-xs opacity-75 flex items-center gap-3">
+                          {user ? (
+                            <span className="inline-flex items-center gap-1">
+                              <span className="qv-record font-semibold">{best} pts</span>
+                              <span>melhor</span>
+                            </span>
+                          ) : null}
+                          <span>{totalQ} questões</span>
+                        </div>
+                      </div>
+                    </button>
+                    {selectedQuizKey === key && (tvRoom && visiblePlayers.length === 0 ? (
+                      <p className="qv-alert qv-alert-info my-3 text-sm">Esperando pelo menos um jogador entrar pelo celular para começar — mostre o código ou o QR code da TV.</p>
+                    ) : (
+                      <Button onClick={startGameHost} className="my-3 text-lg">{tvRoom ? "Começar na TV: " : "Começar o jogo: "}{q.name}</Button>
+                    ))}
+                    </React.Fragment>
+                  );
+                })}
+                    </div>
+                  </section>
+                ));
+              })()}
+              {!selectedQuizKey && (
+                <p className="text-center text-sm text-white/60">Toque em um tema para selecionar — o botão de começar aparece logo abaixo dele.</p>
+              )}
+            </div>
+          ) : (
+            <div className="qv-empty mt-6"><p className="qv-headline-sm">Aguardando o anfitrião</p><p className="mt-2 text-white/65">Quando ele escolher o tema e começar, a partida abre aqui para todo mundo.</p></div>
+          );
+        }
+
+        // 📺 Painel lateral permanente da TV: cachorros Horizonte
+        // Calmo, código enorme e QR para entrar pelo celular a
+        // qualquer momento, inclusive com a partida começada.
+        function renderTvPanel() {
+          return (
+            <aside className="overflow-hidden rounded-3xl border border-white/10 bg-[#0b1020]/90 text-center" aria-label="Entrar na sala TV pelo celular">
+              <img src="assets/hero-horizonte.svg" alt="Os dois cachorros mascotes na colina, identidade Horizonte Calmo" className="h-36 w-full object-cover xl:h-44" />
+              <div className="flex flex-col items-center gap-3 px-5 pb-6 pt-4">
+                <p className="qv-ed-eyebrow justify-center">Entre pelo celular</p>
+                <button type="button" onClick={copyCode} aria-label="Copiar código da sala TV" className="relative cursor-pointer active:scale-[.99]">
+                  <span className="block font-mono text-6xl font-extrabold tracking-[0.18em] text-[#fdf3e3] xl:text-7xl">{room || gameCode}</span>
+                  {copied && (<span className="absolute -top-3 right-0 rounded-full bg-emerald-500 px-2 py-1 text-xs text-white shadow">Copiado!</span>)}
+                </button>
+                <QrCode text={roomLink(room || gameCode)} size={190} />
+                <p className="text-base leading-relaxed text-white/70">Aponte a câmera para o QR code ou digite o código no QuizVerso. Dá para entrar mesmo com a partida começada.</p>
+                <button type="button" onClick={shareRoomInvite} className="qv-btn qv-btn-secondary qv-btn-sm">Convidar para a sala</button>
+              </div>
+            </aside>
+          );
+        }
+
         const localBackButton = (
           <button type="button" onClick={exitLocal} className="qv-btn qv-btn-secondary qv-btn-sm shrink-0">
             ← Início
@@ -3614,12 +3865,12 @@ async function shareResult() {
         );
 
         return (
-          <div className={isCatalog ? `relative min-h-[100svh] w-full bg-[#050814] ${navIndex !== null ? "qv-carousel-active" : ""} ${isChallengesCatalog ? "qv-page-desafios" : "qv-scaled"} ${carouselIndex !== null ? "qv-page-" + carouselIndex : ""}` : "min-h-[100svh] p-4 md:p-6 flex items-center justify-center"}
+          <div className={isCatalog ? `relative min-h-[100svh] w-full bg-[#050814] ${navIndex !== null ? "qv-carousel-active" : ""} ${isChallengesCatalog ? "qv-page-desafios" : "qv-scaled"} ${carouselIndex !== null ? "qv-page-" + carouselIndex : ""}` : tvHost ? "min-h-[100svh] p-3 md:p-5 flex items-start justify-center" : "min-h-[100svh] p-4 md:p-6 flex items-center justify-center"}
             onTouchStart={carouselIndex !== null ? carouselTouchStart : undefined}
             onTouchEnd={carouselIndex !== null ? carouselTouchEnd : undefined}>
              {!isCatalog && <BackdropFX />}
             <div key={carouselIndex === null ? "app" : "pagina-" + carouselIndex}
-              className={`${isCatalog ? "w-full" : "w-full max-w-5xl"} ${carouselIndex !== null && slideDir !== 0 ? (slideDir > 0 ? "qv-slide-from-right" : "qv-slide-from-left") : ""}`}>
+              className={`${isCatalog ? "w-full" : tvHost ? "w-full max-w-none" : tvGuest ? "mx-auto w-full max-w-xl" : "w-full max-w-5xl"} ${carouselIndex !== null && slideDir !== 0 ? (slideDir > 0 ? "qv-slide-from-right" : "qv-slide-from-left") : ""}`}>
               {/* Header das telas fora das abas: Desafios com Modelo C
                   sobre a vitrine; partida/sala só com identidade, sem
                   Sair da conta solto (logout mora no menu da Home). */}
@@ -3649,7 +3900,7 @@ async function shareResult() {
               )}
               {screen !== "lobby" && screen !== "profile" && screen !== "news" && screen !== "modes" && !isModePage && !isChallengesCatalog && (
                 <div className="flex items-center justify-between mb-4 text-white/80">
-                  <div className="flex items-center gap-3 text-xs">{screen === "solo" ? "Treino" : screen === "marathon" ? "Maratona" : screen === "challenges" ? "Desafios" : <>Sala: <span className="font-mono font-bold tracking-widest">{room || "—"}</span></>}</div>
+                  <div className="flex items-center gap-3 text-xs">{screen === "solo" ? "Treino" : screen === "marathon" ? "Maratona" : screen === "challenges" ? "Desafios" : <>{tvRoom ? "Modo TV • Sala: " : "Sala: "}<span className="font-mono font-bold tracking-widest">{room || "—"}</span></>}</div>
                   {authReady && user ? (
                     <div className="flex items-center gap-2">
                       {user.photoURL && <img src={user.photoURL} alt="" className="w-6 h-6 rounded-full" />}
@@ -4267,6 +4518,26 @@ async function shareResult() {
       <div className="border-t border-white/10 py-8">
         <div className="flex items-baseline gap-3">
           <span className="qv-step-num" aria-hidden="true">02</span>
+          <h2 className="qv-headline-sm">Modo TV</h2>
+        </div>
+        <p className="mt-3 max-w-2xl leading-relaxed text-white/75">
+          Conecte o computador na televisão: a pergunta, o tempo e o placar
+          ficam na tela grande, legíveis do sofá, e todo mundo responde pelo
+          celular, só tocando na alternativa. Quem cria a sala TV não joga
+          nela — é a tela de apresentação.
+        </p>
+        <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+          <button type="button" onClick={() => openRoom(false, true)} className="qv-btn qv-btn-primary">
+            Criar sala TV
+          </button>
+          <button type="button" onClick={() => openRoom(true)} className="qv-btn qv-btn-secondary">
+            Entrar com código
+          </button>
+        </div>
+      </div>
+      <div className="border-t border-white/10 py-8">
+        <div className="flex items-baseline gap-3">
+          <span className="qv-step-num" aria-hidden="true">03</span>
           <h2 className="qv-headline-sm">Treino</h2>
         </div>
         <p className="mt-3 max-w-2xl leading-relaxed text-white/75">
@@ -4299,9 +4570,10 @@ async function shareResult() {
   const hasUnreadNews = NEWS_POSTS.some((post) => !newsSeenIds.includes(post.id));
   const sheetModes = [
     { id: "sala", num: "01", title: "Arena", promise: "Duelo ao vivo com a família, cada um no seu celular.", action: () => openRoom(false) },
-    { id: "solo", num: "02", title: "Treino", promise: "Perguntas no seu ritmo, sem pressa, com recorde pessoal.", action: () => openLocalMode("solo") },
-    { id: "marathon", num: "03", title: "Maratona", promise: "Um aparelho, todo mundo junto, casa a casa.", action: () => openLocalMode("marathon") },
-    { id: "challenges", num: "04", title: "Desafios", promise: featured ? `${featured.title} — ${featured.windowLabel ? featured.windowLabel.toLowerCase() : "na vitrine agora"}.` : "Lançamentos exclusivos com janela definida e recorde para bater.", action: () => openLocalMode("challenges") },
+    { id: "tv", num: "02", title: "Modo TV", promise: "Pergunta na televisão, todo mundo responde pelo celular.", action: () => openRoom(false, true) },
+    { id: "solo", num: "03", title: "Treino", promise: "Perguntas no seu ritmo, sem pressa, com recorde pessoal.", action: () => openLocalMode("solo") },
+    { id: "marathon", num: "04", title: "Maratona", promise: "Um aparelho, todo mundo junto, casa a casa.", action: () => openLocalMode("marathon") },
+    { id: "challenges", num: "05", title: "Desafios", promise: featured ? `${featured.title} — ${featured.windowLabel ? featured.windowLabel.toLowerCase() : "na vitrine agora"}.` : "Lançamentos exclusivos com janela definida e recorde para bater.", action: () => openLocalMode("challenges") },
   ];
   return (
     <div className="qv-home flex min-h-[100svh] flex-col bg-[#050814] text-white">
@@ -4541,15 +4813,21 @@ async function shareResult() {
   <div className="bg-[#050814] text-white">
     <ModeHero
       art="assets/arena-horizonte.svg"
-      eyebrow="Multiplayer • PIN + QR"
-      title="Arena"
-      promise={isJoining ? "Entre na sala e prepare-se para responder rápido — cada um no seu celular, todo mundo na mesma partida." : "Crie uma sala, chame todo mundo pelo QR code e dispute com ranking ao vivo, times e pódio."}
+      eyebrow={createTv && !isJoining ? "Modo TV • tela de apresentação" : "Multiplayer • PIN + QR"}
+      title={createTv && !isJoining ? "Modo TV" : "Arena"}
+      promise={createTv && !isJoining ? "Esta tela vira a televisão: pergunta gigante, tempo, placar, código e QR code o tempo todo. Você não joga nela — todo mundo responde pelo celular." : isJoining ? "Entre na sala e prepare-se para responder rápido — cada um no seu celular, todo mundo na mesma partida." : "Crie uma sala, chame todo mundo pelo QR code e dispute com ranking ao vivo, times e pódio."}
       back={<button type="button" onClick={() => { setErrorMsg(""); if (roomReturn === "jogar") { setScreen("modes"); } else { setLobbyStep("home"); } scrollToTopNow(); }} className="qv-btn qv-btn-secondary qv-btn-sm backdrop-blur">← Voltar</button>}
     />
     <section className="relative z-[1] mx-auto -mt-16 w-full max-w-xl px-5 pb-16 sm:px-0">
     <div className="qv-card p-6 sm:p-8">
     <div className="space-y-5">
+      {createTv && !isJoining && (
+        <div className="qv-alert qv-alert-info text-sm leading-relaxed">
+          <span><strong>Como funciona:</strong> crie a sala neste computador ligado à TV, escolha o tema e mostre o código ou o QR code. Cada jogador entra pelo celular, escreve o nome e responde tocando na alternativa. Dá para entrar mesmo com a partida já começada.</span>
+        </div>
+      )}
       {/* Nome */}
+      {!(createTv && !isJoining) && (<>
       <div>
         <label htmlFor="player-name" className="qv-ed-label mb-2">Seu nome</label>
         <input
@@ -4604,6 +4882,7 @@ async function shareResult() {
         </div>
       </fieldset>
 
+      </>)}
       {/* Código da sala (ao entrar) */}
       {isJoining && (
         <div>
@@ -4635,7 +4914,7 @@ async function shareResult() {
         disabled={busy}
         className="qv-btn qv-btn-primary qv-btn-block text-lg disabled:opacity-60 disabled:cursor-wait"
       >
-        {busy ? "Aguarde…" : isJoining ? "Entrar na Arena" : "Criar sala na Arena"}
+        {busy ? "Aguarde…" : isJoining ? "Entrar na sala" : createTv ? "Criar sala TV" : "Criar sala na Arena"}
       </button>
 
       {errorMsg && (
@@ -4645,9 +4924,14 @@ async function shareResult() {
       {/* Alternar criar / entrar */}
       <div className="text-center text-sm text-white/75">
         {isJoining ? (
-          <button type="button" onClick={() => { setIsJoining(false); setErrorMsg(""); }} className="qv-btn qv-btn-tertiary qv-btn-sm">Prefere criar uma nova sala?</button>
+          <button type="button" onClick={() => { setIsJoining(false); setCreateTv(false); setErrorMsg(""); }} className="qv-btn qv-btn-tertiary qv-btn-sm">Prefere criar uma nova sala?</button>
+        ) : createTv ? (
+          <button type="button" onClick={() => { setCreateTv(false); setErrorMsg(""); }} className="qv-btn qv-btn-tertiary qv-btn-sm">Prefere a Arena normal, jogando nesta tela?</button>
         ) : (
-          <button type="button" onClick={() => { setIsJoining(true); setErrorMsg(""); }} className="qv-btn qv-btn-tertiary qv-btn-sm">Já tem um código? Entrar em uma sala</button>
+          <div className="flex flex-col items-center gap-1">
+            <button type="button" onClick={() => { setCreateTv(true); setErrorMsg(""); }} className="qv-btn qv-btn-tertiary qv-btn-sm">Vai mostrar na televisão? Criar sala TV</button>
+            <button type="button" onClick={() => { setIsJoining(true); setErrorMsg(""); }} className="qv-btn qv-btn-tertiary qv-btn-sm">Já tem um código? Entrar em uma sala</button>
+          </div>
         )}
       </div>
     </div>
@@ -5142,7 +5426,45 @@ async function shareResult() {
                 </Card>
               )}
 
-              {screen === "waiting" && (
+              {screen === "waiting" && tvGuest && (
+                <Card className="text-center">
+                  <p className="qv-ed-eyebrow justify-center">Modo TV • controle</p>
+                  <h2 className="qv-headline mt-3">Você entrou, {(name || "jogador").trim().split(" ")[0]}!</h2>
+                  <p className="mx-auto mt-3 max-w-sm leading-relaxed text-white/75">Veja na TV: quando a partida começar, aqui no celular aparecem só as alternativas para tocar — mesma letra, cor e forma da televisão.</p>
+                  <p className="qv-num mt-5 text-sm font-bold text-white/60">{visiblePlayers.length} {visiblePlayers.length === 1 ? "jogador na sala" : "jogadores na sala"}</p>
+                  <div className="mt-6 flex justify-center">{leaveButton}</div>
+                </Card>
+              )}
+
+              {screen === "waiting" && tvHost && (
+                <div className="grid items-start gap-5 lg:grid-cols-[1fr_380px]">
+                  <Card>
+                    <div className="mb-2 flex items-start justify-between gap-3">
+                      <div>
+                        <p className="qv-ed-eyebrow">Modo TV • sala de espera</p>
+                        <h2 className="qv-headline-sm mt-2">Quem já entrou pelo celular</h2>
+                      </div>
+                      {leaveButton}
+                    </div>
+                    {visiblePlayers.length === 0 ? (
+                      <p className="leading-relaxed text-white/70">Ninguém entrou ainda. Mostre o código ou o QR code ao lado — cada pessoa entra pelo próprio celular, sem conta.</p>
+                    ) : (
+                      <ul className="border-b border-white/10">
+                        {visiblePlayers.map((pl) => (
+                          <li key={pl.id} className="qv-rank-row">
+                            <span className="inline-flex items-center gap-2 font-medium">{pl.team && <span className={`h-2.5 w-2.5 rounded-full ${TEAMS[pl.team]?.dot || "bg-white/40"}`} />}{pl.name}</span>
+                            <span className="qv-num font-extrabold">{pl.points} pts</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {renderArenaThemePicker()}
+                  </Card>
+                  {renderTvPanel()}
+                </div>
+              )}
+
+              {screen === "waiting" && !tvRoom && (
                 <Card>
                   <div className="flex items-start justify-between gap-3 mb-2">
                     <div>
@@ -5165,9 +5487,9 @@ async function shareResult() {
                   </div>
 
                   <p className="qv-ed-eyebrow mt-8">Quem já entrou</p>
-                  <h3 className="qv-headline-sm mt-2 mb-2">Jogadores na sala <span className="qv-num text-white/60">({players.length})</span></h3>
+                  <h3 className="qv-headline-sm mt-2 mb-2">Jogadores na sala <span className="qv-num text-white/60">({visiblePlayers.length})</span></h3>
                   <ul className="border-b border-white/10">
-                    {players.map((p) => (
+                    {visiblePlayers.map((p) => (
                       <li key={p.id} className="qv-rank-row">
                         <span className="font-medium inline-flex items-center gap-2">{p.team && <span className={`w-2.5 h-2.5 rounded-full ${TEAMS[p.team]?.dot || "bg-white/40"}`} />}{p.name}</span>
                         <span className="qv-num font-extrabold">{p.points} pts</span>
@@ -5175,101 +5497,32 @@ async function shareResult() {
                     ))}
                   </ul>
 
-                  {isHost ? (
-                    <div className="mt-6">
-                      <p className="qv-ed-eyebrow">Anfitrião</p>
-                      <h3 className="qv-headline-sm mt-2 mb-4">Escolha o tema do quiz</h3>
-                      <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label="Filtrar temas por idade">
-                        {[
-                          { id: "todos", label: "Todos" },
-                          { id: "8-12", label: "8 a 12 anos" },
-                          { id: "10-14", label: "10 a 14 anos" },
-                          { id: "geral", label: "Geral" },
-                        ].map((f) => {
-                          const count = Object.values(QUIZZES).filter((q) => f.id === "todos" ? true : f.id === "geral" ? !q.age : q.age === f.id).length;
-                          return (
-                            <button
-                              key={f.id}
-                              type="button"
-                              aria-pressed={ageFilter === f.id}
-                              onClick={() => {
-                                setAgeFilter(f.id);
-                                if (selectedQuizKey) {
-                                  const selAge = QUIZZES[selectedQuizKey]?.age || "geral";
-                                  if (f.id !== "todos" && f.id !== selAge) setSelectedQuizKey(null);
-                                }
-                              }}
-                              className={`qv-chip ${ageFilter === f.id ? "qv-chip-on" : ""}`}
-                            >
-                              {f.label} <span className="opacity-75 font-normal">({count})</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                      {renderThemeSearch(arenaSearch, setArenaSearch, selectedQuizKey, () => setSelectedQuizKey(null), "busca-tema-arena")}
-                      {(() => {
-                        const visibleEntries = Object.entries(QUIZZES).filter(([key, q]) =>
-                          (ageFilter === "todos" ? true : ageFilter === "geral" ? !q.age : q.age === ageFilter)
-                          && themeMatchesSearch(key, q, arenaSearch));
-                        const groups = groupThemesByCategory(visibleEntries);
-                        if (groups.length === 0) return (
-                          <div className="qv-empty mb-4">
-                            <p className="qv-headline-sm">Nenhum quiz encontrado</p>
-                            <p className="mt-1 text-sm text-white/60">Confira o nome, a categoria ou o número — ou limpe a busca para ver todos os temas.</p>
-                            <button type="button" onClick={() => { setArenaSearch(""); setAgeFilter("todos"); }}
-                              className="qv-btn qv-btn-secondary qv-btn-sm mt-4">Limpar busca e filtro</button>
-                          </div>
-                        );
-                        return groups.map((group) => (
-                          <section key={group.label} className="mb-5" aria-label={`Categoria ${group.label}`}>
-                            <h4 className="mb-2 flex flex-wrap items-baseline gap-x-2 font-extrabold text-[#fdf3e3]">
-                              {group.label}
-                              <span className="text-sm font-semibold text-white/50">{group.items.length} {group.items.length === 1 ? "quiz" : "quizzes"}</span>
-                            </h4>
-                            <div className="border-b border-white/10">
-                        {group.items.map(([key, q]) => {
-                          const totalQ = normalizeQuizData(q).questions.length;
-                          const best = userBest[key] ?? 0;
-                          return (
-                            <React.Fragment key={key}>
-                            <button
-                              onClick={() => setSelectedQuizKey(key)}
-                              className={`qv-theme-row ${selectedQuizKey === key ? "qv-theme-row-on" : ""}`}
-                            >
-                              <div className="flex items-center justify-between gap-3">
-                                <div className="font-semibold text-[#fdf3e3]"><span className="qv-badge mr-2 bg-black/40 text-[#f2c078] ring-1 ring-white/20 align-middle">{themeNumberLabel(key)}</span>{q.name}{q.age && <span className="qv-badge ml-2 align-middle border border-[#f2c078]/40 text-[#f2c078]">{q.age === "8-12" ? "8 a 12 anos" : "10 a 14 anos"}</span>}</div>
-                                <div className="text-xs opacity-75 flex items-center gap-3">
-                                  {user ? (
-                                    <span className="inline-flex items-center gap-1">
-                                      <span className="qv-record font-semibold">{best} pts</span>
-                                      <span>melhor</span>
-                                    </span>
-                                  ) : null}
-                                  <span>{totalQ} questões</span>
-                                </div>
-                              </div>
-                            </button>
-                            {selectedQuizKey === key && (
-                              <Button onClick={startGameHost} className="my-3 text-lg">Começar o jogo: {q.name}</Button>
-                            )}
-                            </React.Fragment>
-                          );
-                        })}
-                            </div>
-                          </section>
-                        ));
-                      })()}
-                      {!selectedQuizKey && (
-                        <p className="text-center text-sm text-white/60">Toque em um tema para selecionar — o botão de começar aparece logo abaixo dele.</p>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="qv-empty mt-6"><p className="qv-headline-sm">Aguardando o anfitrião</p><p className="mt-2 text-white/65">Quando ele escolher o tema e começar, a partida abre aqui para todo mundo.</p></div>
-                  )}
+                  {renderArenaThemePicker()}
                 </Card>
               )}
 
-              {screen === "game" && phase === "countdown" && (
+              {screen === "game" && phase === "countdown" && tvHost && (
+                <div className="grid items-start gap-5 lg:grid-cols-[1fr_380px]">
+                  <Card className="py-16 text-center">
+                    <div className="mb-2 flex flex-wrap justify-end gap-2">{quitButton}{abandonButton}</div>
+                    <div className="qv-ed-eyebrow mb-4 justify-center">{quiz?.name} • Pergunta {qid + 1} de {total}</div>
+                    <div key={countdown} className="pop-anim qv-num font-extrabold leading-none text-white" style={{ fontSize: "clamp(7rem, 18vw, 14rem)" }}>{countdown > 0 ? countdown : "Vai!"}</div>
+                    <div className="mt-6 text-2xl text-white/75">Preparem-se — olhem para a TV, respondam pelo celular.</div>
+                  </Card>
+                  {renderTvPanel()}
+                </div>
+              )}
+
+              {screen === "game" && phase === "countdown" && tvGuest && (
+                <Card className="py-14 text-center">
+                  <p className="qv-ed-eyebrow justify-center">Pergunta {qid + 1} de {total} • Veja na TV</p>
+                  <div key={countdown} className="pop-anim qv-num mt-4 text-8xl font-extrabold text-white">{countdown > 0 ? countdown : "Vai!"}</div>
+                  <p className="mt-4 text-white/75">Prepare o dedo: as alternativas aparecem aqui.</p>
+                  <div className="mt-6 flex justify-center">{abandonButton}</div>
+                </Card>
+              )}
+
+              {screen === "game" && phase === "countdown" && !tvRoom && (
                 <Card className="text-center py-10">
                   <div className="flex flex-wrap justify-end gap-2 mb-2">{quitButton}{abandonButton}</div>
                   <div className="qv-ed-eyebrow mb-4 justify-center">{quiz?.name} • Pergunta {qid + 1} de {total}</div>
@@ -5278,7 +5531,76 @@ async function shareResult() {
                 </Card>
               )}
 
-              {screen === "game" && phase === "ranking" && (
+              {screen === "game" && phase === "ranking" && tvHost && (
+                <div className="grid items-start gap-5 lg:grid-cols-[1fr_380px]">
+                  <Card>
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="qv-ed-eyebrow">Modo TV • revelação</p>
+                        <h2 className="qv-headline-sm mt-2">Resposta certa</h2>
+                      </div>
+                      <div className="flex flex-wrap justify-end gap-2">{quitButton}{abandonButton}</div>
+                    </div>
+                    {current && (
+                      <div className="mt-5 flex items-center gap-5 rounded-3xl p-6 text-white" style={{ background: TV_ALTS[current.c].bg }}>
+                        <span className="grid h-24 w-24 shrink-0 place-items-center rounded-2xl bg-black/25 text-6xl font-extrabold" aria-hidden="true">{TV_ALTS[current.c].letter}</span>
+                        <div className="min-w-0">
+                          <p className="text-xl font-bold uppercase tracking-widest text-white/85">{TV_ALTS[current.c].icon} {TV_ALTS[current.c].label}</p>
+                          <p className="mt-1 font-extrabold leading-tight" style={{ fontSize: "clamp(2rem, 4vw, 3.5rem)" }}>{current.a[current.c]}</p>
+                        </div>
+                      </div>
+                    )}
+                    {current?.why && <p className="mt-5 text-xl leading-relaxed text-white/85">{current.why}</p>}
+                    <p className="qv-ed-eyebrow mt-8">Placar depois da pergunta {qid + 1} de {total}</p>
+                    <ul className="mt-3 border-b border-white/10">
+                      {visiblePlayers.slice().sort((a,b)=> b.points - a.points).map((pl, i) => {
+                        const prev = prevPositions[pl.id];
+                        const delta = prev ? prev - (i + 1) : 0;
+                        return (
+                          <li key={pl.id} className="qv-rank-row" style={{ fontSize: "clamp(1.25rem, 2.2vw, 1.9rem)" }}>
+                            <div className="flex items-center gap-4">
+                              <span className="qv-rank-pos">{String(i + 1).padStart(2, "0")}</span>
+                              {pl.team && <span className={`h-3 w-3 rounded-full ${TEAMS[pl.team]?.dot}`} />}
+                              <span className="font-bold">{pl.name}</span>
+                              {delta > 0 && <span className="text-lg font-bold text-emerald-300">▲ {delta}</span>}
+                              {delta < 0 && <span className="text-lg font-bold text-rose-300">▼ {Math.abs(delta)}</span>}
+                            </div>
+                            <span className="qv-num font-extrabold">{pl.points} pts</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <div className="mt-8">
+                      <Button onClick={nextFromRanking} className="text-2xl">{qid + 1 >= total ? "Ver o pódio" : "Próxima pergunta"}</Button>
+                    </div>
+                  </Card>
+                  {renderTvPanel()}
+                </div>
+              )}
+
+              {screen === "game" && phase === "ranking" && tvGuest && (() => {
+                const sorted = visiblePlayers.slice().sort((a,b)=> b.points - a.points);
+                const myPos = sorted.findIndex((pl) => pl.id === pid);
+                const me = myPos >= 0 ? sorted[myPos] : null;
+                const gotIt = current && picked === current.c;
+                return (
+                  <Card className="text-center">
+                    <p className="qv-ed-eyebrow justify-center">Pergunta {qid + 1} de {total} • resultado</p>
+                    <h2 className="qv-headline mt-3">{picked === -1 || picked === null ? "O tempo acabou" : gotIt ? "✓ Você acertou!" : "✕ Não foi dessa vez."}</h2>
+                    {lastGain !== null && (
+                      <p className={`qv-num mt-3 text-4xl font-extrabold ${lastGain > 0 ? "text-emerald-300" : "text-white/50"}`}>{lastGain > 0 ? `+${lastGain} pts` : "+0 pts"}</p>
+                    )}
+                    {current && (
+                      <p className="mt-4 leading-relaxed text-white/80">A certa era a <strong style={{ color: TV_ALTS[current.c].bg }}>{TV_ALTS[current.c].letter} {TV_ALTS[current.c].icon}</strong> — veja a explicação na TV.</p>
+                    )}
+                    {me && <p className="qv-num mt-5 text-lg font-bold text-[#fdf3e3]">Você está em {myPos + 1}º com {me.points} pts</p>}
+                    <p className="mt-3 text-sm text-white/60" aria-live="polite">Aguardando a próxima pergunta na TV…</p>
+                    <div className="mt-6 flex justify-center">{abandonButton}</div>
+                  </Card>
+                );
+              })()}
+
+              {screen === "game" && phase === "ranking" && !tvRoom && (
                 <Card>
                   <div className="flex items-start justify-between gap-3">
                     <div>
@@ -5289,18 +5611,18 @@ async function shareResult() {
                   </div>
                   <p className="qv-num mb-4 text-sm text-white/75">Depois da pergunta {qid + 1} de {total}{current ? <> • resposta certa: <span className="text-emerald-300 font-semibold">{SHAPES[current.c]?.icon} {current.a[current.c]}</span></> : null}</p>
                   {current?.why && <p className="qv-ed-row mb-6 py-4 leading-relaxed text-white/85">{current.why}</p>}
-                  {(players.some(p => p.team)) && (
+                  {(visiblePlayers.some(p => p.team)) && (
                     <div className="grid grid-cols-2 gap-3 mb-4">
                       {["azul","verde"].map(t => (
                         <div key={t} className="qv-ed-row py-4">
                           <div className={`text-[13px] font-extrabold uppercase tracking-[.18em] ${TEAMS[t].text}`}>{TEAMS[t].label}</div>
-                          <div className="qv-num mt-1 text-3xl font-extrabold">{players.filter(p => p.team === t).reduce((acc,p)=>acc+p.points,0)} pts</div>
+                          <div className="qv-num mt-1 text-3xl font-extrabold">{visiblePlayers.filter(p => p.team === t).reduce((acc,p)=>acc+p.points,0)} pts</div>
                         </div>
                       ))}
                     </div>
                   )}
                   <ul className="border-b border-white/10">
-                    {players.slice().sort((a,b)=> b.points - a.points).map((p, i) => {
+                    {visiblePlayers.slice().sort((a,b)=> b.points - a.points).map((p, i) => {
                       const prev = prevPositions[p.id];
                       const delta = prev ? prev - (i + 1) : 0;
                       return (
@@ -5327,7 +5649,94 @@ async function shareResult() {
                 </Card>
               )}
 
-              {screen === "game" && phase !== "countdown" && phase !== "ranking" && (
+              {screen === "game" && phase === "question" && tvHost && (
+                <div className="grid items-start gap-5 lg:grid-cols-[1fr_380px]">
+                  <Card>
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <div className="text-base font-extrabold uppercase tracking-[.18em] text-white/70">{quiz?.name}</div>
+                        <div className="qv-num mt-1 text-2xl font-extrabold">Pergunta {qid + 1} de {total}</div>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <div className={`qv-num font-extrabold leading-none ${tvTimeLeft <= 5 ? "text-amber-300" : "text-[#fdf3e3]"}`} style={{ fontSize: "clamp(3.5rem, 7vw, 6rem)" }} role="timer" aria-label={`Tempo restante: ${tvTimeLeft} segundos`}>{tvTimeLeft}</div>
+                        <div className="flex flex-col items-end gap-1">{quitButton}{abandonButton}</div>
+                      </div>
+                    </div>
+                    <div className="mt-4 h-3 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+                      <div className={`h-full rounded-full ${tvTimeLeft <= 5 ? "bg-amber-300" : "bg-cyan-300"}`} style={{ width: `${(tvTimeLeft / 15) * 100}%`, transition: "width 200ms linear" }} />
+                    </div>
+                    <h2 className="mt-7 font-extrabold leading-tight text-[#fdf3e3]" style={{ fontSize: "clamp(2.2rem, 4.6vw, 4.2rem)" }}>{current?.q || "Carregando pergunta..."}</h2>
+                    {current?.imageUrl && <img src={current.imageUrl} alt="Imagem da pergunta" className="mx-auto mt-6 max-h-72 w-auto rounded-2xl border border-white/10" />}
+                    <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2">
+                      {current?.a?.map((alt, i) => {
+                        const t = TV_ALTS[i % TV_ALTS.length];
+                        return (
+                          <div key={i} className="flex items-center gap-5 rounded-3xl p-6 text-white" style={{ background: t.bg }}>
+                            <span className="grid h-20 w-20 shrink-0 place-items-center rounded-2xl bg-black/25 text-5xl font-extrabold" aria-hidden="true">{t.letter}</span>
+                            <div className="min-w-0">
+                              <p className="text-lg font-bold uppercase tracking-widest text-white/85">{t.icon} {t.label}</p>
+                              <p className="mt-1 font-extrabold leading-tight" style={{ fontSize: "clamp(1.6rem, 2.8vw, 2.6rem)" }}>{alt}</p>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
+                      <p className="qv-num text-xl font-bold text-white/80" aria-live="polite">{answeredCount} de {visiblePlayers.length} já responderam pelo celular</p>
+                      <button type="button" onClick={showRanking} className="qv-btn qv-btn-secondary">Revelar resposta agora</button>
+                    </div>
+                    {visiblePlayers.length > 0 && (
+                      <div className="mt-6 border-t border-white/10 pt-5">
+                        <p className="qv-ed-eyebrow">Placar ao vivo</p>
+                        <ol className="mt-3 flex flex-wrap gap-x-8 gap-y-2">
+                          {visiblePlayers.slice().sort((a,b)=> b.points - a.points).slice(0, 5).map((pl, i) => (
+                            <li key={pl.id} className="qv-num text-xl font-bold text-white/85">{i + 1}º {pl.name} <span className="text-[#f2c078]">{pl.points} pts</span></li>
+                          ))}
+                        </ol>
+                      </div>
+                    )}
+                  </Card>
+                  {renderTvPanel()}
+                </div>
+              )}
+
+              {screen === "game" && phase === "question" && tvGuest && (
+                <Card>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-lg font-extrabold text-[#fdf3e3]">{(name || "Jogador").trim()}</p>
+                      <p className="qv-num mt-0.5 text-sm font-bold text-white/60">Pergunta {qid + 1} de {total}</p>
+                    </div>
+                    <p className="qv-ed-eyebrow shrink-0">Veja na TV</p>
+                  </div>
+                  <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-white/10" role="timer" aria-label={`Tempo restante: ${tvTimeLeft} segundos`}>
+                    <div className={`h-full rounded-full ${tvTimeLeft <= 5 ? "bg-amber-300" : "bg-cyan-300"}`} style={{ width: `${(tvTimeLeft / 15) * 100}%`, transition: "width 200ms linear" }} />
+                  </div>
+                  <div className="mt-5 grid grid-cols-2 gap-3">
+                    {(current?.a || [0,1,2,3]).map((alt, i) => {
+                      const t = TV_ALTS[i % TV_ALTS.length];
+                      const isPicked = picked === i;
+                      return (
+                        <button key={i} type="button" disabled={picked !== null} onClick={() => chooseAnswer(i)}
+                          aria-label={`Responder alternativa ${t.letter}, ${t.label}`}
+                          aria-pressed={isPicked}
+                          className="flex min-h-[34svh] flex-col items-center justify-center gap-2 rounded-3xl text-white transition active:scale-[.98] disabled:cursor-default"
+                          style={{ background: t.bg, opacity: picked === null || isPicked ? 1 : 0.35, boxShadow: isPicked ? "inset 0 0 0 5px #fdf3e3" : "none" }}>
+                          <span className="text-7xl font-extrabold leading-none" aria-hidden="true">{t.letter}</span>
+                          <span className="text-4xl leading-none" aria-hidden="true">{t.icon}</span>
+                          {isPicked && <span className="text-base font-extrabold">✓ Registrada</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-5 text-center text-base font-semibold text-white/75" aria-live="polite">
+                    {picked === null ? "Toque na alternativa certa — a pergunta está na TV." : picked === -1 ? "O tempo acabou. Veja a revelação na TV." : "Resposta registrada ✓ Veja na TV."}
+                  </p>
+                  <div className="mt-4 flex justify-center">{abandonButton}</div>
+                </Card>
+              )}
+
+              {screen === "game" && phase !== "countdown" && phase !== "ranking" && !tvRoom && (
                 <Card>
                   <div className="flex items-start justify-between gap-3 mb-4">
                     <div>
@@ -5399,7 +5808,7 @@ async function shareResult() {
                     <p className="qv-ed-eyebrow">Placar</p>
                     <h3 className="qv-headline-sm mb-3 mt-2">Ranking ao vivo</h3>
                     <ul className="border-b border-white/10">
-                      {players.slice().sort((a,b)=> b.points - a.points).map((p, i) => (
+                      {visiblePlayers.slice().sort((a,b)=> b.points - a.points).map((p, i) => (
                         <li key={p.id} className="qv-card-sm flex min-h-[48px] items-center justify-between px-4 py-3">
                           <div className="flex items-center gap-3">
                             <span className="qv-rank-pos">{String(i + 1).padStart(2, "0")}</span>
@@ -5423,9 +5832,9 @@ async function shareResult() {
                     {isHost ? (
                       <div className="space-y-2">
                         <Button onClick={showRanking}>
-                          {answeredCount >= players.length && players.length > 0
+                          {answeredCount >= visiblePlayers.length && visiblePlayers.length > 0
                             ? "Todos responderam — ver ranking parcial"
-                            : `Ver ranking parcial (${answeredCount} de ${players.length} responderam)`}
+                            : `Ver ranking parcial (${answeredCount} de ${visiblePlayers.length} responderam)`}
                         </Button>
                         <div className="qv-meta">Você controla o ritmo: avance só quando todo mundo tiver lido o feedback.</div>
                       </div>
@@ -5443,17 +5852,17 @@ async function shareResult() {
                   <Confetti count={100} />
                   <Card className="text-center relative z-10">
                     <div className="flex justify-end mb-2">{leaveButton}</div>
-                    <p className="qv-ed-eyebrow justify-center">Arena • resultado</p>
+                    <p className="qv-ed-eyebrow justify-center">{tvRoom ? "Modo TV • pódio" : "Arena • resultado"}</p>
                     <h1 className="qv-headline mt-3 mb-2">Fim de jogo!</h1>
                     <h2 className="mb-6 text-xl text-white/75">
-                      O grande vencedor é <span className="qv-headline-sm">{players.slice().sort((a,b)=>b.points-a.points)[0]?.name || "—"}</span>
+                      O grande vencedor é <span className="qv-headline-sm">{visiblePlayers.slice().sort((a,b)=>b.points-a.points)[0]?.name || "—"}</span>
                     </h2>
-                    {(players.some(p => p.team)) && (
+                    {(visiblePlayers.some(p => p.team)) && (
                       <div className="grid grid-cols-2 gap-3 max-w-md mx-auto mb-4">
                         {["azul","verde"].map(t => (
                           <div key={t} className="qv-ed-row py-4">
                             <div className={`text-[13px] font-extrabold uppercase tracking-[.18em] ${TEAMS[t].text}`}>{TEAMS[t].label}</div>
-                            <div className="qv-num text-2xl font-extrabold">{players.filter(p => p.team === t).reduce((acc,p)=>acc+p.points,0)} pts</div>
+                            <div className="qv-num text-2xl font-extrabold">{visiblePlayers.filter(p => p.team === t).reduce((acc,p)=>acc+p.points,0)} pts</div>
                           </div>
                         ))}
                       </div>
@@ -5461,7 +5870,7 @@ async function shareResult() {
                     <p className="qv-ed-eyebrow mt-6 justify-center">Placar</p>
                     <h3 className="qv-headline-sm mt-2 mb-2">Placar final</h3>
                     <ul className="mx-auto max-w-md border-b border-white/10 text-left">
-                      {players.slice().sort((a,b)=> b.points - a.points).map((p, i) => (
+                      {visiblePlayers.slice().sort((a,b)=> b.points - a.points).map((p, i) => (
                         <li key={p.id + i} className="qv-rank-row">
                           <span className="font-medium inline-flex items-center gap-3"><span className="qv-rank-pos">{String(i + 1).padStart(2, "0")}</span>{p.team && <span className={`w-2.5 h-2.5 rounded-full ${TEAMS[p.team]?.dot}`} />}{p.name}</span>
                           <span className="qv-num font-extrabold">{p.points} pts</span>
@@ -5469,22 +5878,26 @@ async function shareResult() {
                       ))}
                     </ul>
                    <div className="mt-6 grid gap-3 max-w-sm mx-auto">
-  {/* Botão chamativo de compartilhar */}
+  {/* Botão chamativo de compartilhar (a tela da TV não tem resultado próprio) */}
+  {!tvHost && (
   <button
     onClick={shareResult}
     className="qv-btn qv-btn-primary qv-btn-block"
   >
     Compartilhar meu resultado
   </button>
+  )}
 
   {/* Voltar / Jogar de novo */}
   <Button variant="secondary" onClick={resetUI}>Voltar à sala de espera</Button>
   <button type="button" onClick={leaveRoom} className="qv-btn qv-btn-tertiary qv-btn-block text-rose-200">Sair da sala</button>
 
   {/* Mini dica opcional */}
+  {!tvHost && (
   <div className="text-xs text-white/60 text-center">
     Dica: compartilhar aumenta a disputa e traz novos jogadores para a sala!
   </div>
+  )}
 </div>
 
                   </Card>
