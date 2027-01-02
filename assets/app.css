@@ -432,3 +432,106 @@ body { background: var(--qv-bg); }
   .qv-scaled .qv-section { padding:2rem 1.5rem; }
   .qv-carousel-nav .qv-bottom-nav-item { font-size:.75rem; }
 }
+
+/* ===== Modo TV sem rolagem (02/01/2027) =====
+   Pedido do Thiago depois de testar na televisão: pergunta grande
+   não pode depender de rolagem para ler a resposta. A tela da TV
+   fica travada em 100% da altura e tudo se ajusta a ela: fonte e
+   espaçamento encolhem conforme o comprimento do texto (classes
+   qv-tv-d0..d4, escolhidas no app pelo tamanho da pergunta, das
+   alternativas e da explicação) e também conforme a altura real
+   da tela (unidades vh), então 720p, 768p e 1080p cabem inteiros:
+   sala de espera, pergunta, revelação e pódio, sempre com o
+   painel lateral de código/QR visível. O celular não muda. */
+.qv-tv-root { height:100svh; overflow:hidden; }
+.qv-tv-shell { height:100%; min-height:0; display:flex; flex-direction:column; }
+.qv-tv-grid { display:grid; grid-template-columns:minmax(0,1fr) clamp(15rem,24vw,22.5rem);
+  gap:clamp(.5rem,1.6vh,1.25rem); height:100%; min-height:0; }
+.qv-tv-card { height:100%; min-height:0; display:flex; flex-direction:column; overflow:hidden;
+  padding:clamp(.75rem,2.4vh,1.75rem) clamp(1rem,2vw,2rem); }
+.qv-tv-panel { height:100%; min-height:0; display:flex; flex-direction:column; overflow:hidden; }
+.qv-tv-panel-art { flex:1 1 auto; min-height:0; width:100%; object-fit:cover; }
+.qv-tv-panel-body { flex:none; display:flex; flex-direction:column; align-items:center;
+  gap:clamp(.35rem,1.3vh,.9rem); padding:clamp(.6rem,1.9vh,1.25rem) 1rem clamp(.7rem,2.2vh,1.5rem); }
+.qv-tv-code { font-size:clamp(2rem,7.5vh,4.25rem); line-height:1; }
+.qv-tv-qr { width:min(190px,25vh); aspect-ratio:1; }
+.qv-tv-qr > div { width:100% !important; height:100% !important; }
+.qv-tv-qr svg { width:100%; height:100%; display:block; }
+.qv-tv-panel-note { font-size:clamp(.8rem,1.9vh,1rem); line-height:1.45; }
+@media (max-height:640px){ .qv-tv-panel-note { display:none; } }
+@media (max-width:760px){
+  .qv-tv-grid { grid-template-columns:minmax(0,1fr) 11.5rem; }
+  .qv-tv-panel-note { display:none; }
+}
+/* Densidade pelo comprimento do texto: quanto maior a pergunta,
+   as alternativas ou a explicação, menor a fonte e o respiro. */
+.qv-tv-d0 { --tv-q:clamp(2rem,6.4vh,4.2rem); --tv-alt:clamp(1.35rem,3.9vh,2.6rem);
+  --tv-gap:clamp(.6rem,1.9vh,1.25rem); --tv-chip:clamp(3rem,9vh,5rem); }
+.qv-tv-d1 { --tv-q:clamp(1.8rem,5.7vh,3.7rem); --tv-alt:clamp(1.25rem,3.5vh,2.35rem);
+  --tv-gap:clamp(.55rem,1.7vh,1.1rem); --tv-chip:clamp(2.75rem,8.2vh,4.5rem); }
+.qv-tv-d2 { --tv-q:clamp(1.65rem,5vh,3.25rem); --tv-alt:clamp(1.15rem,3.15vh,2.1rem);
+  --tv-gap:clamp(.5rem,1.5vh,1rem); --tv-chip:clamp(2.5rem,7.4vh,4rem); }
+.qv-tv-d3 { --tv-q:clamp(1.5rem,4.4vh,2.9rem); --tv-alt:clamp(1.05rem,2.85vh,1.9rem);
+  --tv-gap:clamp(.45rem,1.3vh,.85rem); --tv-chip:clamp(2.25rem,6.6vh,3.5rem); }
+.qv-tv-d4 { --tv-q:clamp(1.35rem,3.9vh,2.55rem); --tv-alt:clamp(.95rem,2.55vh,1.7rem);
+  --tv-gap:clamp(.4rem,1.1vh,.75rem); --tv-chip:clamp(2rem,5.8vh,3rem); }
+.qv-tv-question { font-size:var(--tv-q); line-height:1.12; }
+.qv-tv-alt { min-height:0; overflow:hidden; }
+.qv-tv-alt-text { font-size:var(--tv-alt); line-height:1.15; overflow-wrap:anywhere; }
+.qv-tv-alt-chip { width:var(--tv-chip); height:var(--tv-chip); font-size:calc(var(--tv-chip) * .52); }
+.qv-tv-alt-label { font-size:clamp(.7rem,1.7vh,1.05rem); }
+.qv-tv-d3 .qv-tv-alt-label, .qv-tv-d4 .qv-tv-alt-label { display:none; }
+.qv-tv-timer-num { font-size:clamp(2.25rem,8vh,5rem); line-height:1; }
+.qv-tv-why { font-size:clamp(1rem,2.9vh,1.5rem); line-height:1.4; }
+.qv-tv-d3 .qv-tv-why, .qv-tv-d4 .qv-tv-why { font-size:clamp(.95rem,2.5vh,1.3rem); line-height:1.35; }
+.qv-tv-answer-text { font-size:clamp(1.5rem,5vh,3.25rem); line-height:1.12; overflow-wrap:anywhere; }
+.qv-tv-d3 .qv-tv-answer-text, .qv-tv-d4 .qv-tv-answer-text { font-size:clamp(1.25rem,4.2vh,2.6rem); }
+.qv-tv-rank-row { min-height:0; padding-top:clamp(.3rem,1vh,.7rem); padding-bottom:clamp(.3rem,1vh,.7rem);
+  font-size:clamp(1rem,2.9vh,1.75rem); }
+.qv-tv-countdown { font-size:clamp(6rem,34vh,15rem); line-height:1; }
+/* Seletor de tema na própria TV (sem administrador no celular):
+   grade compacta que cabe inteira na altura, sem rolagem. */
+.qv-tv-themes { flex:1; min-height:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+  grid-auto-rows:1fr; gap:.35rem .75rem; }
+.qv-tv-theme { min-height:0; display:flex; align-items:center; gap:.5rem; text-align:left;
+  border-top:1px solid rgba(255,255,255,.12); padding:.15rem .35rem; cursor:pointer;
+  font-size:clamp(.78rem,1.95vh,1.05rem); line-height:1.15; color:#fdf3e3; }
+.qv-tv-theme-on { background:rgba(242,192,120,.12); box-shadow:inset 3px 0 0 var(--qv-warm); }
+.qv-tv-theme-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media (max-width:1100px){ .qv-tv-themes { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+/* Ajustes finos da TV sem rolagem em telas mais baixas (720p/576p):
+   a grade de temas ganha colunas e os controles encolhem, para a
+   sala de espera também caber inteira sem rolagem. */
+.qv-tv-themes { grid-auto-rows:minmax(0,1fr); }
+.qv-tv-theme { overflow:hidden; }
+.qv-tv-theme .qv-badge { padding:.08rem .35rem; font-size:.7rem; }
+.qv-tv-alts { grid-template-rows:repeat(2,minmax(0,1fr)); }
+.qv-tv-alts-2 { grid-template-rows:minmax(0,1fr); }
+@media (max-height:900px){
+  .qv-tv-themes { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .qv-tv-wait-note { display:none; }
+}
+@media (max-height:640px){
+  .qv-tv-themes { grid-template-columns:repeat(5,minmax(0,1fr)); gap:.25rem .5rem; }
+  .qv-tv-theme { font-size:.72rem; }
+  .qv-tv-search input { padding-top:.45rem; padding-bottom:.45rem; }
+  .qv-tv-search > div { margin-bottom:.5rem; }
+}
+.qv-tv-qimg { height:min(24vh,15rem); flex:none; }
+.qv-tv-d4 .qv-tv-alt { padding:.55rem .8rem; }
+@media (max-height:640px){ .qv-tv-qimg { height:14vh; } }
+@media (max-height:640px){
+  .qv-tv-qimg { height:9vh; }
+  .qv-tv-d4 .qv-tv-alt { padding:.4rem .7rem; }
+}
+@media (max-height:900px){
+  .qv-tv-waiting .qv-headline-sm { font-size:1.55rem; }
+  .qv-tv-waiting .qv-chip { min-height:2.3rem; padding:.35rem .85rem; font-size:.88rem; }
+  .qv-tv-picker-head { flex-wrap:nowrap; overflow:hidden; }
+  .qv-tv-picker-head .qv-ed-eyebrow { display:none; }
+  .qv-tv-picker-head h3 { font-size:1.15rem; white-space:nowrap; }
+  .qv-tv-search > div { margin-bottom:.5rem; }
+  .qv-tv-search input { padding-top:.55rem; padding-bottom:.55rem; }
+  .qv-tv-waiting .qv-btn-primary { min-height:2.8rem; }
+  .qv-tv-theme { font-size:.82rem; line-height:1.1; }
+}
